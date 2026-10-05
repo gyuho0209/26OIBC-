@@ -1,0 +1,31 @@
+# 가상환경
+.venv/
+
+# 데이터 (원본·가공 모두 제외)
+data/
+OIBC_2026_DATA/
+OIBC_2026_DATA.zip
+*.parquet
+
+# 제출 파일·출력 백업
+outputs/submissions/
+outputs_backup*/
+
+# 모델·학습 결과 파일
+*.pkl
+*.pickle
+*.joblib
+*.lgb
+*.model
+*.cbm
+*.onnx
+*.pt
+*.pth
+*.h5
+
+# 파이썬·OS 부산물
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db

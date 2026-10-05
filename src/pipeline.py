@@ -1,0 +1,264 @@
+"""2단계 공통 파이프라인: 예보 정리 → 피처 → 1단계(발전소별) 학습·예측.
+
+피처 생성 시각 (예측시점 = 대상일 D 전일 17:00 KST)
+- round r 예보값 (r=10, 17)        : D-1 r:00 발행 → 사용 가능
+- 대체값: round 17 결측 → round 10 : D-1 10:00 발행 → 사용 가능 (반대 방향도 동일 시점 이전)
+- 대체값: A 결측 → B (같은 round)  : 같은 발행 시각 → 사용 가능
+- *_m2 (ts와 ts-1 예보 평균)        : ts-1이 D 01:00의 직전(D-1 24:00)이면 D-2 발행분 → 더 이른 정보, 사용 가능
+- *_lead1 (ts+1 예보)               : 같은 대상일 안에서만 계산 (D+1 예보는 D 발행이라 금지) → 사용 가능
+- *_day (대상일 10~15시 평균 예보운량) : 같은 발행분 → 사용 가능
+- *_fleet (같은 시각 전체 지점 평균)  : 같은 발행분 → 사용 가능
+- wa_ground_press(_m2) : round r 예보 기압 (관측소별 학습구간 0.1~99.9% 밖은 NaN, 전처리)
+- wa_ground_press_d24  : 기압(ts) − 기압(ts−24h). ts−24h는 전날 대상일 예보(D-2 발행) → 사용 가능.
+                         관측소별 고정 오프셋(2026-01-24 정의 변경 의심)에 영향받지 않음
+- 예보 불확실성 (모두 round 17 = D-1 17:00 발행분, 또는 round 10 = D-1 10:00 발행분과의 차이 → 사용 가능)
+    cloud_abdiff        : |A 운량 − B 운량| (같은 시각)
+    *_d0, *_prob*_d     : round 17 − round 10 (운량 원값, 강수확률 원값·ts/ts-1 평균)
+    *_cloud_fstd        : 같은 시각 전체 지점 운량의 표준편차
+    *_cloud_dstd        : 같은 지점, 대상일 10~15시 운량의 표준편차
+- ghi_cs (Haurwitz 청천일사량)       : 태양고도만으로 계산하는 순수 수식 → 언제든 사용 가능
+- 태양기하·달력·설비용량·위경도      : 결정적 값/정적 메타 → 사용 가능
+- SMP : 피처로 쓰지 않음. 학습 가중치로만 train/smp.csv 사용.
+"""
+from __future__ import annotations
+import os
+import numpy as np
+import pandas as pd
+import lightgbm as lgb
+
+import features as F
+from scoring import k_of
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RAW, PROC = os.path.join(ROOT, "data", "raw"), os.path.join(ROOT, "data", "processed")
+SEED = 42
+ROUNDS = (10, 17)
+ALT = {17: 10, 10: 17}
+
+WA_BASE = ["wa_cloud", "wa_temp", "wa_humidity", "wa_rain", "wa_wind_speed"]
+WB_BASE = list(F.WB_COLS)
+FC_BASE = WA_BASE + WB_BASE
+PRESS = "wa_ground_press"
+# A 결측 시 B로 대체 (열, 배율). 풍속 B는 km/h → m/s
+A2B = {"wa_cloud": ("wb_cloud", 1.0), "wa_temp": ("wb_temp", 1.0),
+       "wa_humidity": ("wb_rel_hum", 1.0), "wa_rain": ("wb_total_liq", 1.0),
+       "wa_wind_speed": ("wb_wind_speed", 1 / 3.6)}
+
+GEO = list(F.GEO_COLS)
+M2 = [c + "_m2" for c in FC_BASE]
+CS = ["ghi_cs", "ghi_cs_clr_a", "ghi_cs_clr_b"]
+CTX = ["wa_cloud_lead1", "wb_cloud_lead1", "wa_cloud_day", "wb_cloud_day",
+       "wa_cloud_fleet", "wb_cloud_fleet"]
+PRESS_FEATS = {"raw": [PRESS, PRESS + "_m2"], "d24": [PRESS + "_d24"]}
+UNC_ST = ["wa_cloud_fstd", "wb_cloud_fstd", "wa_cloud_dstd", "wb_cloud_dstd"]
+UNC = {"ab": ["cloud_abdiff"],
+       "rd": ["wa_cloud_d0", "wb_cloud_d0", "wb_precip_prob_d0", "wb_precip_prob_m2_d"],
+       "sp": UNC_ST}
+FC_ALL = FC_BASE + M2 + ["wa_cloud_lead1", "wb_cloud_lead1", "wa_cloud_day",
+                         "wb_cloud_day", "wa_cloud_fleet", "wb_cloud_fleet",
+                         PRESS, PRESS + "_m2", PRESS + "_d24"]
+
+LGB_PARAMS = dict(learning_rate=0.06, num_leaves=127, min_data_in_leaf=200,
+                  bagging_fraction=0.8, bagging_freq=1, feature_fraction=0.8,
+                  verbose=-1, num_threads=0, seed=SEED, deterministic=True,
+                  force_row_wise=True)
+N_ROUNDS = 600
+
+
+def target_date(ts):
+    return (ts - pd.Timedelta(hours=1)).dt.date
+
+
+# ---------------------------------------------------------------- 예보 정리
+def prep_station(f: pd.DataFrame, st: str, cols: list[str], r: int) -> pd.DataFrame:
+    """지점×시각 연속 격자에 round r 예보를 놓고, 결측은 다른 round로 채운 뒤 파생열 생성."""
+    grid = pd.date_range(f.ts.min(), f.ts.max(), freq="h").as_unit("us")
+    idx = pd.MultiIndex.from_product([sorted(f[st].unique()), grid], names=[st, "ts"])
+    main = f[f["round"] == r].set_index([st, "ts"])[cols].reindex(idx)
+    alt = f[f["round"] == ALT[r]].set_index([st, "ts"])[cols].reindex(idx)
+    d = main.combine_first(alt).reset_index()       # 셀 단위로 round r 우선, 없으면 다른 round
+    g = d.groupby(st, sort=False)
+    for c in cols:                                   # ts와 ts-1 평균 (우측닫힘 1시간 누적에 맞춤)
+        prev = g[c].shift(1)
+        d[c + "_m2"] = np.where(prev.isna(), d[c], (d[c] + prev) / 2)
+    cloud = cols[0]
+    day = target_date(d.ts)
+    d[cloud + "_lead1"] = d.groupby([d[st], day], sort=False)[cloud].shift(-1)   # 같은 대상일 안에서만
+    mid = d[cloud].where(d.ts.dt.hour.between(10, 15))
+    d[cloud + "_day"] = mid.groupby([d[st], day]).transform("mean")
+    d[cloud + "_fleet"] = d.groupby("ts")[cloud + "_m2"].transform("mean")
+    d[cloud + "_fstd"] = d.groupby("ts")[cloud].transform("std")           # 같은 시각 지점 간 표준편차
+    d[cloud + "_dstd"] = mid.groupby([d[st], day]).transform("std")         # 대상일 10~15시 표준편차
+    if PRESS in cols:                                # 격자가 연속 1시간이라 shift(24) = ts-24h
+        d[PRESS + "_d24"] = d[PRESS] - g[PRESS].shift(24)
+    return d
+
+
+# 2025-04~09 B 예보 시정의 거친 해상도 (마일 단위 계단값, km)
+VIS_COARSE_KM = np.array([0.0, 0.25, 0.5, 1, 2, 3, 4, 5, 6, 7, 8, 10]) * 1.609344
+
+
+def coarsen_vis(v: pd.Series) -> pd.Series:
+    """wb_vis를 가장 가까운 거친 계단값으로 (10마일 초과는 10마일). NaN 유지."""
+    x = v.to_numpy(dtype="float64")
+    idx = np.abs(np.nan_to_num(x)[:, None] - VIS_COARSE_KM[None, :]).argmin(axis=1)
+    return pd.Series(np.where(np.isnan(x), np.nan, VIS_COARSE_KM[idx]), index=v.index)
+
+
+def load_forecasts(part: str, vis: str | None = None) -> dict:
+    """{r: (A_station_frame, B_station_frame)}. vis="coarse"면 wb_vis를 거친 해상도로 통일."""
+    fa = pd.read_parquet(f"{PROC}/forecast_wa_{part}.parquet")
+    fb = pd.read_parquet(f"{PROC}/forecast_wb_{part}.parquet")
+    if vis == "coarse":
+        fb["wb_vis"] = coarsen_vis(fb.wb_vis)
+    return {r: (prep_station(fa, "wa_station", WA_BASE + [PRESS], r),
+                prep_station(fb, "wb_station", WB_BASE, r)) for r in ROUNDS}
+
+
+# ---------------------------------------------------------------- 청천일사 (Haurwitz)
+def _cosz(doy, hour, lat, lon):
+    g = 2 * np.pi / 365.0 * (doy - 1 + (hour - 12) / 24.0)
+    eqtime = 229.18 * (0.000075 + 0.001868*np.cos(g) - 0.032077*np.sin(g)
+                       - 0.014615*np.cos(2*g) - 0.040849*np.sin(2*g))
+    decl = (0.006918 - 0.399912*np.cos(g) + 0.070257*np.sin(g)
+            - 0.006758*np.cos(2*g) + 0.000907*np.sin(2*g)
+            - 0.002697*np.cos(3*g) + 0.00148*np.sin(3*g))
+    ha = np.radians((hour * 60 + eqtime + 4 * (lon - 135.0)) / 4.0 - 180.0)
+    la = np.radians(lat)
+    return np.sin(la)*np.sin(decl) + np.cos(la)*np.cos(decl)*np.cos(ha)
+
+
+def ghi_clear_hourly(ts: pd.DatetimeIndex, lat, lon) -> np.ndarray:
+    """우측닫힘 1시간 평균 청천 GHI (W/m²). Haurwitz: 1098·cosz·exp(-0.057/cosz). 10분 간격 6점 평균."""
+    doy = ts.dayofyear.to_numpy().astype("float64")
+    h_end = ts.hour.to_numpy() + ts.minute.to_numpy() / 60.0
+    acc = np.zeros(len(ts))
+    for off in (55, 45, 35, 25, 15, 5):
+        cz = _cosz(doy, h_end - off / 60.0, lat, lon)
+        acc += np.where(cz > 0.01, 1098.0 * cz * np.exp(-0.057 / np.maximum(cz, 0.01)), 0.0)
+    return (acc / 6).astype("float32")
+
+
+# ---------------------------------------------------------------- 발전소 단위 피처
+def site_frame(base: pd.DataFrame, sites: pd.DataFrame, fc: dict, r: int) -> pd.DataFrame:
+    """base[site_id, ts, ...] + round r 예보(대체 규칙 적용) + 파생 피처."""
+    A, B = fc[r]
+    d = base.merge(sites[["site_id", "capacity_kw", "lat", "lon", "wa_station", "wb_station"]],
+                   on="site_id", how="left")
+    d = d.merge(A, on=["wa_station", "ts"], how="left").merge(B, on=["wb_station", "ts"], how="left")
+    for a, (b, s) in A2B.items():                       # A 없으면 B
+        for suf in ("", "_m2"):
+            d[a + suf] = d[a + suf].fillna(d[b + suf] * s)
+    for c in ("lead1", "day", "fleet"):
+        d[f"wa_cloud_{c}"] = d[f"wa_cloud_{c}"].fillna(d[f"wb_cloud_{c}"])
+    ts = pd.DatetimeIndex(d.ts)
+    lat, lon = d.lat.to_numpy(), d.lon.to_numpy()
+    d["elev"], d["azim"], d["cosz"] = F.solar(ts, lat, lon)
+    doy = ts.dayofyear.to_numpy()
+    d["doy_sin"] = np.sin(2*np.pi*doy/365.25).astype("float32")
+    d["doy_cos"] = np.cos(2*np.pi*doy/365.25).astype("float32")
+    d["hour"] = ts.hour.to_numpy().astype("int8")
+    d["cap"] = d.capacity_kw.astype("float32")
+    d["ghi_cs"] = ghi_clear_hourly(ts, lat, lon)
+    d["ghi_cs_clr_a"] = d.ghi_cs * (1 - d.wa_cloud_m2 / 100)
+    d["ghi_cs_clr_b"] = d.ghi_cs * (1 - d.wb_cloud_m2 / 100)
+    d["cloud_abdiff"] = (d.wa_cloud - d.wb_cloud).abs()
+    keep = ["site_id", "ts", "elev"] + [c for c in base.columns if c not in ("site_id", "ts")]
+    cols = list(dict.fromkeys(keep + FC_ALL + GEO + CS + UNC_ST + ["cloud_abdiff"]))
+    out = d[cols].copy()
+    for c in FC_ALL + CS + UNC_ST + ["cloud_abdiff"]:
+        out[c] = out[c].astype("float32")
+    return out
+
+
+def both_frame(f17: pd.DataFrame, f10: pd.DataFrame) -> pd.DataFrame:
+    """round 17 프레임 + round 10 예보열(_r10) + 차이(_d). 두 프레임은 같은 base 순서."""
+    extra = f10[FC_ALL].add_suffix("_r10").reset_index(drop=True)
+    d = pd.concat([f17.reset_index(drop=True), extra], axis=1)
+    for c in ("wa_cloud_m2", "wb_cloud_m2", "wb_uv_idx_m2", "wa_temp_m2", "wb_precip_prob_m2"):
+        d[c + "_d"] = d[c] - d[c + "_r10"]
+    for c in ("wa_cloud", "wb_cloud", "wb_precip_prob"):
+        d[c + "_d0"] = d[c] - d[c + "_r10"]
+    return d
+
+
+def feats_for(cfg: dict) -> list[str]:
+    f = FC_BASE + GEO
+    if cfg.get("m2"):
+        f += M2
+    if cfg.get("cs"):
+        f += CS
+    if cfg.get("ctx"):
+        f += CTX
+    if cfg.get("press"):
+        f += PRESS_FEATS[cfg["press"]]
+    if cfg.get("mode") == "both":
+        f += [c + "_r10" for c in f if c in FC_ALL]
+        f += [c + "_d" for c in ("wa_cloud_m2", "wb_cloud_m2", "wb_uv_idx_m2", "wa_temp_m2")]
+    for k in cfg.get("unc", []):                     # 불확실성 피처 (round 17 기준, _r10 복제 없음)
+        if k == "rd" and cfg.get("mode") != "both":
+            raise ValueError("unc=rd 는 mode=both 필요")
+        f += UNC[k]
+    f += list(cfg.get("extra", []))                  # 실험에서 프레임에 직접 붙인 열 (예: 발전소 특성)
+    drop = set(cfg.get("drop", []))                  # 예: ["wb_vis"] → wb_vis, _m2, _r10 모두 제외
+    if drop:
+        f = [c for c in f if c.replace("_r10", "").removesuffix("_m2") not in drop]
+    return f
+
+
+# ---------------------------------------------------------------- 학습 가중치
+def weights(d: pd.DataFrame, kind: str, smp: pd.Series) -> np.ndarray | None:
+    """train/smp.csv 기반. smpkcap = SMP·k·cap, relsmpkcap = (SMP / 해당 월 평균 SMP)·k·cap."""
+    if kind == "none":
+        return None
+    p = d.ts.map(smp).to_numpy()
+    if kind == "relsmpkcap":
+        mm = smp.groupby(smp.index.strftime("%Y-%m")).mean()
+        p = p / d.ts.dt.strftime("%Y-%m").map(mm).to_numpy()
+    return p * k_of(d.ts) * d.cap.to_numpy()
+
+
+def fit(X, y, w=None, objective="l1", params=None, n_rounds=N_ROUNDS):
+    ds = lgb.Dataset(X, y, weight=w, free_raw_data=True)
+    return lgb.train({**LGB_PARAMS, **(params or {}), "objective": objective}, ds,
+                     num_boost_round=n_rounds)
+
+
+def train_predict(cfg: dict, TR: dict, PR: dict, tr_mask: np.ndarray,
+                  smp: pd.Series, return_models: bool = False):
+    """1단계. TR/PR = {10: frame, 17: frame} (TR은 elev>0 & y 포함). 반환: PR 행 순서의 kWh 예측."""
+    feats = feats_for(cfg)
+    if cfg.get("mode") == "both":
+        pairs = [(both_frame(TR[17], TR[10]), both_frame(PR[17], PR[10]))]
+    else:
+        pairs = [(TR[r], PR[r]) for r in ROUNDS]
+    preds, models = [], []
+    for tr, pr in pairs:
+        x = tr[tr_mask]
+        m = fit(x[feats].astype("float32"), x.y, weights(x, cfg.get("weight", "smpkcap"), smp),
+                params=cfg.get("params"), n_rounds=cfg.get("n_rounds", N_ROUNDS))
+        p = np.where(pr.elev.to_numpy() > 0, m.predict(pr[feats].astype("float32")), 0.0)
+        preds.append(np.clip(p, 0, None) * pr.cap.to_numpy())
+        models.append(m)
+    if return_models:
+        return np.mean(preds, axis=0), models, feats
+    return np.mean(preds, axis=0)
+
+
+# ---------------------------------------------------------------- 공통 로딩
+def load_smp_train() -> pd.Series:
+    s = pd.read_csv(f"{RAW}/train/smp.csv", parse_dates=["ts"])
+    s["ts"] = s.ts.dt.tz_convert("Asia/Seoul").dt.as_unit("us")
+    return s.set_index("ts").smp
+
+
+def train_frames(gen: pd.DataFrame, sites: pd.DataFrame, fc: dict,
+                 smp: pd.Series) -> dict:
+    """학습용 프레임: elev>0 행만, y=이용률(0~1.2), exclude 플래그 유지."""
+    out = {}
+    for r in ROUNDS:
+        d = site_frame(gen, sites, fc, r)
+        d = d[d.elev > 0].reset_index(drop=True)
+        d["y"] = (d.energy / d.cap).clip(0, 1.2).astype("float32")
+        out[r] = d
+    return out
