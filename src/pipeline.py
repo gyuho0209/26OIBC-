@@ -317,6 +317,23 @@ def weights(d: pd.DataFrame, kind: str, smp: pd.Series) -> np.ndarray | None:
     return p * k_of(d.ts) * d.cap.to_numpy()
 
 
+def recency_weight(ts: pd.Series, half_life_days: float) -> np.ndarray:
+    """최근 데이터 가중치 0.5^(경과일 / 반감기). 경과일 = 학습 행 중 가장 늦은 시각 − 그 행 시각
+    (CV는 fold 시작 직전, 최종 학습은 학습 끝). 학습 구간 안의 시각만 쓰므로 미래 정보 없음."""
+    age = (ts.max() - ts).dt.total_seconds().to_numpy() / 86400.0
+    return 0.5 ** (age / half_life_days)
+
+
+def train_weights(x: pd.DataFrame, cfg: dict, smp: pd.Series) -> np.ndarray | None:
+    """학습 가중치 = weights(cfg["weight"]) × (cfg["recency_hl"]가 있으면) 최근 데이터 가중치. 없으면 기존과 같음."""
+    w = weights(x, cfg.get("weight", "smpkcap"), smp)
+    hl = cfg.get("recency_hl")
+    if hl:
+        r = recency_weight(x.ts, hl)
+        w = r if w is None else w * r
+    return w
+
+
 def fit(X, y, w=None, objective="l1", params=None, n_rounds=N_ROUNDS):
     ds = lgb.Dataset(X, y, weight=w, free_raw_data=True)
     return lgb.train({**LGB_PARAMS, **(params or {}), "objective": objective}, ds,
@@ -336,7 +353,7 @@ def train_predict(cfg: dict, TR: dict, PR: dict, tr_mask: np.ndarray,
     preds, models = [], []
     for tr, pr in pairs:
         x = tr[tr_mask]
-        m = fit(x[feats].astype("float32"), x.y, weights(x, cfg.get("weight", "smpkcap"), smp),
+        m = fit(x[feats].astype("float32"), x.y, train_weights(x, cfg, smp),
                 params=cfg.get("params"), n_rounds=cfg.get("n_rounds", N_ROUNDS))
         p = np.where(pr.elev.to_numpy() > 0, m.predict(pr[feats].astype("float32")), 0.0)
         preds.append(np.clip(p, 0, None) * pr.cap.to_numpy())

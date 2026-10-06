@@ -181,7 +181,27 @@ def submission_tests(sites: pd.DataFrame) -> None:
 
 MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_final", "optimize_composition",
            "cv3", "cv3_site_group", "cv3_seedsets", "cv3_blend_seedsets", "cv3_fold3short", "cv3_bias",
-           "cv3_unc", "cv3_tune", "exp_features", "exp_stack", "exp_press"]
+           "cv3_unc", "cv3_tune", "cv3_recency", "exp_features", "exp_stack", "exp_press",
+           "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging"]
+
+
+# ---------------------------------------------------------------- 학습 가중치
+def weight_tests() -> None:
+    smp = P.load_smp_train()
+    ts = pd.Series(pd.date_range("2023-01-01 12:00", "2024-01-01 12:00", freq="D", tz="Asia/Seoul").as_unit("us"))
+    x = pd.DataFrame({"ts": ts, "cap": 100.0})
+    base = P.weights(x, "smpkcap", smp)
+
+    def same():
+        assert np.array_equal(P.train_weights(x, E4, smp), base), "recency_hl 없을 때 가중치가 기존과 다름"
+        return passed()
+    record("가중치: recency_hl 없으면 기존과 같음", "통과", same)
+
+    def half():
+        r = P.train_weights(x, {**E4, "recency_hl": 365}, smp) / base
+        assert abs(r[0] - 0.5) < 1e-12 and abs(r[-1] - 1.0) < 1e-12, f"1년 전 {r[0]}, 최신 {r[-1]}"
+        return passed(f"1년 전 {r[0]:.4f}배, 최신 {r[-1]:.4f}배")
+    record("가중치: 반감기 365일이면 1년 전 행 0.5배, 최신 행 1배", "통과", half)
 
 
 def import_test():
@@ -198,6 +218,8 @@ def main() -> int:
     sites = pd.read_csv(f"{P.RAW}/sites.csv")
     print("== 모듈 불러오기 ==", flush=True)
     record("불러오기: src 모듈 전체", "통과", import_test)
+    print("== 학습 가중치 ==", flush=True)
+    weight_tests()
     print("== 누출 검사 ==", flush=True)
     train_src = P.src_maps(P.load_forecasts("train")["src"])
     leak_tests(train_src, sites)
