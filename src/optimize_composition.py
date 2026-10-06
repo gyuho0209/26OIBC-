@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pipeline as P
 from scoring import k_of, PENALTY_RATE
 from validate import log_experiment
+from validators import validate_groups, print_result
 
 MIN_CAP = 20_000.0
 H1 = (pd.Timestamp("2024-06-01 01:00", tz="Asia/Seoul"), pd.Timestamp("2024-12-01 00:00", tz="Asia/Seoul"))
@@ -196,10 +197,13 @@ def main() -> None:
 
     for name in ("mirror", "opt_H1", "opt_full(참고)"):
         s = cands[name]
-        assert feasible(s, cap, total)
+        comp = pd.DataFrame({"site_id": ids, "group": np.where(s, "G1", "G2")})
+        res = validate_groups(comp, sites)               # 저장 전 검사 (253곳 전부·G1/G2·각 ≥ 20,000 kW)
+        if not res.ok:
+            print_result(res, f"구성 {name} 검사 실패 → 저장하지 않음")
+            raise SystemExit(1)
         fn = name.replace("(참고)", "").replace("[", "_").replace("]", "")
-        pd.DataFrame({"site_id": ids, "group": np.where(s, "G1", "G2")}).to_csv(
-            f"{P.PROC}/composition_{fn}.csv", index=False)
+        comp.to_csv(f"{P.PROC}/composition_{fn}.csv", index=False)
     print("\n지역별 설비용량 비중(%, 위도·경도 중앙값으로 4분할, 각 묶음 합계=100)")
     for name in ("current", "mirror", "opt_H1"):
         print(f"[{name}]\n{region_table(sites, cands[name]).to_string()}")

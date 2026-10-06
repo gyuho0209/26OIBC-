@@ -8,21 +8,32 @@
 - 1단계 설정(cfg)은 exp_features.py 가 고른 최선 설정을 기본으로 쓴다.
 - --seeds 에 시드를 여러 개 주면 시드별로 학습해 발전소별 예측의 중앙값을 쓴다 (기본 42 하나).
 - 구성(composition)을 주지 않으면 sites.csv 의 current_group(A→G1, B→G2)을 쓴다.
-- 평가 구간 smp.csv 는 읽지 않는다. 채점 시각은 날짜 범위로 생성한다.
-출력: outputs/submissions/<이름>/{composition.csv, forecast.csv},
+- 평가 구간 smp.csv 의 SMP 값은 읽지 않는다. 채점 시각은 날짜 범위로 생성한다 (제출 검사에서 smp.csv 의 ts 열만 교차 확인).
+- 검사: 학습 전 묶음 구성(validate_groups) → 실패 시 학습하지 않고 종료.
+        학습·예측 데이터 누출 검사(train_predict 안의 assert_no_leak, 예측 데이터는 평가 구간 예보의 원천 시각).
+        저장 전 제출 검사(validators.save_submission) → 실패 시 제출용 파일 대신 submission_FAILED.csv만 저장.
+출력: outputs/submissions/<이름>/{composition.csv, forecast.csv} (검사 통과 시만),
       data/processed/test_pred_sites_<이름>.parquet (발전소별 예측, 구성 최적화용),
       outputs/submission_log.csv 에 한 줄 기록 (생성 기록. 실제 리더보드 제출 여부와 별개)
 """
 from __future__ import annotations
-import argparse, csv, datetime, json, os, subprocess, sys
+import argparse, csv, datetime, json, os, sys
 import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pipeline as P
-from check_submission import expected_ts
+from validators import expected_ts, validate_groups, save_submission, print_result
+from check_submission import check
 
 TRAIN_END = pd.Timestamp("2025-06-01 00:00", tz="Asia/Seoul")
+
+
+def test_frames(sites: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+    """제출용 추론 데이터: (발전소 × 채점 시각) 기준표 + 평가 구간 예보 프레임 (원천 시각 "src" 포함 → 누출 검사 대상)."""
+    idx = expected_ts().as_unit("us")
+    base = pd.MultiIndex.from_product([sites.site_id, idx], names=["site_id", "ts"]).to_frame(index=False)
+    return base, P.predict_frames(base, sites, P.load_forecasts("test"))
 
 
 def main() -> None:
@@ -45,6 +56,10 @@ def main() -> None:
         comp = pd.read_csv(a.composition)
     else:
         comp = sites[["site_id"]].assign(group=sites.current_group.map({"A": "G1", "B": "G2"}))
+    gres = validate_groups(comp[["site_id", "group"]].reset_index(drop=True), sites)
+    if not gres.ok:                                  # 잘못된 구성이면 학습 전에 멈춤
+        print_result(gres, "묶음 구성 검사 실패 → 학습하지 않음")
+        sys.exit(1)
     smp = P.load_smp_train()
 
     gen = pd.read_parquet(f"{P.PROC}/generation.parquet")
@@ -54,10 +69,7 @@ def main() -> None:
     mask = ~TR[17].exclude.to_numpy()
     print(f"학습 {mask.sum():,}행 ({gen.ts.min()} ~ {gen.ts.max()})", flush=True)
 
-    idx = expected_ts().as_unit("us")
-    base = pd.MultiIndex.from_product([sites.site_id, idx], names=["site_id", "ts"]).to_frame(index=False)
-    fc_te = P.load_forecasts("test")
-    PR = {r: P.site_frame(base, sites, fc_te, r) for r in P.ROUNDS}
+    base, PR = test_frames(sites)
     for r in P.ROUNDS:
         miss = PR[r][P.WA_BASE + P.WB_BASE].isna().any(axis=1).sum()
         print(f"  평가 예보 round {r}: 대체 후에도 결측 있는 (발전소, 시각) {miss}개", flush=True)
@@ -77,11 +89,8 @@ def main() -> None:
                  .groupby(["group", "ts"], as_index=False).kwh.sum()
                  .rename(columns={"kwh": "forecast_kwh"}).sort_values(["group", "ts"]))
     f["ts"] = f.ts.dt.strftime("%Y-%m-%d %H:%M:%S%z").str.replace(r"(\d{2})(\d{2})$", r"\1:\2", regex=True)
-    f.to_csv(f"{out_dir}/forecast.csv", index=False)
-    comp[["site_id", "group"]].to_csv(f"{out_dir}/composition.csv", index=False)
-    print(f"저장: {out_dir}", flush=True)
-
-    rc = subprocess.call([sys.executable, "-X", "utf8", os.path.join(os.path.dirname(__file__), "check_submission.py"), out_dir])
+    res = save_submission(out_dir, f, comp, sites)    # 저장 전 검사. 실패하면 submission_FAILED.csv만
+    rc = 0 if res.ok and not check(out_dir) else 1     # 저장된 파일 다시 검사 (행 수 등 파일 단위)
 
     log = os.path.join(P.ROOT, "outputs", "submission_log.csv")
     new = not os.path.exists(log)

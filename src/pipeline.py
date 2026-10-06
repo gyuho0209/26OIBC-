@@ -19,6 +19,8 @@
 - ghi_cs (Haurwitz 청천일사량)       : 태양고도만으로 계산하는 순수 수식 → 언제든 사용 가능
 - 태양기하·달력·설비용량·위경도      : 결정적 값/정적 메타 → 사용 가능
 - SMP : 피처로 쓰지 않음. 학습 가중치로만 train/smp.csv 사용.
+위 생성 시각은 leakcheck.assert_no_leak 으로 자동 검사한다 (train_predict 시작 시, 기준 cfg["cutoff"] 기본 "17:00").
+  관측소 단위 원천 시각: prep_station → 발전소 단위: site_src / src_maps → 프레임 dict의 "src" 키.
 """
 from __future__ import annotations
 import os
@@ -27,6 +29,7 @@ import pandas as pd
 import lightgbm as lgb
 
 import features as F
+import leakcheck as LC
 from scoring import k_of
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -70,10 +73,12 @@ def target_date(ts):
 
 
 # ---------------------------------------------------------------- 예보 정리
-def prep_station(f: pd.DataFrame, st: str, cols: list[str], r: int) -> pd.DataFrame:
-    """지점×시각 연속 격자에 round r 예보를 놓고, 결측은 다른 round로 채운 뒤 파생열 생성."""
+def prep_station(f: pd.DataFrame, st: str, cols: list[str], r: int) -> tuple[pd.DataFrame, dict]:
+    """지점×시각 연속 격자에 round r 예보를 놓고, 결측은 다른 round로 채운 뒤 파생열 생성.
+    반환: (프레임, {열: 원천 시각 최댓값(대상일 0시 기준 분)})."""
     grid = pd.date_range(f.ts.min(), f.ts.max(), freq="h").as_unit("us")
-    idx = pd.MultiIndex.from_product([sorted(f[st].unique()), grid], names=[st, "ts"])
+    stations = sorted(f[st].unique())
+    idx = pd.MultiIndex.from_product([stations, grid], names=[st, "ts"])
     main = f[f["round"] == r].set_index([st, "ts"])[cols].reindex(idx)
     alt = f[f["round"] == ALT[r]].set_index([st, "ts"])[cols].reindex(idx)
     d = main.combine_first(alt).reset_index()       # 셀 단위로 round r 우선, 없으면 다른 round
@@ -91,7 +96,55 @@ def prep_station(f: pd.DataFrame, st: str, cols: list[str], r: int) -> pd.DataFr
     d[cloud + "_dstd"] = mid.groupby([d[st], day]).transform("std")         # 대상일 10~15시 표준편차
     if PRESS in cols:                                # 격자가 연속 1시간이라 shift(24) = ts-24h
         d[PRESS + "_d24"] = d[PRESS] - g[PRESS].shift(24)
-    return d
+    assert (d[st].to_numpy() == np.repeat(np.array(stations, dtype=object), len(grid))).all()
+    return d, _station_src(d, main, alt, cols, r, (len(stations), len(grid)))
+
+
+def _shift2(a: np.ndarray, k: int) -> np.ndarray:
+    """(관측소 × 시각) 배열을 시각 축으로 k칸 이동, 빈 칸은 NaN. k>0: ts−k 값, k<0: ts+|k| 값."""
+    out = np.full(a.shape, np.nan)
+    if k > 0:
+        out[:, k:] = a[:, :-k]
+    else:
+        out[:, :k] = a[:, -k:]
+    return out
+
+
+def _station_src(d, main, alt, cols, r, shape) -> dict:
+    """prep_station 각 열의 원천 시각(대상일 0시 기준 분) 최댓값. 값 계산에는 관여하지 않는다.
+    기본 열: 그 칸에 실제로 들어간 예보의 발행 시각 (round r, 빈칸을 ALT[r]로 채웠으면 ALT[r] 발행 시각).
+    파생 열: 계산에 쓴 칸들 중 가장 늦은 원천 시각. 이전 대상일의 칸은 1440분(하루)을 빼서 현재 대상일 기준으로."""
+    R = lambda a: np.asarray(a, dtype="float64").reshape(shape)
+    day = R((d.ts.dt.tz_localize(None) - pd.Timedelta(hours=1)).to_numpy().astype("datetime64[D]").astype(np.int64))
+    hour = R(d.ts.dt.hour.to_numpy())
+    val = {c: R(d[c].to_numpy(dtype="float64")) for c in d.columns if c not in (d.columns[0], "ts")}
+    S = {}
+    for c in cols:
+        s = R(np.where(main[c].notna().to_numpy(), LC.issue_minutes(r),
+                       np.where(alt[c].notna().to_numpy(), LC.issue_minutes(ALT[r]), np.nan)))
+        S[c] = s
+        prev_s = _shift2(s, 1) - 1440 * (day - _shift2(day, 1))           # ts−1 칸 (전날 대상일이면 −1440)
+        S[c + "_m2"] = np.where(np.isnan(_shift2(val[c], 1)), s, np.fmax(s, prev_s))
+    cloud = cols[0]
+    s = S[cloud]
+    S[cloud + "_lead1"] = np.where(_shift2(day, -1) == day, _shift2(s, -1), np.nan)   # 같은 대상일의 ts+1만
+    mid = (hour >= 10) & (hour <= 15) & ~np.isnan(val[cloud])
+    key = [np.repeat(np.arange(shape[0]), shape[1]), day.ravel()]
+    dmax = R(pd.Series(np.where(mid, s, np.nan).ravel()).groupby(key).transform("max").to_numpy())
+    S[cloud + "_day"] = S[cloud + "_dstd"] = dmax                         # 대상일 10~15시 칸들
+    m2 = np.where(~np.isnan(val[cloud + "_m2"]), S[cloud + "_m2"], np.nan)
+    S[cloud + "_fleet"] = np.broadcast_to(pd.DataFrame(m2).max(axis=0).to_numpy(), shape)   # 같은 ts 전 관측소
+    raw = np.where(~np.isnan(val[cloud]), s, np.nan)
+    S[cloud + "_fstd"] = np.broadcast_to(pd.DataFrame(raw).max(axis=0).to_numpy(), shape)
+    if PRESS in cols:
+        S[PRESS + "_d24"] = np.fmax(S[PRESS], _shift2(S[PRESS], 24) - 1440)  # ts−24h = 전날 대상일
+    out = {}
+    for c, s in S.items():
+        has = ~np.isnan(val[c])
+        if (has & np.isnan(s)).any():
+            raise AssertionError(f"원천 시각 계산 누락: {c}")
+        out[c] = int(s[has].max()) if has.any() else None
+    return out
 
 
 # 2025-04~09 B 예보 시정의 거친 해상도 (마일 단위 계단값, km)
@@ -106,13 +159,17 @@ def coarsen_vis(v: pd.Series) -> pd.Series:
 
 
 def load_forecasts(part: str, vis: str | None = None) -> dict:
-    """{r: (A_station_frame, B_station_frame)}. vis="coarse"면 wb_vis를 거친 해상도로 통일."""
+    """{r: (A_station_frame, B_station_frame), "src": {r: {열: 원천 시각}}}. vis="coarse"면 wb_vis를 거친 해상도로 통일."""
     fa = pd.read_parquet(f"{PROC}/forecast_wa_{part}.parquet")
     fb = pd.read_parquet(f"{PROC}/forecast_wb_{part}.parquet")
     if vis == "coarse":
         fb["wb_vis"] = coarsen_vis(fb.wb_vis)
-    return {r: (prep_station(fa, "wa_station", WA_BASE + [PRESS], r),
-                prep_station(fb, "wb_station", WB_BASE, r)) for r in ROUNDS}
+    out, src = {}, {}
+    for r in ROUNDS:
+        (A, sa), (B, sb) = prep_station(fa, "wa_station", WA_BASE + [PRESS], r), prep_station(fb, "wb_station", WB_BASE, r)
+        out[r], src[r] = (A, B), {**sa, **sb}
+    out["src"] = src
+    return out
 
 
 # ---------------------------------------------------------------- 청천일사 (Haurwitz)
@@ -182,6 +239,48 @@ def both_frame(f17: pd.DataFrame, f10: pd.DataFrame) -> pd.DataFrame:
     return d
 
 
+def site_src(s: dict) -> dict:
+    """관측소 단위 원천 시각(한 round) → site_frame 열 이름별 원천 시각. site_frame의 대체·파생 규칙을 그대로 따른다."""
+    m = dict(s)
+    for a, (b, _) in A2B.items():                       # A 없으면 B로 채움 → 둘 중 늦은 쪽
+        for suf in ("", "_m2"):
+            m[a + suf] = LC.mx(s.get(a + suf), s.get(b + suf))
+    for c in ("lead1", "day", "fleet"):
+        m[f"wa_cloud_{c}"] = LC.mx(s.get(f"wa_cloud_{c}"), s.get(f"wb_cloud_{c}"))
+    m["ghi_cs_clr_a"], m["ghi_cs_clr_b"] = m["wa_cloud_m2"], m["wb_cloud_m2"]
+    m["cloud_abdiff"] = LC.mx(m["wa_cloud"], m["wb_cloud"])
+    for c in GEO + ["ghi_cs"]:
+        m[c] = LC.STATIC
+    return m
+
+
+def src_maps(fsrc: dict) -> dict:
+    """{10: round 10 프레임 열별, 17: round 17 프레임 열별, "both": both_frame 열별} 원천 시각."""
+    m10, m17 = site_src(fsrc[10]), site_src(fsrc[17])
+    both = dict(m17)
+    both.update({c + "_r10": m10[c] for c in FC_ALL})
+    for c in ("wa_cloud_m2", "wb_cloud_m2", "wb_uv_idx_m2", "wa_temp_m2", "wb_precip_prob_m2"):
+        both[c + "_d"] = LC.mx(m17[c], m10[c])
+    for c in ("wa_cloud", "wb_cloud", "wb_precip_prob"):
+        both[c + "_d0"] = LC.mx(m17[c], m10[c])
+    return {10: m10, 17: m17, "both": both}
+
+
+def check_no_leak(feats: list[str], cfg: dict, TR: dict, PR: dict | None = None, where: str = "") -> None:
+    """학습(TR)·예측(PR) 프레임의 원천 시각으로 feats를 검사. 기준 = cfg["cutoff"] (기본 "17:00").
+    TR에는 "src"가 반드시 있어야 하고, PR은 TR을 잘라 만든 경우 "src"가 없어도 된다 (같은 예보)."""
+    cutoff = cfg.get("cutoff", "17:00")
+    extra = dict(cfg.get("extra_src", {}))           # cfg["extra"]로 붙인 열의 원천 시각
+    keys = ["both"] if cfg.get("mode") == "both" else list(ROUNDS)
+    for name, D in (("학습", TR), ("예측", PR)):
+        if D is None or "src" not in D:
+            if name == "학습":
+                raise AssertionError("학습 프레임에 원천 시각(src)이 없음 → pipeline.train_frames로 만들 것")
+            continue
+        for k in keys:
+            LC.assert_no_leak(feats, {**D["src"][k], **extra}, cutoff, where=f"{where} {name} 데이터 [{k}]")
+
+
 def feats_for(cfg: dict) -> list[str]:
     f = FC_BASE + GEO
     if cfg.get("m2"):
@@ -226,8 +325,10 @@ def fit(X, y, w=None, objective="l1", params=None, n_rounds=N_ROUNDS):
 
 def train_predict(cfg: dict, TR: dict, PR: dict, tr_mask: np.ndarray,
                   smp: pd.Series, return_models: bool = False):
-    """1단계. TR/PR = {10: frame, 17: frame} (TR은 elev>0 & y 포함). 반환: PR 행 순서의 kWh 예측."""
+    """1단계. TR/PR = {10: frame, 17: frame[, "src": 원천 시각]} (TR은 elev>0 & y 포함). 반환: PR 행 순서의 kWh 예측.
+    학습 전에 모든 피처의 원천 시각이 cfg["cutoff"](기본 대상일 전일 17:00) 이하인지 검사한다."""
     feats = feats_for(cfg)
+    check_no_leak(feats, cfg, TR, PR, where="train_predict")
     if cfg.get("mode") == "both":
         pairs = [(both_frame(TR[17], TR[10]), both_frame(PR[17], PR[10]))]
     else:
@@ -254,11 +355,19 @@ def load_smp_train() -> pd.Series:
 
 def train_frames(gen: pd.DataFrame, sites: pd.DataFrame, fc: dict,
                  smp: pd.Series) -> dict:
-    """학습용 프레임: elev>0 행만, y=이용률(0~1.2), exclude 플래그 유지."""
+    """학습용 프레임: elev>0 행만, y=이용률(0~1.2), exclude 플래그 유지. "src" = 열별 원천 시각."""
     out = {}
     for r in ROUNDS:
         d = site_frame(gen, sites, fc, r)
         d = d[d.elev > 0].reset_index(drop=True)
         d["y"] = (d.energy / d.cap).clip(0, 1.2).astype("float32")
         out[r] = d
+    out["src"] = src_maps(fc["src"])
+    return out
+
+
+def predict_frames(base: pd.DataFrame, sites: pd.DataFrame, fc: dict) -> dict:
+    """예측용 프레임 (모든 행, 야간 포함). "src" = 열별 원천 시각 → train_predict가 예측 데이터도 검사."""
+    out = {r: site_frame(base, sites, fc, r) for r in ROUNDS}
+    out["src"] = src_maps(fc["src"])
     return out

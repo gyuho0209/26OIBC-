@@ -28,6 +28,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pipeline as P
+import leakcheck as LC
 from scoring import settle, k_of
 from validate import aggregate, log_experiment
 from cv3 import FOLDS, E4
@@ -36,6 +37,8 @@ SEEDS = [7, 42, 123]
 NO_DIFF = 2e6
 CLEAR_MAX = 20.0
 SITE_FEATS = ["site_prof", "site_cf99", "site_peak_h"]
+# 발전소 특성의 원천 시각: fold 시작 이전 실적 → 예측 시점보다 한참 전에 확정 (누출 검사용 등록)
+SITE_CFG = {"extra": SITE_FEATS, "extra_src": {f: LC.PAST for f in SITE_FEATS}}
 G_PARAMS = dict(num_leaves=31, min_data_in_leaf=50, learning_rate=0.05)
 G_ROUNDS = 500
 K3 = [11, 12, 13, 14, 15]
@@ -116,6 +119,7 @@ def group_model(cfg_site, F, start, end, smp, comp, extra_feats=(), seeds=SEEDS,
     tr_extra: F 행 순서의 bool 배열이면 학습 행을 그 안으로 더 줄임 (기본 None = 기존과 동일)."""
     site_feats = [f for f in P.feats_for(cfg_site) if f not in ("cap", "lat", "lon", "hour", "doy_sin", "doy_cos")]
     site_feats += list(extra_feats)
+    P.check_no_leak(site_feats, {**cfg_site, "mode": "both"}, F, where="group_model")
     ts = F[17].ts
     tr_sel = ((ts < start) & ~F[17].exclude).to_numpy()
     if tr_extra is not None:
@@ -198,12 +202,12 @@ def main() -> None:
 
     if "--site-fill-only" in sys.argv:
         # 재실험: 신규 발전소 대체값을 넣은 발전소 특성 피처만
-        run_site("1') 발전소 특성(신규 대체)", {**E4, "extra": SITE_FEATS}, cold_fill=True)
+        run_site("1') 발전소 특성(신규 대체)", {**E4, **SITE_CFG}, cold_fill=True)
     else:
         # ---- 2. 묶음 직접 모델 (빠름, 먼저)
         run_group("")
         # ---- 1. 발전소 특성 피처
-        run_site("1) 발전소 특성", {**E4, "extra": SITE_FEATS})
+        run_site("1) 발전소 특성", {**E4, **SITE_CFG})
 
     def table():
         t = pd.DataFrame([{"실험": e, "fold": f, "W": r["W"] / 1e6, "WR": r["W"] / r["R"] * 100}
@@ -226,7 +230,7 @@ def main() -> None:
     print(f"\n1·2 채택: {adopted if adopted else '없음'}", flush=True)
     # ---- 3. 채택된 것에 c) 주변 불확실성 추가
     if any(e.startswith("1") for e in adopted):
-        run_site("3) 발전소 특성 + c)", {**E4, "extra": SITE_FEATS, "unc": ["sp"]},
+        run_site("3) 발전소 특성 + c)", {**E4, **SITE_CFG, "unc": ["sp"]},
                  cold_fill="--site-fill-only" in sys.argv)
     if any(e.startswith("2)") for e in adopted):
         run_group(" + c)", extra=P.UNC["sp"])
