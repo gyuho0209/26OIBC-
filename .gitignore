@@ -29,3 +29,6 @@ __pycache__/
 .ipynb_checkpoints/
 .DS_Store
 Thumbs.db
+
+# 비밀 정보 (토큰)
+OIBC 토큰.txt
