@@ -49,10 +49,13 @@ def fmt(sec: float) -> str:
     return f"{int(sec // 60)}분 {int(sec % 60):02d}초"
 
 
-def run_fold(cfg, seeds, F, gen_raw, start, end, smp) -> pd.DataFrame:
-    """fold 하나: 이전 데이터로만 학습, 시드별 예측을 열로 (야간·미예측 행은 0)."""
+def run_fold(cfg, seeds, F, gen_raw, start, end, smp, tr_extra=None) -> pd.DataFrame:
+    """fold 하나: 이전 데이터로만 학습, 시드별 예측을 열로 (야간·미예측 행은 0).
+    tr_extra: F 행 순서의 bool 배열이면 학습 행을 그 안으로 더 줄임 (기본 None = 기존과 동일)."""
     ts = F[17].ts
     tr_mask = ((ts < start) & ~F[17].exclude).to_numpy()
+    if tr_extra is not None:
+        tr_mask = tr_mask & tr_extra                 # to_numpy()가 읽기 전용일 수 있어 새 배열로
     sel = ((ts >= start) & (ts <= end)).to_numpy()
     PR = {r: F[r][sel].reset_index(drop=True) for r in P.ROUNDS}
     day = PR[17][["site_id", "ts"]].copy()

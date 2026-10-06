@@ -109,13 +109,17 @@ def group_frame(d: pd.DataFrame, comp: pd.Series, feats: list[str]) -> pd.DataFr
     return out
 
 
-def group_model(cfg_site, F, start, end, smp, comp, extra_feats=(), seeds=SEEDS, keep_seeds=False):
+def group_model(cfg_site, F, start, end, smp, comp, extra_feats=(), seeds=SEEDS, keep_seeds=False,
+                tr_extra=None):
     """묶음 이용률 직접 예측. 반환: (group, ts, fc_group[, fc_<시드>...]) — 낮 시간(묶음 내 elev>0 행이 있는 시각)만.
-    keep_seeds=True면 시드별 예측 열도 함께 반환."""
+    keep_seeds=True면 시드별 예측 열도 함께 반환.
+    tr_extra: F 행 순서의 bool 배열이면 학습 행을 그 안으로 더 줄임 (기본 None = 기존과 동일)."""
     site_feats = [f for f in P.feats_for(cfg_site) if f not in ("cap", "lat", "lon", "hour", "doy_sin", "doy_cos")]
     site_feats += list(extra_feats)
     ts = F[17].ts
     tr_sel = ((ts < start) & ~F[17].exclude).to_numpy()
+    if tr_extra is not None:
+        tr_sel = tr_sel & tr_extra                   # to_numpy()가 읽기 전용일 수 있어 새 배열로
     va_sel = ((ts >= start) & (ts <= end)).to_numpy()
     B_tr = P.both_frame(F[17][tr_sel], F[10][tr_sel])
     B_va = P.both_frame(F[17][va_sel], F[10][va_sel])
