@@ -50,7 +50,7 @@ def synth_forecast(drop10_at=None) -> pd.DataFrame:
     return f
 
 
-def leak_tests(train_src: dict, sites: pd.DataFrame) -> None:
+def leak_tests(train_src: dict, sites: pd.DataFrame) -> dict:
     cols = ["wa_cloud", "wa_temp"]
     _, s_full = P.prep_station(synth_forecast(), "wa_station", cols, 10)
     _, s_alt = P.prep_station(synth_forecast("2024-01-02 12:00"), "wa_station", cols, 10)
@@ -110,6 +110,7 @@ def leak_tests(train_src: dict, sites: pd.DataFrame) -> None:
            lambda: (P.check_no_leak(feats, E4, TR, PR, where="train_final"), passed())[1])
     record("누출: E4, 제출용 추론 데이터, 기준 10:00 (1차 입찰 시점)", "실패",
            lambda: (LC.assert_no_leak(feats, PR["src"]["both"], "10:00", where="train_final 예측 데이터"), passed())[1])
+    return PR
 
 
 # ---------------------------------------------------------------- 묶음 구성 검사
@@ -181,8 +182,71 @@ def submission_tests(sites: pd.DataFrame) -> None:
 
 MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_final", "optimize_composition",
            "cv3", "cv3_site_group", "cv3_seedsets", "cv3_blend_seedsets", "cv3_fold3short", "cv3_bias",
-           "cv3_unc", "cv3_tune", "cv3_recency", "exp_features", "exp_stack", "exp_press",
-           "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging"]
+           "cv3_unc", "cv3_tune", "cv3_recency", "cv3_ab_split", "exp_features", "exp_stack", "exp_press",
+           "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
+           "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing"]
+
+
+# ---------------------------------------------------------------- A·B 전용 모델
+def ab_tests(train_src: dict, PR: dict, sites: pd.DataFrame) -> None:
+    import cv3_ab_split as AB
+    fa_, fb_ = P.feats_for({**E4, "source": "A"}), P.feats_for({**E4, "source": "B"})
+
+    def feats_ok():
+        bad = [c for c in fa_ if c.startswith("wb_") or c in ("ghi_cs_clr_b", "cloud_abdiff")] + \
+              [c for c in fb_ if c.startswith("wa_") or c in ("ghi_cs_clr_a", "cloud_abdiff")]
+        assert not bad, f"다른 제공사 피처 섞임: {bad}"
+        assert set(fa_) | set(fb_) == set(P.feats_for(E4)), "A·B 전용 합집합이 E4 피처와 다름"
+        return passed(f"A {len(fa_)}개, B {len(fb_)}개")
+    record("A·B 전용: 다른 제공사 피처 없음, 합집합 = E4 피처", "통과", feats_ok)
+    for src, ff in (("A", fa_), ("B", fb_)):
+        cfg = {**E4, "source": src}
+        record(f"누출: {src} 전용, 학습 데이터 + 제출용 추론 데이터, 기준 17:00", "통과",
+               lambda cfg=cfg, ff=ff: (P.check_no_leak(ff, cfg, {"src": train_src}, PR, where="selftest"), passed())[1])
+
+    def synth_flags():                               # A 예보가 12시에 빠진 관측소 1개 + B 정상
+        ts = pd.date_range("2024-06-01 01:00", "2024-06-03 00:00", freq="h", tz="Asia/Seoul").as_unit("us")
+        t0 = pd.Timestamp("2024-06-01 12:00", tz="Asia/Seoul")
+        fa = pd.concat([pd.DataFrame({"wa_station": "WA_T", "round": r, "ts": ts,
+                                      **{c: 1.0 for c in P.WA_BASE + [P.PRESS]}}) for r in (10, 17)])
+        fa = fa[fa.ts != t0]
+        fb = pd.concat([pd.DataFrame({"wb_station": "WB_T", "round": r, "ts": ts, **{c: 2.0 for c in P.WB_BASE}})
+                        for r in (10, 17)])
+        fc = {r: (P.prep_station(fa, "wa_station", P.WA_BASE + [P.PRESS], r)[0],
+                  P.prep_station(fb, "wb_station", P.WB_BASE, r)[0]) for r in P.ROUNDS}
+        st = pd.DataFrame({"site_id": ["PV_T"], "capacity_kw": [100.0], "lat": [36.5], "lon": [127.5],
+                           "wa_station": ["WA_T"], "wb_station": ["WB_T"]})
+        fr = P.site_frame(pd.DataFrame({"site_id": "PV_T", "ts": ts}), st, fc, 17)
+        fr = fr[fr.ts.dt.hour != 0]                  # 00시(대상일 마지막 시각)는 lead1이 정의상 없어 항상 표시 — 밤이라 학습 행 아님
+        flagged = list(fr.ts[fr.a_src_missing].dt.hour)
+        assert flagged == [11, 12], f"A 빈칸 표시 시각 {flagged} (기대 11시=ts+1 운량 빔, 12시=A 빔)"
+        assert not fr.b_src_missing.any(), "B는 빈칸이 없는데 표시됨"
+        assert float(fr.loc[fr.ts == t0, "wa_cloud"].iloc[0]) == 2.0, "E4용 A↔B 대체가 동작하지 않음"
+        return passed("A 빔 12시 + ts+1 운량 빔 11시만 표시(00시 제외), E4용 대체(B 값)는 그대로")
+    record("A·B 전용: 빈칸 표시(합성 데이터) — 대체 전 기준, E4 값은 그대로", "통과", synth_flags)
+
+    def real_mask():                                 # 실제 학습 구간(2022-06 이전)에서 A 전용 학습 행에 빈 행 0개
+        gen = pd.read_parquet(f"{P.PROC}/generation.parquet")
+        gen["ts"] = gen.ts.dt.as_unit("us")
+        gen = gen[gen.ts < pd.Timestamp("2022-06-01 01:00", tz="Asia/Seoul")]
+        F = P.train_frames(gen, sites, P.load_forecasts("train"), P.load_smp_train())
+        out = []
+        for src in ("A", "B"):
+            miss = AB.src_missing(F, src)
+            tr = ~F[17].exclude.to_numpy() & ~miss
+            assert not miss[tr].any()
+            out.append(f"{src} 빈 행 {int(miss.sum())}개 제외")
+        assert int(AB.src_missing(F, "A").sum()) > 0, "실제 데이터에 A 빈 행이 있어야 시험이 의미 있음"
+        return passed(", ".join(out))
+    record("A·B 전용: 실제 학습 데이터에서 학습 행에 빈 행 0개", "통과", real_mask)
+
+    def comb():
+        e4, a, b = np.array([10.0, 10.0, 10.0]), np.array([20.0, 20.0, 20.0]), np.array([30.0, 30.0, 30.0])
+        am, bm = np.array([False, True, True]), np.array([False, False, True])
+        got = AB.combine(e4, a, b, am, bm)
+        assert np.allclose(got, [17.5, 15.0, 10.0]), f"{got}"
+        return passed("정상 17.5, A 빔 15.0, 둘 다 빔 10.0(=E4)")
+    record("A·B 전용: 결합 0.5·E4+0.25·A′+0.25·B′, 빈 행은 E4", "통과", comb)
 
 
 # ---------------------------------------------------------------- 학습 가중치
@@ -222,7 +286,9 @@ def main() -> int:
     weight_tests()
     print("== 누출 검사 ==", flush=True)
     train_src = P.src_maps(P.load_forecasts("train")["src"])
-    leak_tests(train_src, sites)
+    PR = leak_tests(train_src, sites)
+    print("== A·B 전용 모델 ==", flush=True)
+    ab_tests(train_src, PR, sites)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)

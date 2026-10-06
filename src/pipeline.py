@@ -54,6 +54,10 @@ CTX = ["wa_cloud_lead1", "wb_cloud_lead1", "wa_cloud_day", "wb_cloud_day",
        "wa_cloud_fleet", "wb_cloud_fleet"]
 PRESS_FEATS = {"raw": [PRESS, PRESS + "_m2"], "d24": [PRESS + "_d24"]}
 UNC_ST = ["wa_cloud_fstd", "wb_cloud_fstd", "wa_cloud_dstd", "wb_cloud_dstd"]
+# A·B 전용 모델: A↔B 대체 전 빈칸 판단에 쓰는 열과 표시 열 (표시 열은 피처가 아님)
+A_SRC_COLS = list(A2B) + [a + "_m2" for a in A2B] + ["wa_cloud_lead1", "wa_cloud_day", "wa_cloud_fleet"]
+B_SRC_COLS = ["wb_cloud", "wb_cloud_m2", "wb_cloud_lead1", "wb_cloud_day", "wb_cloud_fleet"]
+SRC_FLAGS = ["a_src_missing", "b_src_missing"]
 UNC = {"ab": ["cloud_abdiff"],
        "rd": ["wa_cloud_d0", "wb_cloud_d0", "wb_precip_prob_d0", "wb_precip_prob_m2_d"],
        "sp": UNC_ST}
@@ -203,6 +207,9 @@ def site_frame(base: pd.DataFrame, sites: pd.DataFrame, fc: dict, r: int) -> pd.
     d = base.merge(sites[["site_id", "capacity_kw", "lat", "lon", "wa_station", "wb_station"]],
                    on="site_id", how="left")
     d = d.merge(A, on=["wa_station", "ts"], how="left").merge(B, on=["wb_station", "ts"], how="left")
+    # A·B 전용 모델용 빈칸 표시 (피처 아님): A↔B 대체 '전'에 A 기본·파생 / B 운량·파생이 비었는지
+    d["a_src_missing"] = d[A_SRC_COLS].isna().any(axis=1)
+    d["b_src_missing"] = d[B_SRC_COLS].isna().any(axis=1)
     for a, (b, s) in A2B.items():                       # A 없으면 B
         for suf in ("", "_m2"):
             d[a + suf] = d[a + suf].fillna(d[b + suf] * s)
@@ -221,7 +228,7 @@ def site_frame(base: pd.DataFrame, sites: pd.DataFrame, fc: dict, r: int) -> pd.
     d["ghi_cs_clr_b"] = d.ghi_cs * (1 - d.wb_cloud_m2 / 100)
     d["cloud_abdiff"] = (d.wa_cloud - d.wb_cloud).abs()
     keep = ["site_id", "ts", "elev"] + [c for c in base.columns if c not in ("site_id", "ts")]
-    cols = list(dict.fromkeys(keep + FC_ALL + GEO + CS + UNC_ST + ["cloud_abdiff"]))
+    cols = list(dict.fromkeys(keep + FC_ALL + GEO + CS + UNC_ST + ["cloud_abdiff"] + SRC_FLAGS))
     out = d[cols].copy()
     for c in FC_ALL + CS + UNC_ST + ["cloud_abdiff"]:
         out[c] = out[c].astype("float32")
@@ -230,7 +237,7 @@ def site_frame(base: pd.DataFrame, sites: pd.DataFrame, fc: dict, r: int) -> pd.
 
 def both_frame(f17: pd.DataFrame, f10: pd.DataFrame) -> pd.DataFrame:
     """round 17 프레임 + round 10 예보열(_r10) + 차이(_d). 두 프레임은 같은 base 순서."""
-    extra = f10[FC_ALL].add_suffix("_r10").reset_index(drop=True)
+    extra = f10[FC_ALL + [c for c in SRC_FLAGS if c in f10]].add_suffix("_r10").reset_index(drop=True)
     d = pd.concat([f17.reset_index(drop=True), extra], axis=1)
     for c in ("wa_cloud_m2", "wb_cloud_m2", "wb_uv_idx_m2", "wa_temp_m2", "wb_precip_prob_m2"):
         d[c + "_d"] = d[c] - d[c + "_r10"]
@@ -302,7 +309,16 @@ def feats_for(cfg: dict) -> list[str]:
     drop = set(cfg.get("drop", []))                  # 예: ["wb_vis"] → wb_vis, _m2, _r10 모두 제외
     if drop:
         f = [c for c in f if c.replace("_r10", "").removesuffix("_m2") not in drop]
+    if cfg.get("source"):                            # "A" / "B": 그 제공사 예보 피처 + 공통 피처만
+        f = source_feats(f, cfg["source"], extra=cfg.get("extra", []))
     return f
+
+
+def source_feats(f: list[str], src: str, extra=()) -> list[str]:
+    """A 전용: wa_* · ghi_cs_clr_a + 공통(GEO, ghi_cs). B 전용: wb_* · ghi_cs_clr_b + 공통. 실험용 extra 열은 유지."""
+    pre, clr = {"A": ("wa_", "ghi_cs_clr_a"), "B": ("wb_", "ghi_cs_clr_b")}[src]
+    common = set(GEO) | {"ghi_cs"}
+    return [c for c in f if c in common or c.startswith(pre) or c == clr or c in extra]
 
 
 # ---------------------------------------------------------------- 학습 가중치
