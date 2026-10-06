@@ -311,7 +311,15 @@ def feats_for(cfg: dict) -> list[str]:
         f = [c for c in f if c.replace("_r10", "").removesuffix("_m2") not in drop]
     if cfg.get("source"):                            # "A" / "B": 그 제공사 예보 피처 + 공통 피처만
         f = source_feats(f, cfg["source"], extra=cfg.get("extra", []))
+    if cfg.get("b_keep") is not None:                # A 중심: wb_*는 지정 변수 계열만 (wb_ 아닌 열은 그대로)
+        f = b_keep_feats(f, cfg["b_keep"])
     return f
+
+
+def b_keep_feats(f: list[str], keep) -> list[str]:
+    """wb_* 피처 중 keep 변수(예: wb_cloud)와 그 파생 열(이름이 '<변수>_'로 시작: _m2, _r10, _d, _lead1 …)만 남김.
+    ghi_cs_clr_b 등 wb_로 시작하지 않는 열은 건드리지 않는다. 새 열은 추가하지 않는다 (f의 부분집합)."""
+    return [c for c in f if not c.startswith("wb_") or any(c == k or c.startswith(k + "_") for k in keep)]
 
 
 def source_feats(f: list[str], src: str, extra=()) -> list[str]:

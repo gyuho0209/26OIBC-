@@ -184,7 +184,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "cv3", "cv3_site_group", "cv3_seedsets", "cv3_blend_seedsets", "cv3_fold3short", "cv3_bias",
            "cv3_unc", "cv3_tune", "cv3_recency", "cv3_ab_split", "exp_features", "exp_stack", "exp_press",
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
-           "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing"]
+           "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -249,6 +249,41 @@ def ab_tests(train_src: dict, PR: dict, sites: pd.DataFrame) -> None:
     record("A·B 전용: 결합 0.5·E4+0.25·A′+0.25·B′, 빈 행은 E4", "통과", comb)
 
 
+# ---------------------------------------------------------------- A 중심 모델
+# 지정한 B 열 (사용자 지정: wb_cloud·wb_precip_prob 계열 중 E4에 있는 열). ghi_cs_clr_b는 wb_가 아니라 따로 확인.
+ACEN_B = ["wb_cloud", "wb_cloud_m2", "wb_cloud_lead1", "wb_cloud_day", "wb_cloud_fleet",
+          "wb_cloud_r10", "wb_cloud_m2_r10", "wb_cloud_lead1_r10", "wb_cloud_day_r10", "wb_cloud_fleet_r10",
+          "wb_cloud_m2_d", "wb_precip_prob", "wb_precip_prob_m2", "wb_precip_prob_r10", "wb_precip_prob_m2_r10"]
+
+
+def acen_extra_wb(feats: list[str]) -> list[str]:
+    return [c for c in feats if c.startswith("wb_") and c not in ACEN_B]
+
+
+def acenter_tests(train_src: dict, PR: dict) -> None:
+    import cv3_acenter as AC
+    e4, ff = P.feats_for(E4), P.feats_for(AC.CFG)
+
+    def feats_ok():
+        bad = acen_extra_wb(ff)
+        assert not bad, f"지정한 B 열 외의 wb_* 있음: {bad}"
+        wb = [c for c in ff if c.startswith("wb_")]
+        assert sorted(wb) == sorted(ACEN_B), f"지정한 B 열 중 빠진 것: {sorted(set(ACEN_B) - set(wb))}"
+        assert "ghi_cs_clr_b" in ff, "ghi_cs_clr_b 없음"
+        assert [c for c in e4 if not c.startswith("wb_")] == [c for c in ff if not c.startswith("wb_")], \
+            "A·공통 피처가 E4와 다름"
+        return passed(f"{len(ff)}개 = wb_* {len(wb)}개 + A·공통 {len(ff) - len(wb)}개(E4와 같음, ghi_cs_clr_b 포함)")
+    record("A 중심: 지정한 B 열 외의 wb_* 없음, A·공통 피처 = E4", "통과", feats_ok)
+
+    def injected():                                  # 일부러 넣은 오류: 지정 외 wb_temp를 섞으면 위 검사가 잡는지
+        bad = acen_extra_wb(ff + ["wb_temp"])
+        assert not bad, f"지정한 B 열 외의 wb_* 있음: {bad}"
+        return passed()
+    record("A 중심(일부러 넣음): 지정 외 wb_temp 섞음", "실패", injected)
+    record("누출: A 중심, 학습 데이터 + 제출용 추론 데이터, 기준 17:00", "통과",
+           lambda: (P.check_no_leak(ff, AC.CFG, {"src": train_src}, PR, where="selftest"), passed())[1])
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -289,6 +324,8 @@ def main() -> int:
     PR = leak_tests(train_src, sites)
     print("== A·B 전용 모델 ==", flush=True)
     ab_tests(train_src, PR, sites)
+    print("== A 중심 모델 ==", flush=True)
+    acenter_tests(train_src, PR)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)
