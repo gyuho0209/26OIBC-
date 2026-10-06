@@ -109,8 +109,9 @@ def group_frame(d: pd.DataFrame, comp: pd.Series, feats: list[str]) -> pd.DataFr
     return out
 
 
-def group_model(cfg_site, F, start, end, smp, comp, extra_feats=()):
-    """묶음 이용률 직접 예측. 반환: (group, ts, fc_group) — 낮 시간(묶음 내 elev>0 행이 있는 시각)만."""
+def group_model(cfg_site, F, start, end, smp, comp, extra_feats=(), seeds=SEEDS, keep_seeds=False):
+    """묶음 이용률 직접 예측. 반환: (group, ts, fc_group[, fc_<시드>...]) — 낮 시간(묶음 내 elev>0 행이 있는 시각)만.
+    keep_seeds=True면 시드별 예측 열도 함께 반환."""
     site_feats = [f for f in P.feats_for(cfg_site) if f not in ("cap", "lat", "lon", "hour", "doy_sin", "doy_cos")]
     site_feats += list(extra_feats)
     ts = F[17].ts
@@ -123,12 +124,12 @@ def group_model(cfg_site, F, start, end, smp, comp, extra_feats=()):
     gfeats = [f + "_g" for f in site_feats] + ["hour", "doy_sin", "doy_cos", "cap_active"]
     y = (gtr.act / gtr.cap_active).clip(0, 1.2)
     w = pd.DatetimeIndex(gtr.ts).map(smp).to_numpy() * k_of(gtr.ts) * gtr.cap_active.to_numpy()
-    preds = []
-    for sd in SEEDS:
+    cols = [f"fc_{sd}" for sd in seeds]
+    for sd, c in zip(seeds, cols):
         m = P.fit(gtr[gfeats].astype("float32"), y, w, params={**G_PARAMS, "seed": sd}, n_rounds=G_ROUNDS)
-        preds.append(np.clip(m.predict(gva[gfeats].astype("float32")), 0, None) * gva.cap_active.to_numpy())
-    gva["fc_group"] = np.median(np.vstack(preds), axis=0)
-    return gva[["group", "ts", "fc_group"]], len(gtr)
+        gva[c] = np.clip(m.predict(gva[gfeats].astype("float32")), 0, None) * gva.cap_active.to_numpy()
+    gva["fc_group"] = np.median(gva[cols].to_numpy(), axis=1)
+    return gva[["group", "ts", "fc_group"] + (cols if keep_seeds else [])], len(gtr)
 
 
 # ------------------------------------------------------------------ 공통 평가
