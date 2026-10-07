@@ -263,8 +263,8 @@ def site_frame(base: pd.DataFrame, sites: pd.DataFrame, fc: dict, r: int) -> pd.
     keep = ["site_id", "ts", "elev"] + [c for c in base.columns if c not in ("site_id", "ts")]
     cols = list(dict.fromkeys(keep + FC_ALL + GEO + CS + UNC_ST + ["cloud_abdiff"] + SRC_FLAGS))
     out = d[cols].copy()
-    for c in FC_ALL + CS + UNC_ST + ["cloud_abdiff"]:
-        out[c] = out[c].astype("float32")
+    # 한 번에 float32로 (열마다 바꾸면 블록이 조각나 both_frame에서 PerformanceWarning). 값·열 순서는 같음
+    out = out.astype({c: "float32" for c in FC_ALL + CS + UNC_ST + ["cloud_abdiff"]})
     return out
 
 
@@ -272,11 +272,12 @@ def both_frame(f17: pd.DataFrame, f10: pd.DataFrame) -> pd.DataFrame:
     """round 17 프레임 + round 10 예보열(_r10) + 차이(_d). 두 프레임은 같은 base 순서."""
     extra = f10[FC_ALL + [c for c in SRC_FLAGS if c in f10]].add_suffix("_r10").reset_index(drop=True)
     d = pd.concat([f17.reset_index(drop=True), extra], axis=1)
+    new = {}                                         # 차이 열은 모아서 한 번에 붙임 (열 하나씩 넣으면 조각화 경고)
     for c in ("wa_cloud_m2", "wb_cloud_m2", "wb_uv_idx_m2", "wa_temp_m2", "wb_precip_prob_m2"):
-        d[c + "_d"] = d[c] - d[c + "_r10"]
+        new[c + "_d"] = d[c] - d[c + "_r10"]
     for c in ("wa_cloud", "wb_cloud", "wb_precip_prob"):
-        d[c + "_d0"] = d[c] - d[c + "_r10"]
-    return d
+        new[c + "_d0"] = d[c] - d[c + "_r10"]
+    return pd.concat([d, pd.DataFrame(new, index=d.index)], axis=1)
 
 
 def site_src(s: dict) -> dict:
