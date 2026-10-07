@@ -313,6 +313,11 @@ def feats_for(cfg: dict) -> list[str]:
         f = source_feats(f, cfg["source"], extra=cfg.get("extra", []))
     if cfg.get("b_keep") is not None:                # A 중심: wb_*는 지정 변수 계열만 (wb_ 아닌 열은 그대로)
         f = b_keep_feats(f, cfg["b_keep"])
+    if cfg.get("drop_cols"):                         # 열 이름을 직접 지정해 제외 (예: E4-noBr10). 새 열은 추가하지 않음
+        miss = sorted(set(cfg["drop_cols"]) - set(f))
+        if miss:
+            raise ValueError(f"drop_cols에 피처 목록에 없는 열: {miss}")
+        f = [c for c in f if c not in set(cfg["drop_cols"])]
     return f
 
 

@@ -185,7 +185,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "cv3_unc", "cv3_tune", "cv3_recency", "cv3_ab_split", "exp_features", "exp_stack", "exp_press",
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
-           "train_final_ab"]
+           "train_final_ab", "diag_judge_power", "cv3_nobr10"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -285,6 +285,39 @@ def acenter_tests(train_src: dict, PR: dict) -> None:
            lambda: (P.check_no_leak(ff, AC.CFG, {"src": train_src}, PR, where="selftest"), passed())[1])
 
 
+def nobr10_bad(feats: list[str]) -> list[str]:
+    return [c for c in feats if c.startswith("wb_") and (c.endswith("_r10") or c.endswith("_d"))]
+
+
+def nobr10_tests(train_src: dict, PR: dict) -> None:
+    import cv3_nobr10 as NB
+    e4, ff = P.feats_for(E4), P.feats_for(NB.CFG)
+
+    def feats_ok():
+        bad = nobr10_bad(ff)
+        assert not bad, f"B round 10 관련 열이 남음: {bad}"
+        assert ff == [c for c in e4 if c not in set(NB.DROP)], "E4에서 뺀 열 외의 차이 있음"
+        assert len(NB.DROP) == 23 and len(ff) == 61, f"뺀 열 {len(NB.DROP)}개, 남은 열 {len(ff)}개"
+        return passed(f"{len(ff)}개 = E4 {len(e4)}개 − {len(NB.DROP)}개")
+    record("E4-noBr10: wb_*_r10·wb_*_d 없음, 나머지는 E4와 같은 순서", "통과", feats_ok)
+
+    def injected():                                  # 일부러 넣은 오류: wb_cloud_r10을 다시 섞으면 위 검사가 잡는지
+        bad = nobr10_bad(ff + ["wb_cloud_r10"])
+        assert not bad, f"B round 10 관련 열이 남음: {bad}"
+        return passed()
+    record("E4-noBr10(일부러 넣음): wb_cloud_r10 섞음", "실패", injected)
+
+    def unknown_col():                               # 피처 목록에 없는 열을 빼라고 하면 오류로 멈춰야 함
+        try:
+            P.feats_for({**E4, "drop_cols": ["wb_없는열_r10"]})
+        except ValueError as e:
+            return passed(str(e)[:60])
+        return "실패", "오류 없이 지나감"
+    record("drop_cols: 피처 목록에 없는 열을 지정하면 오류", "통과", unknown_col)
+    record("누출: E4-noBr10, 학습 데이터 + 제출용 추론 데이터, 기준 17:00", "통과",
+           lambda: (P.check_no_leak(ff, NB.CFG, {"src": train_src}, PR, where="selftest"), passed())[1])
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -327,6 +360,8 @@ def main() -> int:
     ab_tests(train_src, PR, sites)
     print("== A 중심 모델 ==", flush=True)
     acenter_tests(train_src, PR)
+    print("== E4-noBr10 ==", flush=True)
+    nobr10_tests(train_src, PR)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)
