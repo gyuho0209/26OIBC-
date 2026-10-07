@@ -8,6 +8,8 @@
 - *_lead1 (ts+1 예보)               : 같은 대상일 안에서만 계산 (D+1 예보는 D 발행이라 금지) → 사용 가능
 - *_day (대상일 10~15시 평균 예보운량) : 같은 발행분 → 사용 가능
 - *_fleet (같은 시각 전체 지점 평균)  : 같은 발행분 → 사용 가능
+- *_cloud_nbr (같은 시각, 같은 제공사 반경 50 km 안 다른 지점의 _m2 운량 평균), *_cloud_nbrdiff (자기 _m2 − nbr)
+                                     : 같은 발행분 → 사용 가능. 지점 위치는 sites.csv 소속 발전소 좌표 중앙값(정적 메타)
 - wa_ground_press(_m2) : round r 예보 기압 (관측소별 학습구간 0.1~99.9% 밖은 NaN, 전처리)
 - wa_ground_press_d24  : 기압(ts) − 기압(ts−24h). ts−24h는 전날 대상일 예보(D-2 발행) → 사용 가능.
                          관측소별 고정 오프셋(2026-01-24 정의 변경 의심)에 영향받지 않음
@@ -61,9 +63,12 @@ SRC_FLAGS = ["a_src_missing", "b_src_missing"]
 UNC = {"ab": ["cloud_abdiff"],
        "rd": ["wa_cloud_d0", "wb_cloud_d0", "wb_precip_prob_d0", "wb_precip_prob_m2_d"],
        "sp": UNC_ST}
+# 지역 문맥 (2026-10-08 사양 고정): 같은 제공사 다른 관측소 중 반경 NBR_KM 안의 _m2 운량 단순 평균과 자기 값과의 차이
+NBR_KM = 50.0
+NBR = ["wa_cloud_nbr", "wb_cloud_nbr", "wa_cloud_nbrdiff", "wb_cloud_nbrdiff"]
 FC_ALL = FC_BASE + M2 + ["wa_cloud_lead1", "wb_cloud_lead1", "wa_cloud_day",
                          "wb_cloud_day", "wa_cloud_fleet", "wb_cloud_fleet",
-                         PRESS, PRESS + "_m2", PRESS + "_d24"]
+                         PRESS, PRESS + "_m2", PRESS + "_d24"] + NBR
 
 LGB_PARAMS = dict(learning_rate=0.06, num_leaves=127, min_data_in_leaf=200,
                   bagging_fraction=0.8, bagging_freq=1, feature_fraction=0.8,
@@ -77,6 +82,26 @@ def target_date(ts):
 
 
 # ---------------------------------------------------------------- 예보 정리
+_NBR_CACHE: dict = {}
+
+
+def station_neighbors(st: str, stations: list) -> np.ndarray:
+    """지점 × 지점 이웃 행렬(0/1): 같은 제공사(st 열), 반경 NBR_KM 안, 자기 제외.
+    지점 위치 = sites.csv에서 그 지점에 속한 발전소 좌표(lat, lon)의 중앙값. 지점 사이 상대 거리만 쓰고 원래 위치는 복원하지 않음.
+    sites.csv에 없는 지점(합성 테스트 등)은 이웃 없음 → nbr = NaN."""
+    key = (st, tuple(stations))
+    if key not in _NBR_CACHE:
+        s = pd.read_csv(os.path.join(RAW, "sites.csv"))
+        pos = s.groupby(st)[["lat", "lon"]].median().reindex(stations)
+        la, lo = np.radians(pos.lat.to_numpy()), np.radians(pos.lon.to_numpy())
+        a = (np.sin((la[:, None] - la[None, :]) / 2) ** 2
+             + np.cos(la[:, None]) * np.cos(la[None, :]) * np.sin((lo[:, None] - lo[None, :]) / 2) ** 2)
+        D = 6371.0 * 2 * np.arcsin(np.sqrt(a))
+        W = (D <= NBR_KM) & ~np.eye(len(stations), dtype=bool)        # NaN 거리는 False
+        _NBR_CACHE[key] = W.astype("float64")
+    return _NBR_CACHE[key]
+
+
 def prep_station(f: pd.DataFrame, st: str, cols: list[str], r: int) -> tuple[pd.DataFrame, dict]:
     """지점×시각 연속 격자에 round r 예보를 놓고, 결측은 다른 round로 채운 뒤 파생열 생성.
     반환: (프레임, {열: 원천 시각 최댓값(대상일 0시 기준 분)})."""
@@ -98,6 +123,12 @@ def prep_station(f: pd.DataFrame, st: str, cols: list[str], r: int) -> tuple[pd.
     d[cloud + "_fleet"] = d.groupby("ts")[cloud + "_m2"].transform("mean")
     d[cloud + "_fstd"] = d.groupby("ts")[cloud].transform("std")           # 같은 시각 지점 간 표준편차
     d[cloud + "_dstd"] = mid.groupby([d[st], day]).transform("std")         # 대상일 10~15시 표준편차
+    W = station_neighbors(st, stations)              # 지역 문맥: 같은 ts, 반경 NBR_KM 안 다른 지점 _m2의 단순 평균
+    m2 = d[cloud + "_m2"].to_numpy(dtype="float64").reshape(len(stations), len(grid))   # d는 지점 순 × 시각 순
+    ok = ~np.isnan(m2)
+    den = W @ ok
+    d[cloud + "_nbr"] = np.where(den > 0, (W @ np.where(ok, m2, 0.0)) / np.maximum(den, 1.0), np.nan).ravel()
+    d[cloud + "_nbrdiff"] = d[cloud + "_m2"] - d[cloud + "_nbr"]
     if PRESS in cols:                                # 격자가 연속 1시간이라 shift(24) = ts-24h
         d[PRESS + "_d24"] = d[PRESS] - g[PRESS].shift(24)
     assert (d[st].to_numpy() == np.repeat(np.array(stations, dtype=object), len(grid))).all()
@@ -138,6 +169,8 @@ def _station_src(d, main, alt, cols, r, shape) -> dict:
     S[cloud + "_day"] = S[cloud + "_dstd"] = dmax                         # 대상일 10~15시 칸들
     m2 = np.where(~np.isnan(val[cloud + "_m2"]), S[cloud + "_m2"], np.nan)
     S[cloud + "_fleet"] = np.broadcast_to(pd.DataFrame(m2).max(axis=0).to_numpy(), shape)   # 같은 ts 전 관측소
+    S[cloud + "_nbr"] = S[cloud + "_fleet"]           # 같은 ts 이웃 지점의 _m2 → 전 관측소 최댓값으로 보수적으로
+    S[cloud + "_nbrdiff"] = np.fmax(S[cloud + "_m2"], S[cloud + "_nbr"])
     raw = np.where(~np.isnan(val[cloud]), s, np.nan)
     S[cloud + "_fstd"] = np.broadcast_to(pd.DataFrame(raw).max(axis=0).to_numpy(), shape)
     if PRESS in cols:
@@ -213,7 +246,7 @@ def site_frame(base: pd.DataFrame, sites: pd.DataFrame, fc: dict, r: int) -> pd.
     for a, (b, s) in A2B.items():                       # A 없으면 B
         for suf in ("", "_m2"):
             d[a + suf] = d[a + suf].fillna(d[b + suf] * s)
-    for c in ("lead1", "day", "fleet"):
+    for c in ("lead1", "day", "fleet", "nbr", "nbrdiff"):
         d[f"wa_cloud_{c}"] = d[f"wa_cloud_{c}"].fillna(d[f"wb_cloud_{c}"])
     ts = pd.DatetimeIndex(d.ts)
     lat, lon = d.lat.to_numpy(), d.lon.to_numpy()
@@ -252,7 +285,7 @@ def site_src(s: dict) -> dict:
     for a, (b, _) in A2B.items():                       # A 없으면 B로 채움 → 둘 중 늦은 쪽
         for suf in ("", "_m2"):
             m[a + suf] = LC.mx(s.get(a + suf), s.get(b + suf))
-    for c in ("lead1", "day", "fleet"):
+    for c in ("lead1", "day", "fleet", "nbr", "nbrdiff"):
         m[f"wa_cloud_{c}"] = LC.mx(s.get(f"wa_cloud_{c}"), s.get(f"wb_cloud_{c}"))
     m["ghi_cs_clr_a"], m["ghi_cs_clr_b"] = m["wa_cloud_m2"], m["wb_cloud_m2"]
     m["cloud_abdiff"] = LC.mx(m["wa_cloud"], m["wb_cloud"])
@@ -296,6 +329,8 @@ def feats_for(cfg: dict) -> list[str]:
         f += CS
     if cfg.get("ctx"):
         f += CTX
+    if cfg.get("nbr"):                              # 지역 문맥 (반경 NBR_KM), mode both면 _r10도 추가됨
+        f += NBR
     if cfg.get("press"):
         f += PRESS_FEATS[cfg["press"]]
     if cfg.get("mode") == "both":

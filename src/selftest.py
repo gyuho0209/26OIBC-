@@ -185,7 +185,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "cv3_unc", "cv3_tune", "cv3_recency", "cv3_ab_split", "exp_features", "exp_stack", "exp_press",
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
-           "train_final_ab", "diag_judge_power", "cv3_nobr10"]
+           "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -318,6 +318,58 @@ def nobr10_tests(train_src: dict, PR: dict) -> None:
            lambda: (P.check_no_leak(ff, NB.CFG, {"src": train_src}, PR, where="selftest"), passed())[1])
 
 
+def nbr_tests(train_src: dict, PR: dict) -> None:
+    """지역 문맥 (반경 50 km 이웃 지점 _m2 운량 평균, 자기 − 이웃)."""
+    import copy
+    import cv3_nbr as NB
+    e4, ff = P.feats_for(E4), P.feats_for(NB.CFG)
+    new = P.NBR + [c + "_r10" for c in P.NBR]
+
+    def feats_ok():
+        assert set(ff) - set(e4) == set(new) and set(e4) <= set(ff), f"추가 열 {sorted(set(ff) - set(e4))}"
+        assert len(ff) == 92, f"{len(ff)}개"
+        return passed(f"{len(ff)}개 = E4 {len(e4)}개 + {len(new)}개")
+    record("지역 문맥: 피처 = E4 + nbr·nbrdiff × A/B × round 17/10", "통과", feats_ok)
+
+    def values():                                    # 평가 구간 A 예보로 관측소 단위 값을 따로 계산해 비교 (임의 200칸)
+        fa = pd.read_parquet(f"{P.PROC}/forecast_wa_test.parquet")
+        d, _ = P.prep_station(fa, "wa_station", P.WA_BASE + [P.PRESS], 17)
+        s = pd.read_csv(f"{P.RAW}/sites.csv").groupby("wa_station")[["lat", "lon"]].median()
+        la, lo = np.radians(s.lat), np.radians(s.lon)
+        piv = d.pivot(index="wa_station", columns="ts", values="wa_cloud_m2")
+        rng = np.random.default_rng(0)
+        idx = rng.integers(0, len(d), 200)
+        bad = 0
+        for i in idx:
+            r = d.iloc[i]
+            dist = 6371.0 * 2 * np.arcsin(np.sqrt(np.sin((la - la[r.wa_station]) / 2) ** 2 + np.cos(la) * np.cos(
+                la[r.wa_station]) * np.sin((lo - lo[r.wa_station]) / 2) ** 2))
+            nb = dist[(dist <= P.NBR_KM) & (dist.index != r.wa_station)].index
+            v = piv.loc[nb, r.ts].dropna()
+            exp = v.mean() if len(v) else np.nan
+            if not (np.isclose(exp, r.wa_cloud_nbr, equal_nan=True)
+                    and np.isclose(r.wa_cloud_m2 - exp, r.wa_cloud_nbrdiff, equal_nan=True)):
+                bad += 1
+        assert bad == 0, f"200칸 중 {bad}칸 다름"
+        return passed("200칸 일치")
+    record("지역 문맥: 이웃 평균·차이 값 = 따로 계산한 값 (평가 구간 A, 임의 200칸)", "통과", values)
+
+    def no_nbr():                                    # sites.csv에 없는 합성 지점은 이웃이 없어 NaN
+        d, _ = P.prep_station(synth_forecast(), "wa_station", ["wa_cloud", "wa_temp"], 17)
+        assert d.wa_cloud_nbr.isna().all(), "합성 지점에 이웃 값이 있음"
+        return passed()
+    record("지역 문맥: 위치 모르는 지점은 이웃 없음(NaN)", "통과", no_nbr)
+    record("누출: 지역 문맥, 학습 데이터 + 제출용 추론 데이터, 기준 17:00", "통과",
+           lambda: (P.check_no_leak(ff, NB.CFG, {"src": train_src}, PR, where="selftest"), passed())[1])
+
+    def injected():                                  # 일부러 넣은 누출: 이웃 값을 대상일 10시 발행 예보로 계산했다고 등록
+        bad = copy.deepcopy(train_src)
+        bad["both"]["wa_cloud_nbr"] = 1440 + 600
+        P.check_no_leak(ff, NB.CFG, {"src": bad}, where="selftest")
+        return passed()
+    record("누출(일부러 넣음): 이웃 값 원천 시각 = 대상일 10:00", "실패", injected)
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -362,6 +414,8 @@ def main() -> int:
     acenter_tests(train_src, PR)
     print("== E4-noBr10 ==", flush=True)
     nobr10_tests(train_src, PR)
+    print("== 지역 문맥 ==", flush=True)
+    nbr_tests(train_src, PR)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)
