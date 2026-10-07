@@ -1,0 +1,241 @@
+# RUNBOOK — 제출·반납 절차
+
+작성 2026-10-07. 명령은 PowerShell 기준, 프로젝트 폴더에서 실행한다.
+시간 표시: **(실측)** = 로그에 남은 값, **(추정)** = 실측 기록이 없어 비슷한 실행에서 추정한 값. 처음 실제로 돌릴 때 걸린 시간을 이 문서에 적어 넣는다.
+
+---
+
+## 1. 제출 절차
+
+순서: 학습 → 검사 → 저장 → 기록 → 리더보드 제출 → 리더보드 점수 기록
+
+### 1-0. 시작 전 확인 (1분)
+
+- [ ] 2장 예산표에서 이번 회차 번호와 오늘 남은 횟수(하루 3회) 확인
+- [ ] 제출할 설정이 판정 단계 1) 채택 또는 2) 리더보드 후보인지 확인 (`outputs/rejudge_tiers.csv`, `src/rejudge_tiers.py`의 `tier()`). 기준선(1회차)은 예외
+- [ ] **전원 어댑터 연결** (배터리로 돌면 학습이 6~20배 느려짐), 노트북 통풍 확보
+- [ ] 새 제출 이름이 겹치지 않는지 확인 (`train_final.py`는 같은 이름 폴더의 파일을 덮어씀)
+
+```powershell
+cd "C:\Users\Administrator\Desktop\OBIC 경진대회"
+$env:PYTHONIOENCODING = "utf-8"          # 2026-10-04 콘솔 인코딩 오류 재발 방지
+$py = ".venv\Scripts\python.exe"
+(Get-CimInstance Win32_Battery).BatteryStatus   # 2 = 전원 연결, 1 = 배터리 사용 중 → 1이면 시작하지 않음
+Test-Path outputs\submissions\<이름>              # False 여야 함
+git status -sb                                    # 커밋 안 된 코드 변경이 없어야 재현 가능
+```
+
+### 1-1. 학습 (전처리 + 전체 기간 재학습 + 평가 구간 예측)
+
+전처리는 `data/processed/`가 비었거나 `preprocess.py`를 고쳤을 때만 다시 돌린다.
+
+```powershell
+& $py src\preprocess.py                   # 약 1~2분 (추정)
+
+$t0 = Get-Date
+& $py src\train_final.py --name <이름> `
+    --composition data\processed\composition_mirror.csv `
+    --seeds 7,42,123,2024,31337 `
+    --local-s <검증 S 또는 NA>
+"종료 코드 $LASTEXITCODE, 소요 {0:hh\:mm\:ss}" -f ((Get-Date) - $t0)
+```
+
+- 예상 시간: 시드 5개 **약 25분 (실측)**. 근거: 2026-10-06 `e4ens5_mirror_check` 5시드 전체 재학습이 14:54~15:19에 끝났다 (전원 연결).
+  발열이 심하거나 다른 프로그램이 돌면 더 걸린다. 배터리로 돌면 수 시간까지 늘어난다.
+- `train_final.py`가 자동으로 하는 일: 묶음 구성 검사(실패하면 학습 안 함), 누출 검사, 저장 전 제출 검사, `submission_log.csv`에 "생성만(미제출)" 한 줄 기록.
+
+| 제출 대상 | 생성 방법 |
+|---|---|
+| `e4ens5_mirror` | **이미 생성됨 (2026-10-05). 다시 학습하지 않는다.** 재현 확인용 `e4ens5_mirror_check`와 SHA256이 같음 (forecast `E962C6AD12658E4B…`, composition `CE8A2F446EFE936A…`, 2026-10-07 확인). 1-2 검사부터 시작 |
+| `e4ab_comb_mirror` | ⚠ **생성 스크립트 없음.** `train_final.py`는 E4 단일 설정만 지원한다. A′·B′ 전용 모델 학습(빈 행 제외 규칙)과 `0.5·E4 + 0.25·A′ + 0.25·B′` 결합 기능을 구현하고 selftest를 통과한 뒤 쓴다 |
+| 이후 실험 | 판정을 통과한 설정을 시드 5개로 생성 |
+
+### 1-2. 검사 (1분 이내)
+
+```powershell
+& $py src\check_submission.py outputs\submissions\<이름>   # "[OK] 검사 통과" 여야 함
+& $py src\selftest.py                                       # 검사기가 일부러 넣은 오류를 잡는지 확인. 몇 분 이내 (추정)
+```
+
+- `check_submission` 확인 항목: composition 254행, forecast 17,521행(헤더 포함), 타임존 표기, 묶음 설비용량 20,000 kW 이상, 예측값 0 이상.
+- 출력된 "묶음 설비용량"과 "예측 합계(MWh)"를 이전 제출과 비교한다. 크게 다르면 제출하지 않고 원인부터 찾는다.
+
+### 1-3. 저장 (1분)
+
+`outputs/submissions/`는 git에 올라가지 않으므로, 실제로 제출한 파일이 무엇인지 해시로 남긴다. 제출 후에는 이 폴더를 수정하지 않는다.
+
+```powershell
+Get-FileHash outputs\submissions\<이름>\*.csv -Algorithm SHA256 |
+  ForEach-Object { "{0}  {1}" -f $_.Hash.Substring(0,16), (Split-Path $_.Path -Leaf) }
+```
+
+### 1-4. 기록 — submission_log.csv (1분)
+
+- `train_final.py`가 쓴 줄이 있는지 확인한다 (`check` 열이 `통과`, `local_S` 값이 맞는지).
+- 이미 만든 파일을 다시 제출할 때(예: `e4ens5_mirror`)는 생성 기록이 이미 있으므로 새 줄을 넣지 않는다.
+- 실패한 줄도 지우지 않는다 (기록 보존).
+
+### 1-5. 리더보드 제출 (5분)
+
+1. 대회 페이지에서 오늘 제출 횟수를 확인한다.
+2. `composition.csv`와 `forecast.csv`를 업로드한다 (업로드 형식은 대회 페이지 안내를 따름).
+3. 결과 화면을 캡처한다 (점수, 제출 시각, 회차).
+
+### 1-6. 리더보드 점수 기록 (2분)
+
+`outputs/submission_log.csv` 맨 아래에 한 줄을 추가한다. VS Code 같은 텍스트 편집기에서 수정한다. **엑셀로 열어 저장하지 않는다** (인코딩과 따옴표가 깨짐).
+
+```csv
+2026-11-02,outputs/submissions/e4ens5_mirror/,"리더보드 제출 #1/20 | 제출 11:05 | forecast SHA256 E962C6AD12658E4B | 리더보드 점수 <점수>",<로컬 S>,제출 완료
+```
+
+이어서 2장 예산표의 "상태" 열을 갱신하고 커밋한다.
+
+```powershell
+git add outputs\submission_log.csv docs\RUNBOOK.md
+git commit -m "리더보드 제출 #<n>: <이름>, 점수 <점수>"
+git push
+```
+
+### 1-7. 실패했을 때
+
+| 증상 | 할 일 |
+|---|---|
+| `묶음 구성 검사 실패 → 학습하지 않음` | `--composition` 파일 경로를 확인한다. 열은 `site_id,group`, 253곳 전부, 각 묶음 20,000 kW 이상이어야 한다. |
+| 누출 검사 오류 (`assert_no_leak`) | **즉시 중단한다. 우회하거나 끄지 않는다 (실격 사유).** 새로 넣은 피처의 원천 시각이 `leakcheck.py`에 등록돼 있는지, 17:00 이후 값이 없는지 확인한다. |
+| 폴더에 `submission_FAILED.csv`만 생김 | 저장 전 검사에 실패한 것이다. 이 파일의 오류 표시 행을 보고 원인을 고친 뒤 **새 이름**으로 다시 생성한다. 로그의 "실패" 줄은 그대로 둔다. |
+| `check_submission` 실패 (행 수·타임존) | 손으로 고치지 않는다. 코드를 고쳐 다시 생성한다. |
+| `UnicodeEncodeError` 같은 콘솔 오류 | `$env:PYTHONIOENCODING = "utf-8"` 설정 후 다시 실행한다. |
+| 학습이 예상보다 2배 넘게 느림 | `BatteryStatus`를 확인한다(1이면 배터리). 어댑터를 연결하고 다른 프로그램을 끈다. 노트북이 뜨거우면 받침대나 통풍을 확보한다. |
+| 메모리 부족 | 다른 프로그램(브라우저 등)을 끄고 다시 실행한다. 이미 끝난 시드를 이어서 돌리는 기능은 없다. |
+| 업로드 거부 (형식 오류) | 횟수가 차감됐는지 확인하고 기록한다. `check_submission`을 다시 돌리고, 원인을 찾기 전에는 다시 올리지 않는다. |
+| 잘못된 파일을 제출함 | 로그에 "실수"로 기록한다. 바로 다시 올리지 말고 예비 회차(18~20회) 사용 여부를 결정한다. |
+| 리더보드 점수가 예상과 크게 다름 | 해시로 제출한 파일이 맞는지, 구성 파일이 맞는지 확인한다. 리더보드 점수에 맞춰 설정을 고치지 않는다 (공개 점수 과적합 방지). 모델 비교는 로컬 S 기준이다. |
+
+---
+
+## 2. 리더보드 제출 예산표 — ⚠ 초안 (확정 전)
+
+총 20회, 하루 3회. 대회 기간은 11/02 10:00 ~ 11/13. 기간 중 하루 3회씩 쓰면 최대 36회이므로 실제 한도는 총 20회다.
+
+| 회차 | 대상 | 조건·목적 | 예정일(안) | 상태 |
+|---|---|---|---|---|
+| 1 | `e4ens5_mirror` | 기준선. 로컬 W와 리더보드 점수 비교 | 11/02 | 대기 |
+| 2 | `e4ab_comb_mirror` | 리더보드 후보 (A·B 결합). **생성 스크립트 구현 후** | 11/02~03 | 대기 (미구현) |
+| 3~17 | 이후 실험 | 판정 단계 1) 채택 또는 2) 리더보드 후보를 통과한 것만. 시드 5개로 생성 | 11/03~11/11 | — |
+| 18~20 | 예비 | 최종 결정, 실수 대비. 마지막 날에만 몰지 않는다 | 11/12~11/13 | — |
+
+- 3~17회는 다 쓰지 않아도 된다. 후보가 없으면 남겨 둔다.
+- 확정 전에 대회 문제정의서·안내에서 확인할 것:
+  - [ ] 리더보드 점수의 정의 (S인지, 평가 구간 전체인지 일부인지) → 로컬 W와 어떻게 비교할지 정함
+  - [ ] 하루 3회의 기준 시각 (자정에 초기화되는지)
+  - [ ] 최종 순위에 쓰이는 제출 (마지막 제출 / 직접 선택 / 최고 점수)
+  - [ ] 형식 오류로 거부된 제출도 횟수에서 빠지는지
+  - [ ] 11/13 마감 시각
+
+---
+
+## 3. 노트북 반납 전 체크리스트
+
+위에서부터 순서대로 진행한다. 백업을 먼저 하고, 비밀 정보 폐기와 삭제는 그다음에 한다.
+
+### 3-1. 백업 (먼저)
+
+- [ ] `git status -sb`에 `[ahead]`가 없는지 확인한다 (모든 커밋 push 완료).
+- [ ] 제출 파일(`outputs/submissions/`, git 미포함) 중 필요한 것을 백업한다. 대회 데이터 원본을 반출해도 되는지는 규정을 먼저 확인한다.
+- [ ] 반납이 발표(11/23~27) 전이면, 다른 PC에서 전처리 → 학습 → 추론이 재현되는지 먼저 확인한다.
+- [ ] Claude Code 메모(`~\.claude\projects\...\memory\`) 중 필요한 내용을 저장소나 개인 노트로 옮긴다.
+
+### 3-2. GitHub 토큰 폐기
+
+- [ ] github.com → Settings → Developer settings → Personal access tokens (Fine-grained, Classic 둘 다)에서 이 노트북에 쓴 토큰을 **Delete** 한다.
+- [ ] Settings → Applications → Authorized OAuth Apps에서 Git Credential Manager 등 이 PC에서 승인한 앱을 Revoke 한다.
+- [ ] Settings → SSH and GPG keys에서 이 PC에서 추가한 키가 있으면 삭제한다 (2026-10-07 기준 이 PC에는 `~\.ssh` 없음).
+
+### 3-3. 토큰 파일·자격 증명 삭제
+
+- [ ] 토큰 파일을 지우기 전에, 토큰을 휴대폰 비밀번호 관리자로 옮겼는지 또는 GitHub에서 이미 폐기했는지 확인한다.
+
+```powershell
+Remove-Item -LiteralPath "C:\Users\Administrator\Desktop\OBIC 경진대회\OIBC 토큰.txt"   # 휴지통을 거치지 않고 삭제
+```
+
+```powershell
+cmdkey /list | Select-String github        # 나오면 → cmdkey /delete:<표시된 대상 이름>
+Test-Path "$HOME\.git-credentials"         # True면 삭제
+git config --global --unset user.name; git config --global --unset user.email   # 전역 설정이 있으면 지움
+```
+
+- [ ] 2026-10-07 기준 Windows 자격 증명 관리자에 GitHub 항목은 없다. 반납 직전에 다시 확인한다.
+- [ ] **노트북 원래 소유자 계정 항목(Microsoft 계정 등)은 건드리지 않는다.** 내가 추가한 항목만 삭제한다.
+- [ ] 명령 기록을 삭제한다. 토큰을 명령에 직접 넣은 적이 있으면 기록에 남아 있다.
+  - PowerShell: `Remove-Item (Get-PSReadlineOption).HistorySavePath`
+  - Git Bash: `Remove-Item "$HOME\.bash_history"` (있으면)
+- [ ] Claude Code: `/logout` 후 종료하고, `~\.claude` 폴더와 `~\.claude.json`을 삭제한다. 대화 기록, 메모리, 로그인 정보가 들어 있다.
+
+### 3-4. 브라우저
+
+- [ ] 로그아웃: GitHub, claude.ai, 대회 플랫폼, Google 계정
+- [ ] 인터넷 사용 기록을 삭제한다 (기간: 전체). 쿠키, 저장된 비밀번호, 자동완성 데이터를 포함한다.
+- [ ] 브라우저 프로필 동기화를 해제하고 내 프로필을 삭제한다. Claude in Chrome 확장 프로그램도 제거한다.
+
+### 3-5. 데이터·프로젝트 폴더 삭제
+
+VS Code, Claude Code, 터미널을 모두 닫고 진행한다 (폴더가 열려 있으면 삭제가 안 됨).
+
+```powershell
+Remove-Item -LiteralPath "C:\Users\Administrator\Desktop\OBIC 경진대회" -Recurse -Force   # data, .venv, zip, 출력 전부
+```
+
+- [ ] **휴지통은 비우지 않는다.** 원래 주인의 파일이 들어 있을 수 있다. `Remove-Item`은 휴지통을 거치지 않으므로 비울 필요도 없다.
+- [ ] 다운로드 폴더에 남은 대회 자료(데이터 zip, 문제정의서 등)를 `Remove-Item -LiteralPath <경로>`로 삭제한다. 탐색기로 지워서 휴지통에 들어갔다면, 휴지통에서 내 파일만 골라 영구 삭제한다.
+- [ ] 직접 설치한 프로그램(Python, Git 등)을 제거할지 노트북 관리자에게 확인한다.
+
+### 3-6. 전원 설정 복구
+
+되돌릴 항목은 우리가 바꾼 두 가지다. 절전 진입 "안 함"과 전원 연결 시 화면 끄기 "안 함". 다른 구성표와 다른 설정은 건드리지 않는다.
+
+2026-10-07 확인 내용:
+- **고성능** 구성표가 활성이다. 절전 진입은 전원 연결·배터리 모두 "안 함"이고, 균형 조정 구성표도 같다.
+- 화면 끄기는 같은 날 두 번 확인했는데 값이 달랐다. 처음에는 전원 연결 "안 함"/배터리 5분, 다시 봤을 때는 둘 다 1분이었다. 반납 직전에 아래 0) 단계로 다시 확인한다.
+- 원래 활성 구성표와 원래 시간 값은 기록이 없다. 노트북 주인에게 확인한다.
+
+**0) 현재 값 확인** — 바뀌는 것 없음. 색인 값은 초 단위다 (`0x00000000` = 안 함, `0x00000708` = 30분).
+
+```powershell
+powercfg /getactivescheme
+powercfg /query SCHEME_MIN SUB_SLEEP STANDBYIDLE        # SCHEME_MIN = 고성능
+powercfg /query SCHEME_MIN SUB_VIDEO VIDEOIDLE
+```
+
+**1) 우리가 바꾼 항목만 원래 값으로** — 바뀌는 것: **고성능** 구성표의 절전 진입(전원 연결·배터리)과 전원 연결 시 화면 끄기, 이 3개 값만 바뀐다. 활성 구성표는 그대로다.
+
+```powershell
+$sleepAC = <원래 값(초)>; $sleepDC = <원래 값(초)>; $videoAC = <원래 값(초)>   # 예시: 1800(30분), 900(15분), 600(10분)
+powercfg /setacvalueindex SCHEME_MIN SUB_SLEEP STANDBYIDLE $sleepAC
+powercfg /setdcvalueindex SCHEME_MIN SUB_SLEEP STANDBYIDLE $sleepDC
+powercfg /setacvalueindex SCHEME_MIN SUB_VIDEO VIDEOIDLE $videoAC
+```
+
+- 균형 조정의 절전 "안 함"도 우리가 바꾼 것이면, 같은 명령의 `SCHEME_MIN`을 `SCHEME_BALANCED`로 바꿔 실행한다. 주인이 원래 그렇게 설정했을 수도 있으니 확인한 뒤에만 실행한다.
+
+**2) 원래 활성 구성표로 전환** — 바뀌는 것: 활성 구성표 하나뿐이다. 각 구성표 안의 값은 그대로다. 1)에서 활성 구성표의 값을 바꿨다면, 이 명령을 실행해야 실제로 적용된다.
+
+```powershell
+powercfg /setactive <원래 구성표>      # 균형 조정 = SCHEME_BALANCED, 고성능 = SCHEME_MIN
+powercfg /getactivescheme              # 결과 확인
+```
+
+### 3-7. 마지막 확인
+
+- [ ] GitHub 토큰 목록이 비어 있음 (또는 이 PC용 토큰 없음)
+- [ ] 바탕화면에 프로젝트 폴더 없음 (휴지통은 비우지 않음)
+- [ ] 브라우저에서 GitHub·claude.ai에 접속하면 로그인 화면이 나옴
+- [ ] `powercfg /getactivescheme` 결과가 원래 활성 구성표이고, 절전 진입·화면 끄기 값이 원래 값
+
+---
+
+## 나중에 개선할 것
+
+- 리더보드 점수 기록을 손으로 편집하지 않고 스크립트로 추가한다 (회차·해시·점수를 인자로 받아 `submission_log.csv`에 한 줄 기록).
+- `train_final.py`가 같은 이름의 제출 폴더가 이미 있으면 학습 전에 멈추게 한다 (지금은 덮어씀).
