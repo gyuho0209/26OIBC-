@@ -185,7 +185,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "cv3_unc", "cv3_tune", "cv3_recency", "cv3_ab_split", "exp_features", "exp_stack", "exp_press",
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
-           "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr"]
+           "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
