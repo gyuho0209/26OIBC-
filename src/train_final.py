@@ -10,7 +10,9 @@
 - 구성(composition)을 주지 않으면 sites.csv 의 current_group(A→G1, B→G2)을 쓴다.
 - 평가 구간 smp.csv 의 SMP 값은 읽지 않는다. 채점 시각은 날짜 범위로 생성한다 (제출 검사에서 smp.csv 의 ts 열만 교차 확인).
 - 검사: 학습 전 묶음 구성(validate_groups) → 실패 시 학습하지 않고 종료.
-        학습·예측 데이터 누출 검사(train_predict 안의 assert_no_leak, 예측 데이터는 평가 구간 예보의 원천 시각).
+        학습 전 평가 구간 가용성 검사(check_availability.availability, R5) → 실패 시 학습하지 않고 종료.
+          보고서 outputs/availability_report.csv. 검사는 데이터를 바꾸지 않는다.
+        학습·예측 데이터 누출 검사(train_predict 안의 assert_no_leak·assert_kinds, 예측 데이터는 평가 구간 예보의 원천 시각).
         저장 전 제출 검사(validators.save_submission) → 실패 시 제출용 파일 대신 submission_FAILED.csv만 저장.
 출력: outputs/submissions/<이름>/{composition.csv, forecast.csv} (검사 통과 시만),
       data/processed/test_pred_sites_<이름>.parquet (발전소별 예측, 구성 최적화용),
@@ -25,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pipeline as P
 from validators import expected_ts, validate_groups, save_submission, print_result
 from check_submission import check
+from check_availability import availability
 
 TRAIN_END = pd.Timestamp("2025-06-01 00:00", tz="Asia/Seoul")
 
@@ -73,6 +76,11 @@ def main() -> None:
     for r in P.ROUNDS:
         miss = PR[r][P.WA_BASE + P.WB_BASE].isna().any(axis=1).sum()
         print(f"  평가 예보 round {r}: 대체 후에도 결측 있는 (발전소, 시각) {miss}개", flush=True)
+    ares = availability(cfg, TR, PR, mask)            # 평가 구간에 없는 데이터로 만든 피처가 있으면 학습 전에 멈춤
+    if not ares.ok:
+        print_result(ares, "평가 구간 가용성 검사 실패 → 학습하지 않음")
+        sys.exit(1)
+    print_result(ares, "평가 구간 가용성 검사 통과")
     preds = []
     for sd in seeds:
         c = {**cfg, "params": {**cfg.get("params", {}), "seed": sd}}
