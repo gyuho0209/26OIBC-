@@ -8,11 +8,26 @@ STATIC : 결정적 값·정적 메타 (태양기하, 달력, 설비용량, 위�
 PAST   : 예측 시점보다 한참 전에 확정된 값 (예: fold 시작 이전 실적으로 만든 발전소 특성).
 원천 시각이 등록되지 않은 피처는 통과시키지 않는다 (새 피처는 원천 시각을 함께 등록해야 함).
 피처별 원천 시각 계산은 pipeline.prep_station(관측소 단위) → pipeline.site_src / src_maps(발전소 단위).
+
+원천 종류 (2026-10-08 추가, 가용성 검사 R5): 원천 시각만으로는 "전날 같은 시각 실적"처럼 시각은 이르지만
+평가 구간에 제공되지 않는 데이터를 못 잡는다. 그래서 피처마다 원천 종류(여러 개 가능)도 등록한다.
+파생 피처는 재료의 종류를 모두 적는다. 허용 종류만 있어야 통과 (등록 없음·금지 종류·알 수 없는 종류는 실패).
+피처별 원천 종류 등록은 pipeline.site_kind / kind_maps, 실험 열은 cfg["extra_kind"].
 """
 from __future__ import annotations
 
 STATIC = None
 PAST = -10**9
+
+# 허용: 평가 구간에도 제공·계산되는 것
+ALLOWED_KINDS = ("forecast_A", "forecast_B",
+                 "site_static",          # sites.csv 설비용량·위치
+                 "calendar",             # ts로 계산 (시각, 연중일)
+                 "solar_calc",           # 태양 위치·청천일사 수식 → 허용하되 [규정 확인 필요]로 따로 집계
+                 "train_stat")           # 학습 기간 고정 통계 (예: 관측소별 학습 구간 기압 분위)
+# 금지: 평가 구간에 없음 (발전 실적, 실측 기상, SMP) 또는 제공 데이터 밖 (공휴일 달력)
+FORBIDDEN_KINDS = ("actual_energy", "observed_weather", "smp", "holiday")
+REVIEW_KINDS = ("solar_calc",)
 
 
 def cutoff_minutes(cutoff: str = "17:00") -> int:
@@ -50,4 +65,36 @@ def assert_no_leak(feats, src_map: dict, cutoff: str = "17:00", where: str = "")
         lines = [f"[누출 검사 실패] {where} 기준 = 대상일 전일 {cutoff} ({fmt_minutes(lim)})"]
         lines += [f"  - {f}: 원천 시각 {fmt_minutes(v)} > 기준" for f, v in bad]
         lines += [f"  - {f}: 원천 시각 미등록" for f in missing]
+        raise AssertionError("\n".join(lines))
+
+
+def kinds_of(v) -> tuple:
+    """등록값 → 종류 튜플 (문자열 하나도 받음, 없으면 빈 튜플)."""
+    if not v:
+        return ()
+    return (v,) if isinstance(v, str) else tuple(v)
+
+
+def kind_problems(feats, kind_map: dict) -> list[tuple[str, str]]:
+    """[(피처, 사유)]. 사유: 원천 종류 미등록 / 금지 종류 / 알 수 없는 종류."""
+    out = []
+    for f in feats:
+        k = kinds_of(kind_map.get(f))
+        bad = [x for x in k if x in FORBIDDEN_KINDS]
+        unk = [x for x in k if x not in ALLOWED_KINDS and x not in FORBIDDEN_KINDS]
+        if not k:
+            out.append((f, "원천 종류 미등록"))
+        if bad:
+            out.append((f, f"금지 종류 {bad}"))
+        if unk:
+            out.append((f, f"알 수 없는 종류 {unk}"))
+    return out
+
+
+def assert_kinds(feats, kind_map: dict, where: str = "") -> None:
+    """feats의 원천 종류가 모두 허용 종류인지 확인. 아니면 AssertionError."""
+    probs = kind_problems(feats, kind_map)
+    if probs:
+        lines = [f"[원천 종류 검사 실패] {where} 허용 = {list(ALLOWED_KINDS)}"]
+        lines += [f"  - {f}: {r}" for f, r in probs]
         raise AssertionError("\n".join(lines))

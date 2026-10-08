@@ -1,4 +1,4 @@
-"""자체 테스트 (학습 없음): 누출 검사·묶음 구성 검사·제출 검사가 '일부러 넣은 오류'를 잡는지 확인.
+"""자체 테스트 (학습 없음): 누출 검사·평가 구간 가용성 검사·묶음 구성 검사·제출 검사가 '일부러 넣은 오류'를 잡는지 확인.
 
     python src/selftest.py
 
@@ -15,7 +15,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pipeline as P
 import leakcheck as LC
 from cv3 import E4
-from validators import validate_groups, validate_submission, save_submission, FAILED_NAME, MIN_CAP_KW
+from validators import (validate_groups, validate_submission, save_submission, FAILED_NAME, MIN_CAP_KW,
+                        check_eval_availability)
 from check_submission import check
 import train_final
 
@@ -185,7 +186,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "cv3_unc", "cv3_tune", "cv3_recency", "cv3_ab_split", "exp_features", "exp_stack", "exp_press",
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
-           "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check"]
+           "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -370,6 +371,99 @@ def nbr_tests(train_src: dict, PR: dict) -> None:
     record("누출(일부러 넣음): 이웃 값 원천 시각 = 대상일 10:00", "실패", injected)
 
 
+# ---------------------------------------------------------------- 평가 구간 가용성 (R5)
+LAG = "energy_lag_d1"                                # 일부러 만든 피처 (평가 구간에 실적이 없어 쓸 수 없음)
+
+
+def lag_energy(gen: pd.DataFrame, fr: pd.DataFrame) -> np.ndarray:
+    """전날 같은 시각 실적 (대상일 18~24시 행은 이틀 전 같은 시각 → 원천 시각 최대 D-1 17:00). fr 행 순서."""
+    h = fr.ts.dt.hour.replace(0, 24).to_numpy()
+    q = pd.DataFrame({"site_id": fr.site_id.to_numpy(),
+                      "ts": fr.ts - pd.to_timedelta(np.where(h <= 17, 24, 48), unit="h")})
+    return q.merge(gen[["site_id", "ts", "energy"]], on=["site_id", "ts"], how="left").energy.to_numpy()
+
+
+def avail_tests(train_src: dict, PR: dict, sites: pd.DataFrame) -> None:
+    import check_availability as CA
+    gen = pd.read_parquet(f"{P.PROC}/generation.parquet")
+    gen["ts"] = gen.ts.dt.as_unit("us")
+    F = P.train_frames(gen[gen.ts < pd.Timestamp("2022-06-01 01:00", tz="Asia/Seoul")], sites,
+                       P.load_forecasts("train"), P.load_smp_train())
+    mask = ~F[17].exclude.to_numpy()
+    feats, kinds = P.feats_for(E4), P.kind_map_for(E4)
+    (tr, pr), = P.frame_pairs(E4, F, PR)
+    Xtr, Xev = tr.loc[mask, feats], pr[feats]
+    site, used = pr.site_id.to_numpy(), pr.elev.to_numpy() > 0
+    del tr, pr
+    lag = lag_energy(gen, F[17])[mask]
+    h = F[17].ts.dt.hour.replace(0, 24).to_numpy()
+    lag_src = int(np.max(np.where(h <= 17, h * 60 - 1440, h * 60 - 2880)))   # 원천 시각 (대상일 0시 기준 분)
+    Xtr_l = Xtr.assign(**{LAG: lag})
+    nan_ev, zero_ev = np.full(len(Xev), np.nan, dtype=lag.dtype), np.zeros(len(Xev), dtype=lag.dtype)
+    kind_a = {**kinds, LAG: ("forecast_A",)}       # 일부러 틀린 등록
+
+    def run(xtr, xev, kd):
+        res, rep = check_eval_availability(xtr, xev, kinds=kd, ev_site=site, ev_used=used)
+        return res, dict(zip(rep.feature, rep.status)), rep.set_index("feature")
+
+    def only_fail(res, st, feat, code):              # 실패가 그 피처의 그 코드 하나뿐인지
+        bad = {f: s for f, s in st.items() if "FAIL" in s}
+        return list(bad) == [feat] and code in bad[feat] and len(res.errors) == 1, bad
+
+    cfg1 = {**E4, "extra": [LAG], "extra_src": {LAG: lag_src}, "extra_kind": {LAG: ("actual_energy",)}}
+
+    def t1():
+        try:                                         # 원천 시각 검사로는 못 잡는 피처인지 먼저 확인
+            LC.assert_no_leak(P.feats_for(cfg1), {**train_src["both"], LAG: lag_src}, "17:00")
+        except AssertionError as e:
+            return "다름", f"원천 시각 검사에서 먼저 걸림: {str(e).splitlines()[0]}"
+        try:
+            P.check_no_leak(P.feats_for(cfg1), cfg1, {"src": train_src}, PR, where="selftest")
+        except AssertionError as e:
+            ln = str(e).splitlines()
+            if not ln[0].startswith("[원천 종류 검사 실패]"):
+                return "다름", ln[0]
+            return "실패", f"원천 시각 {LC.fmt_minutes(lag_src)} 통과, 원천 종류에서 실패: {ln[1].strip()}"
+        return passed()
+    record("가용성(일부러 넣음): 전날 같은 시각 실적 lag, 원천 actual_energy 등록 → 정적 검사", "실패", t1)
+
+    def t2():
+        res, st, rep = run(Xtr_l, Xev.assign(**{LAG: nan_ev}), kind_a)
+        ok, bad = only_fail(res, st, LAG, "F3")
+        return ("실패(F3)", f"{LAG} 평가 결측률 {rep.eval_nan[LAG]:.1%}") if ok else ("다름", f"실패 피처 {bad}")
+    record("가용성(일부러 넣음): 같은 lag를 forecast_A로 잘못 등록, 평가 구간 NaN", "실패(F3)", t2)
+
+    def t3():
+        res, st, rep = run(Xtr_l, Xev.assign(**{LAG: zero_ev}), kind_a)
+        w2 = [w for w in res.warnings if w.startswith("W2")]
+        if res.ok and w2 and LAG in w2[0] and "W2" in st[LAG]:
+            return "통과(경고 W2)", (f"{LAG} 최빈값 비율 학습 {rep.train_top_share[LAG]:.1%} → "
+                                    f"평가 {rep.eval_top_share[LAG]:.1%} (W2 {w2[0].count('(최빈값')}개)")
+        return "다름", f"실패 {res.errors[:1]}, 경고 {[w[:80] for w in res.warnings]}"
+    record("가용성(일부러 넣음): 위 lag의 평가 구간을 0으로 채움 → W2 경고 목록", "통과(경고 W2)", t3)
+
+    x4 = "wa_cloud_copy"
+
+    def t4():
+        res, st, _ = run(Xtr.assign(**{x4: Xtr.wa_cloud}), Xev.assign(**{x4: Xev.wa_cloud}), kinds)
+        ok, bad = only_fail(res, st, x4, "F2")
+        return ("실패(F2)", res.errors[0][:100]) if ok else ("다름", f"실패 피처 {bad}")
+    record("가용성(일부러 넣음): 원천 종류 미등록 피처", "실패(F2)", t4)
+
+    drop = feats[len(feats) // 2]
+
+    def t5():
+        res, st, _ = run(Xtr, Xev.drop(columns=[drop]), kinds)
+        ok, bad = only_fail(res, st, drop, "F1")
+        return ("실패(F1)", res.errors[0][:100]) if ok else ("다름", f"실패 피처 {bad}")
+    record(f"가용성(일부러 넣음): 평가 구간 행렬에서 피처 1개({drop}) 삭제", "실패(F1)", t5)
+
+    def t6():                                        # train_final과 같은 경로 (check_availability.availability)
+        res = CA.availability(E4, F, PR, mask, out=None)
+        return f"실패 {len(res.errors)}개", f"경고 {len(res.warnings)}건 " + " / ".join(w[:50] for w in res.warnings)
+    record("가용성: E4 그대로 (학습 행 ~2022-05, 평가 구간 전체)", "실패 0개", t6)
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -416,6 +510,8 @@ def main() -> int:
     nobr10_tests(train_src, PR)
     print("== 지역 문맥 ==", flush=True)
     nbr_tests(train_src, PR)
+    print("== 평가 구간 가용성 (R5) ==", flush=True)
+    avail_tests(train_src, PR, sites)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)

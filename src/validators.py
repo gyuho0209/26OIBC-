@@ -1,4 +1,5 @@
-"""제출 전 검사: 묶음 구성(validate_groups)과 제출 예측(validate_submission), 검사 후 저장(save_submission).
+"""제출 전 검사: 묶음 구성(validate_groups)과 제출 예측(validate_submission), 검사 후 저장(save_submission),
+학습 전 평가 구간 가용성 검사(check_eval_availability, R5).
 
 규칙 근거: data/raw/README.md (composition.csv 254행·253곳 전부·G1/G2·각 묶음 ≥ 20,000 kW,
           forecast.csv 17,521행·G1/G2 각 8,760시각·타임존 있는 ts·forecast_kwh ≥ 0). 정본은 문제정의서.
@@ -11,6 +12,8 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
+import leakcheck as LC
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
 MIN_CAP_KW = 20_000
@@ -21,6 +24,12 @@ N_TS = 8_760
 CAP_WARN_RATIO = 1.0
 CAP_FAIL_RATIO = 1.2
 FAILED_NAME = "submission_FAILED.csv"
+# 평가 구간 가용성 검사 (R5) 임계값. 비율은 0~1. 결과를 본 뒤 바꾸지 않는다.
+AV_EVAL_NAN_FAIL = 0.99      # F3 실패: 평가 구간 결측률 ≥ 이 값
+AV_NAN_GAP_WARN = 0.05       # W1 경고: 평가 결측률 − 학습 결측률 > 이 값 (5%p)
+AV_TOP_EVAL_WARN = 0.99      # W2 경고: 평가 구간 최빈값 비율 ≥ 이 값이면서
+AV_TOP_TRAIN_MAX = 0.95      #          학습 구간 최빈값 비율 < 이 값 (0·기본값으로 채워진 피처 의심)
+AV_SITE_ROWS = N_TS          # W3 경고: 발전소별 평가 구간 행 수 < 이 값 (전 발전소 1년 운영은 가정)
 
 
 def expected_ts() -> pd.DatetimeIndex:
@@ -138,6 +147,106 @@ def validate_submission(forecast: pd.DataFrame, comp: pd.DataFrame, sites: pd.Da
         if not pd.DatetimeIndex(smp_ts).equals(exp):
             res.errors.append("내부 기대 시각과 smp.csv 의 ts 목록이 다름 (검사 기준 재확인 필요)")
     return res
+
+
+def _top_share(s: pd.Series) -> tuple[float, float]:
+    """(결측 제외 최빈값 비율, 최빈값). 값이 하나도 없으면 (NaN, NaN)."""
+    vc = s.value_counts(dropna=True)
+    if not len(vc):
+        return float("nan"), float("nan")
+    return float(vc.iloc[0] / vc.sum()), vc.index[0]
+
+
+def _numeric(d) -> bool:
+    return pd.api.types.is_numeric_dtype(d) and not pd.api.types.is_bool_dtype(d)
+
+
+def check_eval_availability(Xtr: pd.DataFrame, Xev: pd.DataFrame, *, kinds: dict,
+                            ev_site=None, ev_used=None) -> tuple[Result, pd.DataFrame]:
+    """평가 구간 가용성 검사 (R5). 데이터는 바꾸지 않는다.
+    Xtr = 학습 피처 행렬(학습에 쓰는 행), Xev = 평가 구간 피처 행렬(제출 추론 행 전체), 열 = 모델 피처(순서 포함).
+    kinds = 열별 원천 종류 (pipeline.kind_map_for). ev_site = Xev 행별 site_id (W3, 없으면 W3 생략).
+    ev_used = 예측값을 실제로 쓰는 Xev 행 (태양고도>0). 평가 구간 결측률·최빈값 비율은 이 행에서만 계산
+    (학습 행도 태양고도>0이라 같은 기준). 없으면 전체 행.
+    실패: F1 피처 이름·순서 불일치 (category·object형 등 숫자형이 아닌 dtype 차이 포함)
+          F2 원천 종류 정적 검사 실패 (leakcheck.kind_problems)
+          F3 평가 구간 결측률 ≥ AV_EVAL_NAN_FAIL
+    경고: W1 평가 결측률 − 학습 결측률 > AV_NAN_GAP_WARN
+          W2 평가 최빈값 비율 ≥ AV_TOP_EVAL_WARN 이면서 학습 최빈값 비율 < AV_TOP_TRAIN_MAX
+          W3 발전소별 평가 구간 행 수 < AV_SITE_ROWS (해당 발전소·행 수만 보고)
+          W4 숫자형 dtype 차이 (int↔float)
+    반환: (Result, 보고서 [feature, source_kinds, train_nan, eval_nan, train_top_share, eval_top_share, status])."""
+    res = Result()
+    ftr, fev = list(Xtr.columns), list(Xev.columns)
+    sev, stro = set(fev), set(ftr)
+    feats = ftr + [c for c in fev if c not in stro]
+    code = {f: [] for f in feats}
+
+    def flag(c, k):
+        if k not in code[c]:
+            code[c].append(k)
+
+    if ftr != fev:                                   # F1 이름·순서
+        miss, extra = [c for c in ftr if c not in sev], [c for c in fev if c not in stro]
+        moved = [a for a, b in zip([c for c in ftr if c in sev], [c for c in fev if c in stro]) if a != b]
+        res.errors.append(f"F1 피처 이름·순서 불일치: 평가에 없음 {miss}, 평가에만 있음 {extra}, "
+                          f"순서 다름 {len(moved)}개 {moved[:5]}")
+        for c in miss + extra + moved:
+            flag(c, "F1")
+    dt_f1, dt_w4 = [], []                            # dtype: 숫자형끼리 차이는 W4, 그 외는 F1
+    for c in [c for c in ftr if c in sev]:
+        a, b = Xtr[c].dtype, Xev[c].dtype
+        if a != b:
+            (dt_w4 if _numeric(a) and _numeric(b) else dt_f1).append(f"{c} ({a}→{b})")
+            flag(c, "W4" if _numeric(a) and _numeric(b) else "F1")
+    if dt_f1:
+        res.errors.append(f"F1 dtype 불일치(숫자형 아님) {len(dt_f1)}개: {dt_f1}")
+    probs = LC.kind_problems(feats, kinds)           # F2 원천 종류
+    if probs:
+        res.errors.append(f"F2 원천 종류 정적 검사 실패 {len({f for f, _ in probs})}개: "
+                          + "; ".join(f"{f}: {r}" for f, r in probs))
+        for f, _ in probs:
+            flag(f, "F2")
+
+    used = np.ones(len(Xev), dtype=bool) if ev_used is None else np.asarray(ev_used, dtype=bool)
+    rows, f3, w1, w2 = [], [], [], []
+    for c in feats:
+        tn = float(Xtr[c].isna().mean()) if c in stro else float("nan")
+        en = float(Xev[c][used].isna().mean()) if c in sev else float("nan")
+        tt, _ = _top_share(Xtr[c]) if c in stro else (float("nan"), None)
+        et, ev = _top_share(Xev[c][used]) if c in sev else (float("nan"), None)
+        if en >= AV_EVAL_NAN_FAIL:
+            flag(c, "F3")
+            f3.append(f"{c} ({en:.1%})")
+        if en - tn > AV_NAN_GAP_WARN:
+            flag(c, "W1")
+            w1.append(f"{c} (학습 {tn:.2%} → 평가 {en:.2%})")
+        if et >= AV_TOP_EVAL_WARN and tt < AV_TOP_TRAIN_MAX:
+            flag(c, "W2")
+            w2.append(f"{c} (최빈값 {ev}, 학습 {tt:.1%} → 평가 {et:.1%})")
+        k = LC.kinds_of(kinds.get(c))
+        fails = [x for x in code[c] if x.startswith("F")]
+        warns = [x for x in code[c] if x.startswith("W")]
+        st = "; ".join(([f"FAIL:{','.join(fails)}"] if fails else []) + ([f"WARN:{','.join(warns)}"] if warns else [])) or "OK"
+        if any(x in LC.REVIEW_KINDS for x in k):
+            st += " [규정 확인 필요]"
+        rows.append({"feature": c, "source_kinds": "+".join(k), "train_nan": tn, "eval_nan": en,
+                     "train_top_share": tt, "eval_top_share": et, "status": st})
+    if f3:
+        res.errors.append(f"F3 평가 구간 결측률 ≥ {AV_EVAL_NAN_FAIL:.0%} {len(f3)}개: {f3}")
+    if w1:
+        res.warnings.append(f"W1 결측률 증가 > {AV_NAN_GAP_WARN:.0%}p {len(w1)}개: {w1}")
+    if w2:
+        res.warnings.append(f"W2 평가 최빈값 비율 ≥ {AV_TOP_EVAL_WARN:.0%} & 학습 < {AV_TOP_TRAIN_MAX:.0%} "
+                            f"{len(w2)}개 (0·기본값으로 채워진 피처 의심): {w2}")
+    if ev_site is not None:                          # W3 발전소별 행 수
+        n = pd.Series(np.asarray(ev_site)).value_counts()
+        short = n[n < AV_SITE_ROWS].sort_index()
+        if len(short):
+            res.warnings.append(f"W3 발전소별 평가 구간 행 수 < {AV_SITE_ROWS:,} {len(short)}곳: {short.to_dict()}")
+    if dt_w4:
+        res.warnings.append(f"W4 숫자형 dtype 차이 {len(dt_w4)}개: {dt_w4}")
+    return res, pd.DataFrame(rows)
 
 
 def print_result(res: Result, title: str, max_rows: int = 20) -> None:

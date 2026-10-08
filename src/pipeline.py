@@ -23,6 +23,8 @@
 - SMP : 피처로 쓰지 않음. 학습 가중치로만 train/smp.csv 사용.
 위 생성 시각은 leakcheck.assert_no_leak 으로 자동 검사한다 (train_predict 시작 시, 기준 cfg["cutoff"] 기본 "17:00").
   관측소 단위 원천 시각: prep_station → 발전소 단위: site_src / src_maps → 프레임 dict의 "src" 키.
+원천 종류(평가 구간에 제공되는 데이터인지)는 site_kind / kind_maps 에 열 이름별로 등록하고,
+  같은 지점(check_no_leak)에서 leakcheck.assert_kinds 로 검사한다. 실험 열은 cfg["extra_kind"].
 """
 from __future__ import annotations
 import os
@@ -307,19 +309,84 @@ def src_maps(fsrc: dict) -> dict:
     return {10: m10, 17: m17, "both": both}
 
 
+def _kinds(*vals) -> tuple:
+    """원천 종류 합집합 (leakcheck에 적힌 순서)."""
+    s = {k for v in vals for k in LC.kinds_of(v)}
+    order = LC.ALLOWED_KINDS + LC.FORBIDDEN_KINDS
+    return tuple(sorted(s, key=lambda k: order.index(k) if k in order else len(order)))
+
+
+def site_kind() -> dict:
+    """site_frame 열 이름별 원천 종류. site_src와 같은 대체·파생 규칙, round와 무관. 파생 열은 재료의 종류를 모두 적는다."""
+    A, B = ("forecast_A",), ("forecast_B",)
+    geo = _kinds("solar_calc", "calendar", "site_static")   # 태양 위치·청천일사 = 수식(ts, 위경도)
+    m = {}
+    for kind, cols in ((A, WA_BASE), (B, WB_BASE)):  # 관측소 단위 (prep_station)
+        for c in cols:
+            m[c] = m[c + "_m2"] = kind
+        cloud = cols[0]
+        for s in ("lead1", "day", "fleet", "fstd", "dstd"):
+            m[f"{cloud}_{s}"] = kind
+        for s in ("nbr", "nbrdiff"):                 # 지점 위치 = sites.csv 소속 발전소 좌표 중앙값
+            m[f"{cloud}_{s}"] = _kinds(kind, "site_static")
+    for c in (PRESS, PRESS + "_m2", PRESS + "_d24"):  # 전처리: 관측소별 학습 구간 0.1~99.9% 밖 → NaN
+        m[c] = ("forecast_A", "train_stat")
+    for a, (b, _) in A2B.items():                    # A 없으면 B로 채움 → 둘 다
+        for suf in ("", "_m2"):
+            m[a + suf] = _kinds(m[a + suf], m[b + suf])
+    for c in ("lead1", "day", "fleet", "nbr", "nbrdiff"):
+        m[f"wa_cloud_{c}"] = _kinds(m[f"wa_cloud_{c}"], m[f"wb_cloud_{c}"])
+    for c in ("elev", "azim", "cosz", "ghi_cs"):
+        m[c] = geo
+    for c in ("doy_sin", "doy_cos", "hour"):
+        m[c] = ("calendar",)
+    for c in ("cap", "lat", "lon"):
+        m[c] = ("site_static",)
+    m["ghi_cs_clr_a"], m["ghi_cs_clr_b"] = _kinds(geo, m["wa_cloud_m2"]), _kinds(geo, m["wb_cloud_m2"])
+    m["cloud_abdiff"] = _kinds(m["wa_cloud"], m["wb_cloud"])
+    for c in ("energy", "y"):                        # 피처 아님(타깃). 피처로 넣으면 금지 종류로 실패
+        m[c] = ("actual_energy",)
+    return m
+
+
+def kind_maps() -> dict:
+    """{10:, 17:, "both":} 열별 원천 종류. src_maps와 같은 구조."""
+    m = site_kind()
+    both = dict(m)
+    both.update({c + "_r10": m[c] for c in FC_ALL})
+    for c in ("wa_cloud_m2", "wb_cloud_m2", "wb_uv_idx_m2", "wa_temp_m2", "wb_precip_prob_m2"):
+        both[c + "_d"] = m[c]
+    for c in ("wa_cloud", "wb_cloud", "wb_precip_prob"):
+        both[c + "_d0"] = m[c]
+    return {10: m, 17: dict(m), "both": both}
+
+
+def kind_map_for(cfg: dict) -> dict:
+    """cfg 모델 행렬의 열별 원천 종류 (cfg["extra_kind"]로 등록한 실험 열 포함)."""
+    key = "both" if cfg.get("mode") == "both" else 17
+    return {**kind_maps()[key], **dict(cfg.get("extra_kind", {}))}
+
+
 def check_no_leak(feats: list[str], cfg: dict, TR: dict, PR: dict | None = None, where: str = "") -> None:
     """학습(TR)·예측(PR) 프레임의 원천 시각으로 feats를 검사. 기준 = cfg["cutoff"] (기본 "17:00").
-    TR에는 "src"가 반드시 있어야 하고, PR은 TR을 잘라 만든 경우 "src"가 없어도 된다 (같은 예보)."""
+    TR에는 "src"가 반드시 있어야 하고, PR은 TR을 잘라 만든 경우 "src"가 없어도 된다 (같은 예보).
+    원천 시각 검사 뒤 원천 종류(kind_maps + cfg["extra_kind"])도 학습·예측 데이터마다 검사한다."""
     cutoff = cfg.get("cutoff", "17:00")
     extra = dict(cfg.get("extra_src", {}))           # cfg["extra"]로 붙인 열의 원천 시각
+    extra_kind = dict(cfg.get("extra_kind", {}))     # cfg["extra"]로 붙인 열의 원천 종류
     keys = ["both"] if cfg.get("mode") == "both" else list(ROUNDS)
+    kinds = kind_maps()
     for name, D in (("학습", TR), ("예측", PR)):
         if D is None or "src" not in D:
             if name == "학습":
                 raise AssertionError("학습 프레임에 원천 시각(src)이 없음 → pipeline.train_frames로 만들 것")
-            continue
+            if D is None:
+                continue
+        else:
+            for k in keys:
+                LC.assert_no_leak(feats, {**D["src"][k], **extra}, cutoff, where=f"{where} {name} 데이터 [{k}]")
         for k in keys:
-            LC.assert_no_leak(feats, {**D["src"][k], **extra}, cutoff, where=f"{where} {name} 데이터 [{k}]")
+            LC.assert_kinds(feats, {**kinds[k], **extra_kind}, where=f"{where} {name} 데이터 [{k}]")
 
 
 def feats_for(cfg: dict) -> list[str]:
@@ -405,16 +472,20 @@ def fit(X, y, w=None, objective="l1", params=None, n_rounds=N_ROUNDS):
                      num_boost_round=n_rounds)
 
 
+def frame_pairs(cfg: dict, TR: dict, PR: dict) -> list:
+    """train_predict가 학습·예측에 쓰는 (학습 프레임, 예측 프레임) 쌍. mode both면 1쌍, 아니면 round별 2쌍."""
+    if cfg.get("mode") == "both":
+        return [(both_frame(TR[17], TR[10]), both_frame(PR[17], PR[10]))]
+    return [(TR[r], PR[r]) for r in ROUNDS]
+
+
 def train_predict(cfg: dict, TR: dict, PR: dict, tr_mask: np.ndarray,
                   smp: pd.Series, return_models: bool = False):
     """1단계. TR/PR = {10: frame, 17: frame[, "src": 원천 시각]} (TR은 elev>0 & y 포함). 반환: PR 행 순서의 kWh 예측.
-    학습 전에 모든 피처의 원천 시각이 cfg["cutoff"](기본 대상일 전일 17:00) 이하인지 검사한다."""
+    학습 전에 모든 피처의 원천 시각이 cfg["cutoff"](기본 대상일 전일 17:00) 이하인지, 원천 종류가 허용 종류인지 검사한다."""
     feats = feats_for(cfg)
     check_no_leak(feats, cfg, TR, PR, where="train_predict")
-    if cfg.get("mode") == "both":
-        pairs = [(both_frame(TR[17], TR[10]), both_frame(PR[17], PR[10]))]
-    else:
-        pairs = [(TR[r], PR[r]) for r in ROUNDS]
+    pairs = frame_pairs(cfg, TR, PR)
     preds, models = [], []
     for tr, pr in pairs:
         x = tr[tr_mask]

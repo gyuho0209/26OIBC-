@@ -38,7 +38,9 @@ NO_DIFF = 2e6
 CLEAR_MAX = 20.0
 SITE_FEATS = ["site_prof", "site_cf99", "site_peak_h"]
 # 발전소 특성의 원천 시각: fold 시작 이전 실적 → 예측 시점보다 한참 전에 확정 (누출 검사용 등록)
-SITE_CFG = {"extra": SITE_FEATS, "extra_src": {f: LC.PAST for f in SITE_FEATS}}
+# 원천 종류: 학습 기간 고정 통계 (평가 구간에는 학습 구간 전체 실적으로 계산한 고정값)
+SITE_CFG = {"extra": SITE_FEATS, "extra_src": {f: LC.PAST for f in SITE_FEATS},
+            "extra_kind": {f: ("train_stat",) for f in SITE_FEATS}}
 G_PARAMS = dict(num_leaves=31, min_data_in_leaf=50, learning_rate=0.05)
 G_ROUNDS = 500
 K3 = [11, 12, 13, 14, 15]
