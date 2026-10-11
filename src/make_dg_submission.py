@@ -1,0 +1,122 @@
+"""[DG] 리더보드 비교용 제출 파일 (학습 없음): e4ens5_mirror 예측 × (1 + s × (t − t̄)).
+
+    python src/make_dg_submission.py
+
+규칙: CLAUDE.md [DG]·[DG-final] (2026-10-11 실행 전 고정).
+  s  = train_final과 같은 학습 구간(ts ≤ TRAIN_END) 전체의 실적과 A 실측 운량(맑은 시각 선택용)만으로 [DG]와 같은
+       방법·기준(b)으로 구한 발전소별 PR 기울기의 설비용량 가중 중앙값 (1/년). cv3_dg.slope_s 그대로.
+       생성 시각: 학습 구간 실적·실측 기상 → 평가 구간 시작 전에 확정된 고정값. 평가 구간 실측·실적은 쓰지 않음.
+  t̄  = 같은 학습 구간 학습 마스크 행(exclude 아님, 태양고도 > 0)의 설비용량 가중 평균 시점 (년). cv3_dg.t_bar 그대로.
+  t  = 대상 시각 (년, 2020-01-01 00:00 KST 기준). 결정적 값.
+  s가 −3%/년 ~ 0%/년 밖이면 파일을 만들지 않고 멈춘다. 한 번만 계산 (출력 폴더가 이미 있으면 계산 전에 멈춤).
+입력: outputs/submissions/e4ens5_mirror/{forecast.csv, composition.csv} (읽기만, 수정하지 않음)
+출력: outputs/submissions/e4ens5_mirror_dg/{forecast.csv, composition.csv} — validators.save_submission 경유
+      (forecast_kwh × 배율, 0 미만은 0. ts 문자열·composition 내용은 그대로).
+      이어서 check_submission.py, selftest.py 실행. outputs/submission_log.csv 에 "생성만(미제출)" 한 줄.
+"""
+from __future__ import annotations
+import csv, datetime, hashlib, os, subprocess, sys
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pipeline as P
+from validators import save_submission, group_capacity, expected_ts
+from train_final import TRAIN_END
+from diag_pr_trend import clear_hours
+from cv3_dg import slope_s, t_bar, years, EPOCH, YEAR
+
+SRC_NAME, DST_NAME = "e4ens5_mirror", "e4ens5_mirror_dg"
+SUB = os.path.join(P.ROOT, "outputs", "submissions")
+S_MIN, S_MAX = -0.03, 0.0
+CUTOFF = TRAIN_END + pd.Timedelta(hours=1)        # slope_s·t_bar는 ts < cutoff → train_final의 ts ≤ TRAIN_END와 같음
+
+
+def sha256(p: str) -> str:
+    with open(p, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest().upper()
+
+
+def main() -> int:
+    src, dst = os.path.join(SUB, SRC_NAME), os.path.join(SUB, DST_NAME)
+    if os.path.exists(dst):
+        print(f"[중단] 출력 폴더가 이미 있음 (덮어쓰지 않음, s·t̄ 다시 계산 안 함): {dst}")
+        return 1
+    sites = pd.read_csv(f"{P.RAW}/sites.csv")
+    cap = sites.set_index("site_id").capacity_kw
+
+    # ---- s·t̄ (학습 구간 전체, 한 번만)
+    x = clear_hours(sites)
+    s, n = slope_s(x, CUTOFF, cap)
+    gen = pd.read_parquet(f"{P.PROC}/generation.parquet", columns=["site_id", "ts", "exclude"])
+    gen["ts"] = gen.ts.dt.as_unit("us")
+    gen = gen.merge(sites[["site_id", "capacity_kw", "lat", "lon"]], on="site_id", how="left")
+    tb = t_bar(gen, CUTOFF)
+    ev = expected_ts()
+    rate = s * (years(ev) - tb) * 100
+    print(f"s = {s * 100:+.3f} %/년 (기울기 대상 {n}곳, 기준 b, 학습 구간 ts ≤ {TRAIN_END})")
+    print(f"t̄ = {tb:.3f}년 ({(EPOCH + tb * YEAR).strftime('%Y-%m-%d')})")
+    print(f"평가 구간 보정률: 평균 {rate.mean():+.3f}%, 시작 {rate[0]:+.3f}% ({ev[0]}), 끝 {rate[-1]:+.3f}% ({ev[-1]})")
+    if not (S_MIN <= s <= S_MAX):
+        print(f"[중단] s가 {S_MIN * 100:.0f}%/년 ~ {S_MAX * 100:.0f}%/년 밖 → 파일을 만들지 않음 ([DG-final])")
+        return 1
+
+    # ---- 후처리
+    fc = pd.read_csv(os.path.join(src, "forecast.csv"), dtype={"ts": str})
+    comp = pd.read_csv(os.path.join(src, "composition.csv"))
+    t = years(pd.to_datetime(fc.ts))
+    out = fc.copy()
+    out["forecast_kwh"] = np.clip(fc.forecast_kwh.to_numpy() * (1.0 + s * (t - tb)), 0, None)
+    res = save_submission(dst, out, comp, sites)
+    if not res.ok:
+        print("[실패] 제출 검사 실패")
+        return 1
+
+    py = sys.executable
+    rc_c = subprocess.run([py, os.path.join(P.ROOT, "src", "check_submission.py"), dst]).returncode
+    print(f"check_submission.py 종료 코드 {rc_c}", flush=True)
+    rc_s = subprocess.run([py, os.path.join(P.ROOT, "src", "selftest.py")]).returncode
+    print(f"selftest.py 종료 코드 {rc_s}", flush=True)
+
+    # ---- 나란히 비교
+    rows = []
+    for name, d in ((SRC_NAME, src), (DST_NAME, dst)):
+        f = pd.read_csv(os.path.join(d, "forecast.csv"))
+        c = pd.read_csv(os.path.join(d, "composition.csv"))
+        gc = group_capacity(c, sites)
+        mwh = f.groupby("group").forecast_kwh.sum() / 1000
+        rows.append({"폴더": name, "SHA256 forecast": sha256(os.path.join(d, "forecast.csv")),
+                     "SHA256 composition": sha256(os.path.join(d, "composition.csv")),
+                     **{f"설비용량 {g}(kW)": gc[g] for g in gc.index},
+                     **{f"예측 합계 {g}(MWh)": mwh[g] for g in mwh.index}, "예측 합계(MWh)": mwh.sum()})
+    t2 = pd.DataFrame(rows).set_index("폴더").T
+    print("\n=== 나란히 비교 ===")
+    for k in ("SHA256 forecast", "SHA256 composition"):
+        for name in (SRC_NAME, DST_NAME):
+            print(f"{k:<20} {name:<18} {t2.loc[k, name]}")
+    num = t2.drop(index=["SHA256 forecast", "SHA256 composition"]).astype(float)
+    num["차이%"] = (num[DST_NAME] / num[SRC_NAME] - 1) * 100
+    print(num.apply(lambda c: c.map(lambda v: f"{v:,.3f}") if c.name == "차이%" else c.map(lambda v: f"{v:,.1f}"))
+          .to_string())
+    same_comp = t2.loc["SHA256 composition", SRC_NAME] == t2.loc["SHA256 composition", DST_NAME]
+    print(f"composition 해시 같음: {same_comp}")
+
+    # ---- 기록
+    ok = res.ok and rc_c == 0 and rc_s == 0 and same_comp
+    lg = pd.read_csv(os.path.join(P.ROOT, "outputs", "experiment_log.csv")).set_index("experiment").val_S
+    local_s = f"NA(cv3dg fold3 S: S1={lg['cv3dg:DG:S1:fold3']:.0f}, S2={lg['cv3dg:DG:S2:fold3']:.0f})"
+    log = os.path.join(P.ROOT, "outputs", "submission_log.csv")
+    with open(log, "a", newline="", encoding="utf-8-sig") as fh:
+        csv.writer(fh).writerow([
+            datetime.date.today().isoformat(), f"outputs/submissions/{DST_NAME}/",
+            f"[DG] 성능 감소 반영 후처리: {SRC_NAME} forecast × (1 + s(t − t̄)), s={s * 100:+.3f}%/년 "
+            f"(기울기 대상 {n}곳, 기준 b), t̄={tb:.3f}년({(EPOCH + tb * YEAR).strftime('%Y-%m-%d')}), "
+            f"학습 구간 ts ≤ {TRAIN_END.strftime('%Y-%m-%d %H:%M')} | E4 = {SRC_NAME} 예측 재사용 | "
+            f"구성={SRC_NAME} composition 그대로 | [DG] 리더보드 후보(판정 v2, fold2·3) | 생성만(미제출)",
+            local_s, "통과" if ok else "실패"])
+    print(f"submission_log.csv에 한 줄 추가 ({'통과' if ok else '실패'})")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
