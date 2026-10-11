@@ -489,7 +489,7 @@ def train_predict(cfg: dict, TR: dict, PR: dict, tr_mask: np.ndarray,
     preds, models = [], []
     for tr, pr in pairs:
         x = tr[tr_mask]
-        m = fit(x[feats].astype("float32"), x.y, train_weights(x, cfg, smp),
+        m = fit(x[feats].astype("float32"), x.y, train_weights(x, cfg, smp), objective=cfg.get("objective", "l1"),
                 params=cfg.get("params"), n_rounds=cfg.get("n_rounds", N_ROUNDS))
         p = np.where(pr.elev.to_numpy() > 0, m.predict(pr[feats].astype("float32")), 0.0)
         preds.append(np.clip(p, 0, None) * pr.cap.to_numpy())

@@ -1,0 +1,68 @@
+학습 프레임 준비 0분 37초
+  전원: 전원 연결
+  selftest: 종료 코드 0 일치 56/56
+  E4 시드 42 fold1 재현: 재실행 57.140587M | 로그 57.140587M | 차이 +0.000원 (0분 24초, 전원 연결)
+  fold1 완료 0분 27초 (학습 행 143,256, 전원 연결) → C:\Users\Administrator\Desktop\OBIC 경진대회\outputs/learnerA_pred_fold1.parquet
+  3 fold 예상 시간 (학습 행 비례) 5분 35초 (한도 120분 00초)
+  fold2 완료 1분 16초 (학습 행 478,344, 전원 연결) → C:\Users\Administrator\Desktop\OBIC 경진대회\outputs/learnerA_pred_fold2.parquet
+  fold3 완료 2분 42초 (학습 행 1,104,047, 전원 연결) → C:\Users\Administrator\Desktop\OBIC 경진대회\outputs/learnerA_pred_fold3.parquet
+학습 전체 6분 54초
+
+=== 학습 시간 ===
+ fold    학습 행     초    전원
+fold1  143256  27.8 전원 연결
+fold2  478344  76.9 전원 연결
+fold3 1104047 162.7 전원 연결
+
+=== 1. 후보 단독 W (원) vs E4 ===
+fold         fold1            fold2          fold3         3fold평균
+구분 지표                                                             
+W  W   206,259,625  121,281,872,068  2,294,744,109  41,260,958,601
+fold          fold1        fold2        fold3      3fold평균
+구분   지표                                                   
+E4 W W   57,097,732  108,313,170  202,545,288  122,652,064
+fold       fold1  fold2 fold3 3fold평균
+구분    지표                             
+E4 대비 W 비율     4  1,120    11     378
+
+=== 2. E4와의 오차 겹침 (11~15시, S1·S2 평균) ===
+fold               fold1   fold2   fold3 3fold평균
+구분     지표                                       
+11~15시 상관계수        0.208   0.004   0.067   0.093
+       부호 반대 비율%  36.671  42.336  31.890  36.966
+
+=== 3. 섞기 오라클 ===
+[S1]
+fold         fold1  fold2  fold3 3fold평균
+구분    지표                                
+E4 기준 최적 w   0.000  0.000  0.000   0.000
+      개선 상한  0.000  0.000  0.000   0.000
+[S2]
+fold         fold1  fold2  fold3 3fold평균
+구분    지표                                
+E4 기준 최적 w   0.000  0.000  0.000   0.000
+      개선 상한  0.000  0.000  0.000   0.000
+[평균]
+fold         fold1  fold2  fold3 3fold평균
+구분    지표                                
+E4 기준 최적 w   0.000  0.000  0.000   0.000
+      개선 상한  0.000  0.000  0.000   0.000
+
+=== 4. 정직한 버전 (직전 fold w, S1·S2 평균) ===
+fold        fold2  fold3 fold2·3 평균
+구분    지표                           
+E4 기준 적용 w  0.000  0.000      0.000
+      개선    0.000  0.000      0.000
+
+=== 5. (참고) DG 보정 E4 기준 섞기 오라클 (fold2·3, S1·S2 평균) ===
+fold                         fold2        fold3   fold2·3 평균
+구분          지표                                              
+DG 보정 E4 기준 DG 보정 후 W  108,020,582  199,291,800  153,656,191
+            최적 w             0.000        0.000        0.000
+            개선 상한            0.000        0.000        0.000
+E4 기준       개선 상한            0.000        0.000        0.000
+
+=== [DIAG] 분류: 섞기 오라클 상한 3 fold 평균 S1 0 / S2 0 / S1·S2 평균 0원 → 제외 ===
+
+저장: C:\Users\Administrator\Desktop\OBIC 경진대회\outputs/diag_learnerA.csv (130행)
+exit=0
