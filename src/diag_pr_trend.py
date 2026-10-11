@@ -78,6 +78,15 @@ def quarterly(x: pd.DataFrame, min_h: int) -> pd.DataFrame:
     return q[q["size"] >= min_h].rename(columns={"median": "pr", "size": "n"})
 
 
+def ols_season(d: pd.DataFrame) -> float:
+    """한 발전소 분기 중앙값 d[qi, qoy, pr] (qi 순) → 분기 고정효과 OLS 시간 계수 ÷ 분기 중앙값 평균 × 100 (%/년)."""
+    t = d.qi.to_numpy() / 4.0
+    y = d.pr.to_numpy()
+    dm = pd.get_dummies(d.qoy, drop_first=True).to_numpy(dtype=float)
+    X = np.column_stack([np.ones(len(d)), t, dm])
+    return float(np.linalg.lstsq(X, y, rcond=None)[0][1] / y.mean() * 100)
+
+
 def slopes(q: pd.DataFrame) -> pd.DataFrame:
     """발전소별 기울기 (%/년): OLS+분기 고정효과(주), YoY 중앙값, 단순 OLS. 대상 조건 밖이면 행 없음."""
     rows = []
@@ -87,16 +96,13 @@ def slopes(q: pd.DataFrame) -> pd.DataFrame:
             continue
         t = d.qi.to_numpy() / 4.0
         y = d.pr.to_numpy()
-        dm = pd.get_dummies(d.qoy, drop_first=True).to_numpy(dtype=float)
-        X = np.column_stack([np.ones(len(d)), t, dm])
-        beta = np.linalg.lstsq(X, y, rcond=None)[0]
         mu = y.mean()
         yoy = []
         for _, e in d.groupby("qoy"):
             e = e.sort_values("qi")
             pr, yr = e.pr.to_numpy(), (e.qi.to_numpy() // 4)
             yoy += [pr[i + 1] / pr[i] - 1 for i in range(len(e) - 1) if yr[i + 1] - yr[i] == 1 and pr[i] > 0]
-        rows.append({"site_id": sid, "분기 수": len(d), "OLS+계절": beta[1] / mu * 100,
+        rows.append({"site_id": sid, "분기 수": len(d), "OLS+계절": ols_season(d),
                      "YoY": np.median(yoy) * 100 if yoy else np.nan,
                      "단순 OLS": np.polyfit(t, y, 1)[0] / mu * 100})
     return pd.DataFrame(rows)
