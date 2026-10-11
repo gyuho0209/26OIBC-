@@ -176,13 +176,14 @@ MEMO_V2 = "memo:판정 v2 재분류"
 EXPS_V2 = [(name, fn) for name, fn, _ in EXPS] + [("A 중심", exp_acen)]
 
 
-def v2_stats(W: dict, D: dict, sets=RUN_SETS) -> dict:
+def v2_stats(W: dict, D: dict, sets=RUN_SETS, folds=FOLD_NAMES) -> dict:
     """판정 v2 통계. W[(kind, s, f)] = fold W(원), D[(kind, s, f)] = 일 단위 W(원) Series, kind = "cand"/"base".
+    folds: 판정에 쓰는 fold (기본 3개. 일부 fold만 쓰면 R·A·R_s는 그 fold들의 평균).
     반환 (R은 비율, A·가드 하한은 백만원): A, R, R_q95, R_q80, R_set{세트: R_s}, r{fold: r_f}, guard_lo{fold}, guard."""
     rng = np.random.default_rng(BOOT_SEED)
     reps = np.zeros(N_BOOT)
     r, guard_lo, dbar = {}, {}, {}
-    for f in FOLD_NAMES:
+    for f in folds:
         base_w = float(np.mean([W[("base", s, f)] for s in sets]))
         dbar[f] = float(np.mean([W[("cand", s, f)] - W[("base", s, f)] for s in sets]))
         r[f] = dbar[f] / base_w
@@ -191,9 +192,9 @@ def v2_stats(W: dict, D: dict, sets=RUN_SETS) -> dict:
         assert all(x.index.equals(dd[0].index) for x in dd)
         x = np.mean([v.to_numpy() for v in dd], axis=0)                 # 두 세트 평균 일별 ΔW (원)
         fr = x[rng.integers(0, len(x), size=(N_BOOT, len(x)))].sum(axis=1)
-        reps += fr / base_w / len(FOLD_NAMES)
+        reps += fr / base_w / len(folds)
         guard_lo[f] = float(np.percentile(fr, V2_GUARD_PCT)) / M
-    R_set = {s: float(np.mean([(W[("cand", s, f)] - W[("base", s, f)]) / W[("base", s, f)] for f in FOLD_NAMES]))
+    R_set = {s: float(np.mean([(W[("cand", s, f)] - W[("base", s, f)]) / W[("base", s, f)] for f in folds]))
              for s in sets}
     q95, q80 = np.percentile(reps, [V2_ADOPT_PCT, V2_CAND_PCT])
     return {"A": float(np.mean(list(dbar.values()))) / M, "R": float(np.mean(list(r.values()))),
