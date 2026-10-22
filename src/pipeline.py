@@ -20,6 +20,7 @@
     *_cloud_dstd        : 같은 지점, 대상일 10~15시 운량의 표준편차
 - ghi_cs (Haurwitz 청천일사량)       : 태양고도만으로 계산하는 순수 수식 → 언제든 사용 가능
 - 태양기하·달력·설비용량·위경도      : 결정적 값/정적 메타 → 사용 가능
+- is_weekend (대상일 = ts−1h 날짜가 토·일이면 1) : ts만으로 계산하는 달력 값 → 사용 가능. 공휴일 미사용 (cfg "weekend")
 - SMP : 피처로 쓰지 않음. 학습 가중치로만 train/smp.csv 사용.
 위 생성 시각은 leakcheck.assert_no_leak 으로 자동 검사한다 (train_predict 시작 시, 기준 cfg["cutoff"] 기본 "17:00").
   관측소 단위 원천 시각: prep_station → 발전소 단위: site_src / src_maps → 프레임 dict의 "src" 키.
@@ -52,6 +53,7 @@ A2B = {"wa_cloud": ("wb_cloud", 1.0), "wa_temp": ("wb_temp", 1.0),
        "wa_wind_speed": ("wb_wind_speed", 1 / 3.6)}
 
 GEO = list(F.GEO_COLS)
+CAL = ["is_weekend"]                                 # 실험용 달력 피처 (cfg "weekend"), E4에는 없음
 M2 = [c + "_m2" for c in FC_BASE]
 CS = ["ghi_cs", "ghi_cs_clr_a", "ghi_cs_clr_b"]
 CTX = ["wa_cloud_lead1", "wb_cloud_lead1", "wa_cloud_day", "wb_cloud_day",
@@ -257,13 +259,14 @@ def site_frame(base: pd.DataFrame, sites: pd.DataFrame, fc: dict, r: int) -> pd.
     d["doy_sin"] = np.sin(2*np.pi*doy/365.25).astype("float32")
     d["doy_cos"] = np.cos(2*np.pi*doy/365.25).astype("float32")
     d["hour"] = ts.hour.to_numpy().astype("int8")
+    d["is_weekend"] = ((ts - pd.Timedelta(hours=1)).dayofweek >= 5).astype("int8")   # 대상일(ts−1h) 토·일
     d["cap"] = d.capacity_kw.astype("float32")
     d["ghi_cs"] = ghi_clear_hourly(ts, lat, lon)
     d["ghi_cs_clr_a"] = d.ghi_cs * (1 - d.wa_cloud_m2 / 100)
     d["ghi_cs_clr_b"] = d.ghi_cs * (1 - d.wb_cloud_m2 / 100)
     d["cloud_abdiff"] = (d.wa_cloud - d.wb_cloud).abs()
     keep = ["site_id", "ts", "elev"] + [c for c in base.columns if c not in ("site_id", "ts")]
-    cols = list(dict.fromkeys(keep + FC_ALL + GEO + CS + UNC_ST + ["cloud_abdiff"] + SRC_FLAGS))
+    cols = list(dict.fromkeys(keep + FC_ALL + GEO + CAL + CS + UNC_ST + ["cloud_abdiff"] + SRC_FLAGS))
     out = d[cols].copy()
     # 한 번에 float32로 (열마다 바꾸면 블록이 조각나 both_frame에서 PerformanceWarning). 값·열 순서는 같음
     out = out.astype({c: "float32" for c in FC_ALL + CS + UNC_ST + ["cloud_abdiff"]})
@@ -292,7 +295,7 @@ def site_src(s: dict) -> dict:
         m[f"wa_cloud_{c}"] = LC.mx(s.get(f"wa_cloud_{c}"), s.get(f"wb_cloud_{c}"))
     m["ghi_cs_clr_a"], m["ghi_cs_clr_b"] = m["wa_cloud_m2"], m["wb_cloud_m2"]
     m["cloud_abdiff"] = LC.mx(m["wa_cloud"], m["wb_cloud"])
-    for c in GEO + ["ghi_cs"]:
+    for c in GEO + CAL + ["ghi_cs"]:
         m[c] = LC.STATIC
     return m
 
@@ -338,7 +341,7 @@ def site_kind() -> dict:
         m[f"wa_cloud_{c}"] = _kinds(m[f"wa_cloud_{c}"], m[f"wb_cloud_{c}"])
     for c in ("elev", "azim", "cosz", "ghi_cs"):
         m[c] = geo
-    for c in ("doy_sin", "doy_cos", "hour"):
+    for c in ("doy_sin", "doy_cos", "hour", *CAL):
         m[c] = ("calendar",)
     for c in ("cap", "lat", "lon"):
         m[c] = ("site_static",)
@@ -408,6 +411,8 @@ def feats_for(cfg: dict) -> list[str]:
         if k == "rd" and cfg.get("mode") != "both":
             raise ValueError("unc=rd 는 mode=both 필요")
         f += UNC[k]
+    if cfg.get("weekend"):                           # 주말 여부 (달력, _r10 복제 없음)
+        f += CAL
     f += list(cfg.get("extra", []))                  # 실험에서 프레임에 직접 붙인 열 (예: 발전소 특성)
     drop = set(cfg.get("drop", []))                  # 예: ["wb_vis"] → wb_vis, _m2, _r10 모두 제외
     if drop:
