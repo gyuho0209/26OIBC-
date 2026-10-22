@@ -88,10 +88,21 @@ Get-FileHash outputs\submissions\<이름>\*.csv -Algorithm SHA256 |
 
 ### 1-6. 리더보드 점수 기록 (2분)
 
-`outputs/submission_log.csv` 맨 아래에 한 줄을 추가한다. VS Code 같은 텍스트 편집기에서 수정한다. **엑셀로 열어 저장하지 않는다** (인코딩과 따옴표가 깨짐).
+`src/log_leaderboard.py`로 `outputs/submission_log.csv` 맨 아래에 한 줄을 추가한다 (기존 행은 고치지 않음). 손으로 편집하지 않는다. **엑셀로 열어 저장하지 않는다** (인코딩과 따옴표가 깨짐).
+
+```powershell
+& $py src\log_leaderboard.py --round <n> --name <이름> --lb-s <리더보드 S> --lb-w <리더보드 W> `
+    --lb-ae <절대오차 합 kWh> --lb-norm <정규화 점수> --submitted-at "2026-11-02 11:05"
+```
+
+- 제출 폴더의 forecast·composition SHA256을 자동으로 계산해 적고, 리더보드 W ÷ 10(로컬 단위 W)도 함께 적는다. `local_S`는 같은 폴더의 생성 기록에서 가져온다.
+- 같은 회차가 이미 있거나, 회차가 1~20 밖이거나, 제출 폴더가 없거나, 시각 형식이 틀리면 쓰지 않고 멈춘다.
+- 시험할 때는 `--log <임시 파일>`로만 실행한다.
+
+기록 예 (실제 형식):
 
 ```csv
-2026-11-02,outputs/submissions/e4ens5_mirror/,"리더보드 제출 #1/20 | 제출 11:05 | forecast SHA256 E962C6AD12658E4B | 리더보드 점수 <점수>",<로컬 S>,제출 완료
+2026-11-02,outputs/submissions/e4ens5_mirror/,"리더보드 제출 #1/20 | 제출 2026-11-02 11:05 KST | 리더보드 S … | 리더보드 W … (로컬 단위 W÷10 = …) | 절대오차 합 … kWh | 정규화 점수 … | forecast SHA256 E962C6AD12658E4B… | composition SHA256 CE8A2F446EFE936A…",NA(시드3 앙상블 fold3 S=7295631623),제출 완료
 ```
 
 이어서 2장 예산표의 "상태" 열을 갱신하고 커밋한다.
@@ -255,7 +266,8 @@ powercfg /getactivescheme              # 결과 확인
 
 ## 나중에 개선할 것
 
-- 리더보드 점수 기록을 손으로 편집하지 않고 스크립트로 추가한다 (회차·해시·점수를 인자로 받아 `submission_log.csv`에 한 줄 기록).
+- [처리 2026-10-22] 리더보드 점수 기록을 손으로 편집하지 않고 스크립트로 추가한다 (회차·해시·점수를 인자로 받아 `submission_log.csv`에 한 줄 기록).
+  → `src/log_leaderboard.py` (1-6 참고). 임시 파일로 정상 1건·거부 4건 시험.
 - [처리 2026-10-22] `train_final.py`가 같은 이름의 제출 폴더가 이미 있으면 학습 전에 멈추게 한다 (지금은 덮어씀).
   → 같은 이름의 제출 폴더 또는 `data/processed/test_pred_sites_<이름>.parquet`이 있으면 데이터를 읽기 전에 멈춤 (종료 코드 2).
 - [처리 2026-10-22] 코드 제출 패키지: E4 경로에서 `station_neighbors`(기상 지점 간 거리 계산) 호출 제거 또는 비활성화.
