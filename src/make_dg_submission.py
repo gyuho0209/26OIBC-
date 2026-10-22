@@ -1,6 +1,8 @@
 """[DG] 리더보드 비교용 제출 파일 (학습 없음): e4ens5_mirror 예측 × (1 + s × (t − t̄)).
 
-    python src/make_dg_submission.py
+    python src/make_dg_submission.py [--src e4ens5_mirror] [--name e4ens5_mirror_dg]
+
+인자 없이 실행하면 위 기본값 (2026-10-11 생성과 같음). 재현 확인은 --src·--name에 새 이름을 준다 (docs/REPRODUCE.md).
 
 규칙: CLAUDE.md [DG]·[DG-final] (2026-10-11 실행 전 고정).
   s  = train_final과 같은 학습 구간(ts ≤ TRAIN_END) 전체의 실적과 A 실측 운량(맑은 시각 선택용)만으로 [DG]와 같은
@@ -15,7 +17,7 @@
       이어서 check_submission.py, selftest.py 실행. outputs/submission_log.csv 에 "생성만(미제출)" 한 줄.
 """
 from __future__ import annotations
-import csv, datetime, hashlib, os, subprocess, sys
+import argparse, csv, datetime, hashlib, os, subprocess, sys
 import numpy as np
 import pandas as pd
 
@@ -38,7 +40,15 @@ def sha256(p: str) -> str:
 
 
 def main() -> int:
-    src, dst = os.path.join(SUB, SRC_NAME), os.path.join(SUB, DST_NAME)
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--src", default=SRC_NAME, help="입력 제출 폴더 이름 (E4 예측)")
+    ap.add_argument("--name", default=DST_NAME, help="출력 제출 폴더 이름")
+    a = ap.parse_args()
+    src_name, dst_name = a.src, a.name
+    src, dst = os.path.join(SUB, src_name), os.path.join(SUB, dst_name)
+    if not os.path.isdir(src):
+        print(f"[중단] 입력 폴더 없음: {src}")
+        return 1
     if os.path.exists(dst):
         print(f"[중단] 출력 폴더가 이미 있음 (덮어쓰지 않음, s·t̄ 다시 계산 안 함): {dst}")
         return 1
@@ -80,7 +90,7 @@ def main() -> int:
 
     # ---- 나란히 비교
     rows = []
-    for name, d in ((SRC_NAME, src), (DST_NAME, dst)):
+    for name, d in ((src_name, src), (dst_name, dst)):
         f = pd.read_csv(os.path.join(d, "forecast.csv"))
         c = pd.read_csv(os.path.join(d, "composition.csv"))
         gc = group_capacity(c, sites)
@@ -92,13 +102,13 @@ def main() -> int:
     t2 = pd.DataFrame(rows).set_index("폴더").T
     print("\n=== 나란히 비교 ===")
     for k in ("SHA256 forecast", "SHA256 composition"):
-        for name in (SRC_NAME, DST_NAME):
+        for name in (src_name, dst_name):
             print(f"{k:<20} {name:<18} {t2.loc[k, name]}")
     num = t2.drop(index=["SHA256 forecast", "SHA256 composition"]).astype(float)
-    num["차이%"] = (num[DST_NAME] / num[SRC_NAME] - 1) * 100
+    num["차이%"] = (num[dst_name] / num[src_name] - 1) * 100
     print(num.apply(lambda c: c.map(lambda v: f"{v:,.3f}") if c.name == "차이%" else c.map(lambda v: f"{v:,.1f}"))
           .to_string())
-    same_comp = t2.loc["SHA256 composition", SRC_NAME] == t2.loc["SHA256 composition", DST_NAME]
+    same_comp = t2.loc["SHA256 composition", src_name] == t2.loc["SHA256 composition", dst_name]
     print(f"composition 해시 같음: {same_comp}")
 
     # ---- 기록
@@ -108,11 +118,11 @@ def main() -> int:
     log = os.path.join(P.ROOT, "outputs", "submission_log.csv")
     with open(log, "a", newline="", encoding="utf-8-sig") as fh:
         csv.writer(fh).writerow([
-            datetime.date.today().isoformat(), f"outputs/submissions/{DST_NAME}/",
-            f"[DG] 성능 감소 반영 후처리: {SRC_NAME} forecast × (1 + s(t − t̄)), s={s * 100:+.3f}%/년 "
+            datetime.date.today().isoformat(), f"outputs/submissions/{dst_name}/",
+            f"[DG] 성능 감소 반영 후처리: {src_name} forecast × (1 + s(t − t̄)), s={s * 100:+.3f}%/년 "
             f"(기울기 대상 {n}곳, 기준 b), t̄={tb:.3f}년({(EPOCH + tb * YEAR).strftime('%Y-%m-%d')}), "
-            f"학습 구간 ts ≤ {TRAIN_END.strftime('%Y-%m-%d %H:%M')} | E4 = {SRC_NAME} 예측 재사용 | "
-            f"구성={SRC_NAME} composition 그대로 | [DG] 리더보드 후보(판정 v2, fold2·3) | 생성만(미제출)",
+            f"학습 구간 ts ≤ {TRAIN_END.strftime('%Y-%m-%d %H:%M')} | E4 = {src_name} 예측 재사용 | "
+            f"구성={src_name} composition 그대로 | [DG] 리더보드 후보(판정 v2, fold2·3) | 생성만(미제출)",
             local_s, "통과" if ok else "실패"])
     print(f"submission_log.csv에 한 줄 추가 ({'통과' if ok else '실패'})")
     return 0 if ok else 1
