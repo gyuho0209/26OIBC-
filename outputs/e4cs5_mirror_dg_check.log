@@ -1,0 +1,24 @@
+===== check_submission (e4cs5_mirror_dg) 종료 코드 0 =====
+[OK] 파일 검사 C:\Users\Administrator\Desktop\OBIC 경진대회\outputs\submissions\e4cs5_mirror_dg
+묶음 설비용량(kW): {'G1': 21372.5, 'G2': 21282.9} | 발전소 수: {'G1': 128, 'G2': 125}
+예측 합계(MWh): {'G1': 30137.2, 'G2': 30441.4}
+[OK] 검사 통과
+===== official_validator (e4cs5_mirror_dg) 종료 코드 0 =====
+[통과] 제출 형식이 올바릅니다   채점 시각 8,760h (2025-06-01 01:00:00+09:00 ~ 2026-06-01 00:00:00+09:00)
+  G1: 128개소    21,372.5 kW
+  G2: 125개소    21,282.9 kW
+점수는 제출 포털에서 확인할 수 있습니다 (이 도구는 형식만 검사합니다).
+
+===== SHA256 =====
+  e4cs5_mirror_dg/forecast.csv  905991F521ACFE5316FB766A6E51F6FC976C7ED3F32B275591A1156AEA0CAF59
+  e4cs5_mirror_dg/composition.csv  CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE
+  e4ens5_mirror_dg/forecast.csv  0DE387AB975ECBF49B366F9C2D838F5D28A76E3AB19D27ED96486345AAF977DA
+  e4ens5_mirror_dg/composition.csv  CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE
+
+===== 예측 합계 (MWh): e4cs5_mirror_dg vs e4ens5_mirror_dg =====
+       e4ens5_mirror_dg  e4cs5_mirror_dg  차이(MWh)    차이%
+group                                                   
+G1            30154.723        30137.187  -17.536 -0.058
+G2            30452.228        30441.384  -10.845 -0.036
+합계            60606.951        60578.571  -28.380 -0.047
+총합 차이 -0.047% → 기준(±3%) 안

@@ -49,6 +49,8 @@ $t0 = Get-Date
 | `e4ens5_mirror` | **이미 생성됨 (2026-10-05). 다시 학습하지 않는다.** 재현 확인용 `e4ens5_mirror_check`와 SHA256이 같음 (forecast `E962C6AD12658E4B…`, composition `CE8A2F446EFE936A…`, 2026-10-07 확인). 1-2 검사부터 시작 |
 | `e4ab_comb_mirror` | **이미 생성됨 (2026-10-07, `src/train_final_ab.py`, 커밋 625a24a).** A′·B′ 전용 모델(빈 행 제외 규칙, 시드 5개 중앙값)을 학습해 `0.5·E4 + 0.25·A′ + 0.25·B′`로 결합한다. E4 부분은 `e4ens5_mirror` 예측을 재사용한다. 전체 45분 45초 (실측, `outputs/e4ab_comb_mirror_run.log`). SHA256 forecast `C0927438DCA27E2C…`, composition `CE8A2F446EFE936A…`. 같은 이름의 출력이 있으면 시작하지 않는다. 판정 v2 차이 없음(유지) → 2장 계획에서 제외(예비 보관). ⚠ 평가 구간 가용성 동적 검사는 연결되지 않음 (원천 종류 정적 검사만 적용, 파일 생성은 그 검사 도입 전) |
 | `e4ens5_mirror_dg` | **이미 생성됨 (2026-10-11, `src/make_dg_submission.py`, 커밋 ac05abe). 학습 없음.** `e4ens5_mirror` 예측에 [DG] 후처리 `× (1 + s(t − t̄))`만 곱한다. s = −0.510 %/년 (학습 구간 ts ≤ TRAIN_END 전체, 기울기 대상 208곳, 기준 b), t̄ = 2024-05-23, 평가 구간 보정률 평균 −0.777% (시작 −0.522%, 끝 −1.031%). 예측 합계 61,082.4 → 60,607.0 MWh (−0.778%). SHA256 forecast `0DE387AB975ECBF4…`, composition `CE8A2F446EFE936A…` (`e4ens5_mirror`와 같음). check_submission 통과, selftest 56/56. 같은 이름의 출력이 있으면 s·t̄를 계산하지 않고 멈춘다. [DG] 판정 v2 리더보드 후보 (CAP) |
+| `e4cs5_mirror` | **이미 생성됨 (2026-10-23, `src/train_final.py --cfg config/cs_cfg.json`).** 청천 기준 비율 목표: `config/cs_cfg.json` = `best_stage1_cfg.json`의 cfg에 `"target": "cs"`만 추가 (코드 `pipeline.train_predict`, 커밋 d27f4c3). 시드 5개(7, 42, 123, 2024, 31337) 중앙값, 구성 mirror. 사전 점검 전원 연결·selftest 61/61·E4 fold1 57.140587M(차이 +0.000원). 학습 27분 16초 (실측, `outputs/e4cs5_mirror_run.log`), 가용성 검사 84개 OK. SHA256 forecast `87CECF396855A091…`, composition `CE8A2F446EFE936A…`. 예측 합계 61,053.8 MWh (`e4ens5_mirror` 61,082.4 대비 −0.047%). check_submission·official_validator 종료 코드 0 (`outputs/e4cs5_mirror_check.log`). 판정: 청천 기준 목표 판정 v2 리더보드 후보 (CAP, A −1.85M, `outputs/report_cstarget_20261023.md`). 검증 S (cv3cstgt fold3): S1 7,298,635,543, S2 7,298,987,119 |
+| `e4cs5_mirror_dg` | **이미 생성됨 (2026-10-23, `src/make_dg_submission.py --src e4cs5_mirror --name e4cs5_mirror_dg`). 학습 없음.** `e4cs5_mirror` 예측 × (1 + s(t − t̄)). s = −0.510 %/년 (기울기 대상 208곳, 기준 b), t̄ = 4.392년 (2024-05-23) → `e4ens5_mirror_dg`와 같음 (학습 구간만으로 계산). 평가 구간 보정률 평균 −0.777% (시작 −0.522%, 끝 −1.031%). 예측 합계 61,053.8 → 60,578.6 MWh (−0.778%, `e4ens5_mirror_dg` 60,607.0 대비 −0.047%). SHA256 forecast `905991F521ACFE53…`, composition `CE8A2F446EFE936A…`. check_submission·official_validator 종료 코드 0, selftest 61/61 (`outputs/e4cs5_mirror_dg_run.log`, `_check.log`). 판정: cs+DG − cs 단독 판정 v2 리더보드 후보 (fold2·3, CAP, A −1.20M, `outputs/report_csdg_20261023.md`). 검증 S (cv3csdg fold3): S1 7,300,731,368, S2 7,301,168,842. ⚠ submission_log의 이 행 local_S·"E4 =" 문구는 `make_dg_submission.py` 고정 문구라 E4+DG(cv3dg) 값이 적혀 있음 → 이 칸의 값을 쓴다 |
 | 이후 실험 | 판정을 통과한 설정을 시드 5개로 생성 |
 
 ### 1-2. 검사 (1분 이내)
@@ -144,6 +146,8 @@ git push
 | 2 | `e4ab_comb_mirror` | A·B 결합: v2에서 차이 없음 → 계획에서 제외, 파일은 예비 보관 | — | 제외 (예비 보관) |
 | 3~17 | 이후 실험 | 판정 v2의 1) 채택 또는 2) 리더보드 후보를 통과한 것만. 시드 5개로 생성 | 11/03~11/11 | — |
 | (3~17 첫 후보) | `e4ens5_mirror_dg` ([DG] 리더보드 후보) | [DG] 성능 감소 반영 후처리 (학습 없음, `e4ens5_mirror` × (1 + s(t − t̄))). 1회차 기준선과 비교 |  | 대기 |
+| (3~17 후보) | `e4cs5_mirror` (청천 기준 목표 리더보드 후보) | E4의 학습 목표만 청천 기준 비율로 (`config/cs_cfg.json`, 판정 v2 A −1.85M). 1회차 기준선과 비교 |  | 대기 |
+| (3~17 후보) | `e4cs5_mirror_dg` (cs+DG 리더보드 후보) | `e4cs5_mirror` × [DG] (s·t̄는 `e4ens5_mirror_dg`와 같음, cs 단독 대비 판정 v2 A −1.20M). `e4cs5_mirror`·`e4ens5_mirror_dg`와 비교 |  | 대기 |
 | 18~20 | 예비 | 최종 결정, 실수 대비. 마지막 날에만 몰지 않는다 | 11/12~11/13 | — |
 
 - 3~17회는 다 쓰지 않아도 된다. 후보가 없으면 남겨 둔다.
