@@ -24,6 +24,8 @@
 - 태양기하·달력·설비용량·위경도      : 결정적 값/정적 메타 → 사용 가능
 - is_weekend (대상일 = ts−1h 날짜가 토·일이면 1) : ts만으로 계산하는 달력 값 → 사용 가능. 공휴일 미사용 (cfg "weekend")
 - SMP : 피처로 쓰지 않음. 학습 가중치로만 train/smp.csv 사용.
+학습 목표: 기본 = 이용률(0~1.2, E4·train_final). cfg "target": "cs"면 청천 기준 비율 r = 이용률 ÷ max(ghi_cs/1000, 0.05)
+  (0~3, 가중치 × 분모, 예측은 r̂ × 분모를 0~1.2로 자름. 실험 전용, cv3_cstarget). 분모 ghi_cs는 태양 계산 값 → 사용 가능.
 위 생성 시각은 leakcheck.assert_no_leak 으로 자동 검사한다 (train_predict 시작 시, 기준 cfg["cutoff"] 기본 "17:00").
   관측소 단위 원천 시각: prep_station → 발전소 단위: site_src / src_maps → 프레임 dict의 "src" 키.
 원천 종류(평가 구간에 제공되는 데이터인지)는 site_kind / kind_maps 에 열 이름별로 등록하고,
@@ -81,6 +83,7 @@ LGB_PARAMS = dict(learning_rate=0.06, num_leaves=127, min_data_in_leaf=200,
                   verbose=-1, num_threads=0, seed=SEED, deterministic=True,
                   force_row_wise=True)
 N_ROUNDS = 600
+CS_FLOOR, CS_RATIO_MAX = 0.05, 3.0                   # 청천 기준 목표(cfg "target": "cs"): 분모 하한, 목표 r 상한
 
 
 def target_date(ts):
@@ -482,6 +485,11 @@ def train_weights(x: pd.DataFrame, cfg: dict, smp: pd.Series) -> np.ndarray | No
     return w
 
 
+def cs_denom(d: pd.DataFrame) -> np.ndarray:
+    """청천 기준 목표의 분모 max(ghi_cs / 1000, CS_FLOOR). ghi_cs는 태양 위치만으로 계산 → 언제든 사용 가능."""
+    return np.maximum(d.ghi_cs.to_numpy(dtype="float64") / 1000.0, CS_FLOOR)
+
+
 def fit(X, y, w=None, objective="l1", params=None, n_rounds=N_ROUNDS):
     ds = lgb.Dataset(X, y, weight=w, free_raw_data=True)
     return lgb.train({**LGB_PARAMS, **(params or {}), "objective": objective}, ds,
@@ -512,15 +520,26 @@ def train_predict(cfg: dict, TR: dict, PR: dict, tr_mask: np.ndarray,
     """1단계. TR/PR = {10: frame, 17: frame[, "src": 원천 시각]} (TR은 elev>0 & y 포함). 반환: PR 행 순서의 kWh 예측.
     학습 전에 모든 피처의 원천 시각이 cfg["cutoff"](기본 대상일 전일 17:00) 이하인지, 원천 종류가 허용 종류인지 검사한다."""
     feats = feats_for(cfg)
+    cs = cfg.get("target") == "cs"                   # 청천 기준 목표 (실험 전용). 키 없으면 이용률 목표
+    if cs and "ghi_cs" not in feats:
+        raise ValueError("target=cs는 분모 ghi_cs가 피처(cs=True)에 있어야 함 (누출 검사 범위)")
     require_nbr_frames(feats, TR, PR)
     check_no_leak(feats, cfg, TR, PR, where="train_predict")
     pairs = frame_pairs(cfg, TR, PR)
     preds, models = [], []
     for tr, pr in pairs:
         x = tr[tr_mask]
-        m = fit(x[feats].astype("float32"), x.y, train_weights(x, cfg, smp), objective=cfg.get("objective", "l1"),
+        y, w = x.y, train_weights(x, cfg, smp)
+        if cs:                                       # |ŷ − y| = d·|r̂ − r| → 가중치 × d면 가중 L1이 이용률 L1과 같음
+            d = cs_denom(x)
+            y = np.clip(x.y.to_numpy() / d, 0.0, CS_RATIO_MAX)
+            w = d if w is None else w * d
+        m = fit(x[feats].astype("float32"), y, w, objective=cfg.get("objective", "l1"),
                 params=cfg.get("params"), n_rounds=cfg.get("n_rounds", N_ROUNDS))
-        p = np.where(pr.elev.to_numpy() > 0, m.predict(pr[feats].astype("float32")), 0.0)
+        p = m.predict(pr[feats].astype("float32"))
+        if cs:
+            p = np.clip(p * cs_denom(pr), 0.0, 1.2)
+        p = np.where(pr.elev.to_numpy() > 0, p, 0.0)
         preds.append(np.clip(p, 0, None) * pr.cap.to_numpy())
         models.append(m)
     if return_models:

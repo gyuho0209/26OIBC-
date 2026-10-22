@@ -1,0 +1,4 @@
+﻿fold,train_rows,floor_rows_pct,floor_weight_pct,clip3_rows_pct,clip3_weight_pct,r_median,r_p99
+fold1,143256,6.678,0.302,0.0,0.0,0.648,1.5123
+fold2,478344,6.642,0.3,0.0,0.0,0.6326,1.4668
+fold3,1104047,6.722,0.286,0.0,0.0,0.6029,1.4294
