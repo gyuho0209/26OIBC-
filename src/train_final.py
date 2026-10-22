@@ -9,6 +9,8 @@
 - --seeds 에 시드를 여러 개 주면 시드별로 학습해 발전소별 예측의 중앙값을 쓴다 (기본 42 하나).
 - 구성(composition)을 주지 않으면 sites.csv 의 current_group(A→G1, B→G2)을 쓴다.
 - 평가 구간 smp.csv 의 SMP 값은 읽지 않는다. 채점 시각은 날짜 범위로 생성한다 (제출 검사에서 smp.csv 의 ts 열만 교차 확인).
+- 덮어쓰기 방지: outputs/submissions/<이름>/ 또는 data/processed/test_pred_sites_<이름>.parquet 가 이미 있으면
+  데이터를 읽기 전에 멈춘다 (종료 코드 2). 다시 만들 때는 새 이름을 쓴다.
 - 검사: 학습 전 묶음 구성(validate_groups) → 실패 시 학습하지 않고 종료.
         학습 전 평가 구간 가용성 검사(check_availability.availability, R5) → 실패 시 학습하지 않고 종료.
           보고서 outputs/availability_report.csv. 검사는 데이터를 바꾸지 않는다.
@@ -47,6 +49,13 @@ def main() -> None:
     ap.add_argument("--local-s", default="NA", help="해당 설정의 검증 S (로그용)")
     ap.add_argument("--seeds", default="42", help="쉼표로 구분한 시드. 2개 이상이면 중앙값 앙상블")
     a = ap.parse_args()
+
+    out_dir = os.path.join(P.ROOT, "outputs", "submissions", a.name)
+    pred_path = f"{P.PROC}/test_pred_sites_{a.name}.parquet"
+    exist = [p for p in (out_dir, pred_path) if os.path.exists(p)]
+    if exist:                                        # 같은 이름이면 학습 전에 멈춤 (덮어쓰지 않음)
+        print(f"[중단] 같은 이름의 출력이 이미 있음 → 학습하지 않음 (덮어쓰지 않음, 새 이름으로 다시 실행): {exist}")
+        sys.exit(2)
 
     with open(a.cfg, encoding="utf-8") as f:
         spec = json.load(f)
@@ -89,9 +98,8 @@ def main() -> None:
     kwh = np.median(np.vstack(preds), axis=0) if len(preds) > 1 else preds[0]
     per_site = base.assign(kwh=kwh)
 
-    out_dir = os.path.join(P.ROOT, "outputs", "submissions", a.name)
     os.makedirs(out_dir, exist_ok=True)
-    per_site.to_parquet(f"{P.PROC}/test_pred_sites_{a.name}.parquet", index=False)
+    per_site.to_parquet(pred_path, index=False)
     grp = comp.set_index("site_id").group
     f = (per_site.assign(group=per_site.site_id.map(grp))
                  .groupby(["group", "ts"], as_index=False).kwh.sum()
