@@ -396,8 +396,16 @@ def nbr_tests(train_src: dict, PR: dict) -> None:
     record("지역 문맥 피처 + nbr 없이 만든 프레임 → 학습 전 오류", "실패", lambda: guard(ff, False))
     record("지역 문맥 피처 + nbr=True 프레임 → 통과", "통과", lambda: guard(ff, True))
     record("E4 피처 + nbr 없이 만든 프레임 → 통과", "통과", lambda: guard(e4, False))
-    record("누출: 지역 문맥, 학습 데이터 + 제출용 추론 데이터, 기준 17:00", "통과",
-           lambda: (P.check_no_leak(ff, NB.CFG, {"src": train_src}, PR, where="selftest"), passed())[1])
+    # 이 검사 전용 추론 데이터: 평가 구간 예보를 nbr=True로 (train_final 경로 PR은 지역 문맥 열이 NaN이라 원천 시각이 고정값으로 잡힘)
+    PR_nbr = {"src": P.src_maps(P.load_forecasts("test", nbr=True)["src"]), "nbr": True}
+
+    def leak_nbr():
+        s = PR_nbr["src"]["both"]
+        unreg = [c for c in new if s.get(c) is None]
+        assert not unreg, f"추론 데이터 지역 문맥 열 원천 시각이 고정값(미계산): {unreg}"
+        P.check_no_leak(ff, NB.CFG, {"src": train_src}, PR_nbr, where="selftest")
+        return passed("추론 nbr=True, " + ", ".join(f"{c} {LC.fmt_minutes(s[c])}" for c in new))
+    record("누출: 지역 문맥, 학습 데이터 + 제출용 추론 데이터, 기준 17:00", "통과", leak_nbr)
 
     def injected():                                  # 일부러 넣은 누출: 이웃 값을 대상일 10시 발행 예보로 계산했다고 등록
         bad = copy.deepcopy(train_src)
