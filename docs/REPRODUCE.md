@@ -2,6 +2,7 @@
 
 작성 2026-10-22. 제출 파일 2종을 배포 데이터만으로 처음부터 다시 만드는 절차다.
 2026-10-22에 고친 코드로 다시 만든 결과가 기존 제출 파일과 **바이트 단위로 같았다** (SHA256 4개 일치, `outputs/repro_run_20261022.log`).
+새 폴더 시험 (2026-10-22): 로컬 `git clone`(a169bf7) + 배포 zip의 `handover 2/01_participant_dataset/` 내용을 `data/raw/`에 풂 + 새 `.venv`(`py -3.13`, requirements.txt 그대로) → `python src/run_all.py` 종료 코드 0, 27분 51초(preprocess 17초, train_final 25분 50초, make_dg_submission 1분 40초, 검증기 4회 각 1초 미만), 제출 파일 4개 SHA256(원본·LF) 모두 기존과 같음, forecast_kwh 최대 절대 차이 0.
 
 | 제출 폴더 | 내용 |
 |---|---|
