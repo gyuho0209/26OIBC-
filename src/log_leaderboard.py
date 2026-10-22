@@ -8,6 +8,7 @@
 - 제출 폴더 outputs/submissions/<이름>/ 의 forecast.csv·composition.csv SHA256을 계산해 함께 기록한다 (폴더는 읽기만).
 - 리더보드 W ÷ 10 = 로컬 단위 W. 설명회(10/12 "목적함수")의 W에는 0.10이 없고, 로컬 W(src/scoring.py)는 0.10을 포함한다.
 - local_S 열: 같은 폴더의 생성 기록(train_final·make_dg_submission이 쓴 "생성만(미제출)" 줄)의 local_S. 없으면 NA.
+  같은 폴더에 check 열이 "정정 메모"인 줄이 있으면 가장 마지막 정정 메모의 local_S를 쓰고 출력에 [정정 메모 값 사용] 표시.
 - 열은 train_final과 같은 5열 [date, file, method, local_S, check]. date = 제출 날짜, check = "제출 완료".
 - --log: 기록 파일 (기본 outputs/submission_log.csv). 시험 실행은 임시 파일로만 한다.
 - 엑셀로 열어 저장하지 않는다 (인코딩·따옴표 깨짐). 이 스크립트는 utf-8-sig로 이어 쓰기만 한다.
@@ -33,7 +34,8 @@ def round_tag(n: int) -> str:
     return f"리더보드 제출 #{n}/{N_MAX}"
 
 
-def build_row(a, log: pd.DataFrame) -> list:
+def build_row(a, log: pd.DataFrame) -> tuple[list, str]:
+    """기록할 한 줄과 local_S 출처 표시(정정 메모 값을 쓰면 "[정정 메모 값 사용] …", 아니면 "")."""
     folder = os.path.join(SUB, a.name)
     files = {k: os.path.join(folder, f"{k}.csv") for k in ("forecast", "composition")}
     miss = [p for p in files.values() if not os.path.exists(p)]
@@ -51,11 +53,16 @@ def build_row(a, log: pd.DataFrame) -> list:
     rel = f"outputs/submissions/{a.name}/"
     made = log[(log.file == rel) & log.method.astype(str).str.contains("생성만(미제출)", regex=False)]
     local_s = str(made.local_S.iloc[-1]) if len(made) else "NA"
+    fixed = log[(log.file == rel) & (log.check == "정정 메모")]
+    note = ""
+    if len(fixed):                                   # 생성 기록 값이 틀려 정정 메모를 남긴 폴더 → 마지막 정정 값
+        note = f"[정정 메모 값 사용] 생성 기록 값 {local_s} 대신 정정 메모({fixed.date.iloc[-1]}) 값"
+        local_s = str(fixed.local_S.iloc[-1])
     h = {k: sha256(p) for k, p in files.items()}
     method = (f"{round_tag(a.round)} | 제출 {t:%Y-%m-%d %H:%M} KST | 리더보드 S {a.lb_s:,.0f} | 리더보드 W {a.lb_w:,.0f} "
               f"(로컬 단위 W÷{LB_W_SCALE:.0f} = {a.lb_w / LB_W_SCALE:,.0f}) | 절대오차 합 {a.lb_ae:,.1f} kWh | "
               f"정규화 점수 {a.lb_norm:.4f} | forecast SHA256 {h['forecast']} | composition SHA256 {h['composition']}")
-    return [f"{t:%Y-%m-%d}", rel, method, local_s, "제출 완료"]
+    return [f"{t:%Y-%m-%d}", rel, method, local_s, "제출 완료"], note
 
 
 def main() -> int:
@@ -76,7 +83,7 @@ def main() -> int:
     if list(log.columns) != COLS:
         sys.exit(f"[중단] 기록 파일 열이 다름: {list(log.columns)} (기대 {COLS})")
     n0 = len(log)
-    row = build_row(a, log)
+    row, note = build_row(a, log)
     with open(a.log, "a", newline="", encoding="utf-8-sig") as fh:
         csv.writer(fh).writerow(row)
     after = pd.read_csv(a.log, dtype=str, encoding="utf-8-sig")
@@ -85,6 +92,8 @@ def main() -> int:
     print(f"기록 완료: {a.log} ({n0} → {len(after)}행)")
     for k, v in zip(COLS, row):
         print(f"  {k}: {v}")
+    if note:
+        print(f"  {note}")
     return 0
 
 
