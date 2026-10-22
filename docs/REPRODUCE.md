@@ -1,0 +1,155 @@
+# 재현 절차 (코드 제출 패키지)
+
+작성 2026-10-22. 제출 파일 2종을 배포 데이터만으로 처음부터 다시 만드는 절차다.
+2026-10-22에 고친 코드로 다시 만든 결과가 기존 제출 파일과 **바이트 단위로 같았다** (SHA256 4개 일치, `outputs/repro_run_20261022.log`).
+
+| 제출 폴더 | 내용 |
+|---|---|
+| `e4ens5_mirror` | E4 모델(LightGBM, 피처 84개), 전체 학습 구간 재학습, 시드 5개 발전소별 예측 중앙값, 구성 mirror |
+| `e4ens5_mirror_dg` | 위 예측 × (1 + s(t − t̄)) 후처리 ([DG], 학습 없음). s = −0.510 %/년, t̄ = 2024-05-23 |
+
+## 1. 환경
+
+- Python **3.13.7** (64-bit). 패키지는 `requirements.txt`에 실제 설치 버전으로 고정했다 (pandas 3.0.6, numpy 2.5.3, pyarrow 25.0.1, lightgbm 4.7.0 등).
+- 설치 (프로젝트 폴더에서, PowerShell):
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:PYTHONIOENCODING = "utf-8"          # 한글 출력 인코딩 오류 방지
+```
+
+- 확인한 하드웨어 (2026-10-22 실측 환경)
+
+| 항목 | 값 |
+|---|---|
+| 기종 | Samsung 960XGK 노트북 (전원 연결 상태) |
+| CPU | Intel Core Ultra 7 155H, 코어 16개 / 논리 프로세서 22개, 최대 3.8 GHz |
+| 메모리 | 31.6 GB (학습 중 여유 14 GB 이상 권장) |
+| OS | Windows 11 Pro 10.0.26200 |
+
+- 노트북은 **반드시 전원을 연결**한다. 배터리로 돌면 학습이 6~20배 느려진다 (`docs/RUNBOOK.md` 1-0).
+- 외부 데이터·외부 API·사전학습 모델은 쓰지 않는다. 인터넷 연결이 필요 없다.
+
+## 2. 데이터 배치
+
+배포 파일을 아래처럼 `data/raw/`에 그대로 둔다. 코드는 `data/raw/`를 읽기만 한다.
+아래 SHA256은 우리가 받은 배포본 기준이다. 다르면 배포본이 바뀐 것이므로 결과 해시도 달라질 수 있다.
+
+```
+data/raw/
+  sites.csv                 93D166FFFD009C3643DB748FC6D5A1D48851E5F70B314171130E6AB6B7997EA2
+  smp.csv                   396BFADB73332F5B8CE61821AD9425EE93052CED2B71F0666CF071D2B95FA79C  (검증기의 채점 시각 목록용, SMP 값은 쓰지 않음)
+  train/generation.parquet  A2C334A5D2DD0983BE78C7AC138E25A013CF70FD9D027515953129EA79964E95
+  train/smp.csv             6AE610FC3E527E603681DA3867ECD79D210ED24A17E676AC16149BA7D349645B
+  train/forecast_wa.parquet A2BDA6853D5DCC2DC140E976C1CBC75D0D9A085B41BA17F5AC994704D364A784
+  train/forecast_wb.parquet E8E5DE90652C1E949E695B3F8B7F3E1001D3C4A02E3961A42BCA1921D2439483
+  train/observed_wa.parquet E002265B5A7B92D8272DB4F72043AFDDC472BDE9A4C1704B3A266002655BA2B9  ([DG] 맑은 시각 선택용, 학습 구간만)
+  train/observed_wb.parquet D4CB3EE33F0555083285E65CD7D43C2D0A16E19FCC62B4CFFA95799131817AAC
+  test/forecast_wa.parquet  610029E17C00CEC1498FC2E48A980269496ECE977E81D3D57302361A064A5EAB
+  test/forecast_wb.parquet  FE03948B231C50E4688F1F4CDCEF1613CB36C72B0E1F93972824B707ABE04219
+```
+
+- `data/`와 `outputs/submissions/`는 git에 올리지 않는다 (`.gitignore`).
+- 설정 파일 2개(`best_stage1_cfg.json`, `composition_mirror.csv`)는 원래 `data/processed/`에 만들어지는 파일이라 git에 없다.
+  그래서 같은 내용의 사본을 `config/`에 두었다 (`.gitattributes`로 바이트 그대로 저장). `run_all.py`가 `data/processed/`에 없으면 복사하고, 있으면 내용이 같은지 확인한다.
+  - `config/best_stage1_cfg.json`: E4 설정 `{"mode": "both", "m2": true, "cs": true, "ctx": true, "weight": "smpkcap"}`. 원래 `src/exp_features.py`(피처 비교 실험)가 쓴 파일이다.
+  - `config/composition_mirror.csv`: 구성 mirror (253곳, G1 128곳 21,372.5 kW / G2 125곳 21,282.9 kW). `sites.csv`의 `wa_station`·`capacity_kw`만으로 만든 구조적 분할이고 오차는 쓰지 않는다.
+    `src/optimize_composition.py`의 `mirror_split(sites, 설비용량 합, np.random.default_rng(42))`로 다시 만들면 이 파일과 같다 (2026-10-22 확인).
+
+## 3. 실행
+
+### 한 번에 (권장)
+
+```powershell
+.venv\Scripts\python.exe src\run_all.py                 # 새 PC: e4ens5_mirror, e4ens5_mirror_dg 생성
+.venv\Scripts\python.exe src\run_all.py --dry-run       # 실행할 명령만 보기
+```
+
+`run_all.py`는 아래 순서를 차례로 실행한다. 단계가 실패하면 그 자리에서 멈추고, 마지막에 단계별 소요 시간과 SHA256 비교를 출력한다.
+종료 코드는 0 = 모두 통과·해시 일치, 1 = 단계 실패, 3 = 해시 다름이다.
+같은 이름의 제출 폴더가 이미 있으면 시작하지 않는다. 이미 만든 PC에서 다시 확인하려면 `--name <새 이름> --dg-name <새 이름>`을 쓴다.
+
+### 단계별 (같은 내용)
+
+```powershell
+$py = ".venv\Scripts\python.exe"
+& $py src\preprocess.py                                                  # 1) data/raw → data/processed
+& $py src\train_final.py --name e4ens5_mirror `
+    --cfg data\processed\best_stage1_cfg.json `
+    --composition data\processed\composition_mirror.csv `
+    --seeds 7,42,123,2024,31337                                          # 2) 전체 기간 재학습 → 평가 구간 예측
+& $py src\make_dg_submission.py --src e4ens5_mirror --name e4ens5_mirror_dg   # 3) [DG] 후처리
+foreach ($n in "e4ens5_mirror", "e4ens5_mirror_dg") {                   # 4) 검증기 2종 (둘 다 종료 코드 0)
+    & $py src\check_submission.py outputs\submissions\$n
+    & $py tools\official_validator.py --composition outputs\submissions\$n\composition.csv `
+        --forecast outputs\submissions\$n\forecast.csv --data data\raw
+}
+```
+
+(새 PC에서 단계별로 할 때는 1) 다음에 `config\*`를 `data\processed\`로 복사한다. `run_all.py`는 이 복사를 자동으로 한다.)
+
+- `train_final.py`는 학습 전에 묶음 구성 검사, 평가 구간 가용성 검사(R5), 누출 검사(원천 시각·원천 종류)를 하고, 저장 전에 제출 검사를 한다. 하나라도 실패하면 제출 파일을 만들지 않는다.
+- `train_final.py`와 `make_dg_submission.py`는 같은 이름의 출력이 있으면 덮어쓰지 않고 멈춘다.
+- `make_dg_submission.py`는 끝에 `check_submission.py`와 `selftest.py`를 실행한다. selftest는 `outputs/submissions/e4ens5_mirror`를 읽으므로 2)를 먼저 해야 한다.
+- 이 경로에서는 기상 지점 간 거리를 계산하지 않는다 (`load_forecasts(..., nbr=False)` 기본값). 위경도는 태양 위치 계산과 피처(`lat`, `lon`)에만 쓴다.
+
+## 4. 단계별 소요 시간 (2026-10-22 실측, 위 하드웨어, 전원 연결)
+
+| 단계 | 시간 | 비고 |
+|---|---|---|
+| 1) preprocess | 14초 | 출력 5개가 기존 `data/processed`와 바이트 단위로 같음 |
+| 2) train_final (시드 5개) | 25분 39초 | 시드 하나당 약 5분. 가용성 검사·누출 검사 포함 |
+| 3) make_dg_submission | 1분 41초 | s·t̄ 계산 + check_submission + selftest(61/61) 포함 |
+| 4) check_submission | 폴더당 약 1초 | |
+| 4) official_validator | 폴더당 약 1초 | |
+| 합계 | 약 28분 | |
+
+## 5. 기대 SHA256
+
+Windows에서는 "원본" 해시가 같아야 한다. pandas는 운영체제 줄바꿈으로 CSV를 쓰므로(Windows는 CRLF) 다른 OS에서는 원본 해시가 다르다.
+그때는 CRLF를 LF로 바꾼 뒤 계산한 "LF" 해시를 비교한다 (`run_all.py`가 둘 다 비교).
+
+| 파일 | 원본 SHA256 (Windows) | LF로 맞춘 SHA256 |
+|---|---|---|
+| `e4ens5_mirror/forecast.csv` | `E962C6AD12658E4BE6B27DC58481D42EC02A68B982AE3D83573851421788ED1D` | `031DEA44DC7AD02C5197A243BD32E3ECF15C13FEF05436778C69134543B47160` |
+| `e4ens5_mirror/composition.csv` | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
+| `e4ens5_mirror_dg/forecast.csv` | `0DE387AB975ECBF49B366F9C2D838F5D28A76E3AB19D27ED96486345AAF977DA` | `0148CDD3B5229A90E83146690CE52AB99CCADF7C92B15CB54D7EE0063EE4AEA0` |
+| `e4ens5_mirror_dg/composition.csv` | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
+
+전처리 결과 (`data/processed/`, parquet):
+
+| 파일 | SHA256 |
+|---|---|
+| `generation.parquet` | `9FE50483840A14C00F3B10DB11A42D2D7AE7301AC50F143395310ED4C8C797FB` |
+| `forecast_wa_train.parquet` | `00C2BC9B59D84851B5B6E6419ADA99AF7166FE686D616BA006909ADEC34DF6E7` |
+| `forecast_wa_test.parquet` | `5017E5EC36CA664658317311817487EA75417FDF1DAAA6600A9DA4A0525FFCFE` |
+| `forecast_wb_train.parquet` | `A6CF2749E121F6108574DC154C99BFC7BF087A6129029600EE3DCD6E4B3AB566` |
+| `forecast_wb_test.parquet` | `6A0FE1FA439FA253A234C24CA66AF91935CBFE05E82FB7EED741B30A00D3F0AF` |
+
+예측 합계 (확인용): `e4ens5_mirror` G1 30,391.4 / G2 30,691.1 MWh, `e4ens5_mirror_dg` G1 30,154.7 / G2 30,452.2 MWh.
+
+## 6. 난수 시드
+
+| 위치 | 시드 | 설명 |
+|---|---|---|
+| `train_final.py --seeds` | **7, 42, 123, 2024, 31337** | LightGBM을 시드마다 학습하고 발전소별 예측의 중앙값을 쓴다 |
+| `src/pipeline.py` `LGB_PARAMS` | 기본 `seed=42` (위 시드로 덮어씀) | `deterministic=True`, `force_row_wise=True`, `bagging_fraction=0.8`, `feature_fraction=0.8`, `num_threads=0`(모든 코어), 600라운드, 목적함수 l1 |
+| 구성 mirror | `np.random.default_rng(42)` | `mirror_split`의 용량 제약 보정용. 결과는 `config/composition_mirror.csv`로 고정 |
+| preprocess, make_dg_submission, 검증기 | 없음 | 난수를 쓰지 않는다 |
+
+## 7. 해시가 다를 때
+
+1. 줄바꿈부터 확인한다 (`run_all.py`는 원본·LF 해시를 둘 다 비교한다).
+2. `data/raw` 배포 파일 해시(2절)와 패키지 버전(`requirements.txt`)을 확인한다.
+3. 그래도 다르면 예측값 차이를 본다. CPU·스레드 수·LightGBM 빌드가 다르면 부동소수점 차이가 날 수 있다.
+
+```powershell
+& $py -c "import pandas as pd, numpy as np; a=pd.read_csv('<기대 파일>/forecast.csv'); b=pd.read_csv('<새 파일>/forecast.csv'); d=np.abs(a.forecast_kwh-b.forecast_kwh); print(d.max(), (d>0).sum())"
+```
+
+## 8. 규칙 관련 메모
+
+- 예측 시점은 대상일 전일 17:00 KST다. 모든 피처의 원천 시각과 원천 종류를 `train_predict`가 학습 전에 검사한다 (`src/leakcheck.py`).
+- 평가 구간 `data/raw/smp.csv`는 SMP 값을 쓰지 않는다. 검증기가 채점 시각 목록(`ts`)을 만들 때만 읽는다. 학습 가중치에는 `train/smp.csv`만 쓴다.
+- [DG]의 s·t̄는 학습 구간(ts ≤ 2025-06-01 00:00)의 실적과 A 실측 운량만으로 계산한 고정값이다. 평가 구간 실측·실적은 쓰지 않는다.

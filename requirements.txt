@@ -1,0 +1,16 @@
+# 2026 OIBC 제출 코드 실행 환경 (2026-10-22, 프로젝트 .venv의 실제 설치 버전으로 고정)
+# Python 3.13.7 (64-bit, Windows 11). 설치: python -m venv .venv → .venv\Scripts\python.exe -m pip install -r requirements.txt
+# 재현 절차·기대 SHA256: docs/REPRODUCE.md
+
+# 직접 사용
+pandas==3.0.6          # tools/official_validator.py의 format="ISO8601"은 pandas 2.0 이상 필요
+numpy==2.5.3
+pyarrow==25.0.1        # parquet 읽기·쓰기
+lightgbm==4.7.0
+
+# 위 패키지의 의존 패키지 (같은 버전으로 고정)
+scipy==1.18.1          # lightgbm
+narwhals==2.26.0       # lightgbm
+python-dateutil==2.9.0.post0   # pandas
+six==1.17.0            # python-dateutil
+tzdata==2026.5         # pandas (Windows 시간대 데이터)

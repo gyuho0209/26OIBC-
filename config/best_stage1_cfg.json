@@ -1,0 +1,10 @@
+{
+ "name": "E4 E3, round10·17 한 모델",
+ "cfg": {
+  "mode": "both",
+  "m2": true,
+  "cs": true,
+  "ctx": true,
+  "weight": "smpkcap"
+ }
+}

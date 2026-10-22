@@ -159,6 +159,7 @@ git push
 - 일정 (설명회 10/12 슬라이드)
   - 11/13(금) 23:59:59 제출 마감 [공식, 설명회 10/12 "무효 조건과 제출 횟수"]
   - 11/23(월) 코드(전처리~추론 전체)·발표자료(.pdf/.pptx)를 공식 홈페이지에 제출 — 상위 7팀 필수. 재실행으로 검증함 [공식, 설명회 10/12 "규정"]
+    → 재현 절차·환경·기대 SHA256: `docs/REPRODUCE.md`, 한 번에 실행: `src/run_all.py`, 패키지: `requirements.txt`
   - 11/23~27 온라인 발표, 12/4 시상 (부산 BPEX) [공식, 설명회 10/12 "순위와 설명"]
   - 대회 종료 후 30일 내 데이터 폐기 (종료 시점 정의 [미확인]) [공식, 설명회 10/12 "자주 묻는 질문"]
 
@@ -172,7 +173,7 @@ git push
 
 - [ ] `git status -sb`에 `[ahead]`가 없는지 확인한다 (모든 커밋 push 완료).
 - [ ] 제출 파일(`outputs/submissions/`, git 미포함) 중 필요한 것을 백업한다. 대회 데이터 원본을 반출해도 되는지는 규정을 먼저 확인한다.
-- [ ] 반납이 발표(11/23~27) 전이면, 다른 PC에서 전처리 → 학습 → 추론이 재현되는지 먼저 확인한다.
+- [ ] 반납이 발표(11/23~27) 전이면, 다른 PC에서 전처리 → 학습 → 추론이 재현되는지 먼저 확인한다 (`python src/run_all.py`, 종료 코드 0, `docs/REPRODUCE.md`).
 - [ ] Claude Code 메모(`~\.claude\projects\...\memory\`) 중 필요한 내용을 저장소나 개인 노트로 옮긴다.
 
 ### 3-2. GitHub 토큰 폐기
@@ -274,3 +275,6 @@ powercfg /getactivescheme              # 결과 확인
   설명회 안내(위경도는 태양 기하용, 거리·근접 추정용 아님) 대응. 변경 후 selftest·E4 fold1 재현 57.140587 확인 필수.
   → `load_forecasts(..., nbr=False)`가 기본값이라 E4·`train_final` 경로는 지점 간 거리를 계산하지 않음 (지역 문맥 열은 NaN).
   `cv3_nbr`만 cfg `"nbr"`로 켬. nbr 피처를 nbr 없이 만든 프레임으로 학습하려 하면 `require_nbr_frames`가 오류로 멈춤.
+- [처리 2026-10-22] 코드 제출 패키지 재현 문서·환경 (원래 목록에 없던 항목, 같은 날 추가 후 처리).
+  → `requirements.txt`(.venv 실제 버전, Python 3.13.7), `docs/REPRODUCE.md`(데이터 배치·실행 순서·소요 시간·기대 SHA256·시드·하드웨어),
+  `src/run_all.py`(설정 배치 → preprocess → train_final → make_dg_submission → 검증기 2종 → SHA256 비교), `config/` 설정 사본 2개.

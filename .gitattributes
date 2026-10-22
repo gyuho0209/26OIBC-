@@ -1,0 +1,2 @@
+# config/ 사본은 바이트 그대로 저장 (줄바꿈 변환 없음) → src/run_all.py·docs/REPRODUCE.md의 SHA256이 어느 OS에서든 같음
+config/* -text
