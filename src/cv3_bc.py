@@ -61,9 +61,9 @@ def fc_cloud_nat(sites: pd.DataFrame) -> pd.Series:
     return g.x / g.w
 
 
-def bundles(s: str, f: str, mirror: pd.Series, cap: pd.Series) -> pd.DataFrame:
-    """E4 세트 앙상블 → 묶음별 [group, ts, actual, forecast, cap(가동 설비용량), d(대상일), hour]."""
-    raw = ensemble(load_saved("E4", s, f), SETS[s])
+def bundles(s: str, f: str, mirror: pd.Series, cap: pd.Series, tag: str = "E4") -> pd.DataFrame:
+    """세트 앙상블(기본 E4, tag = 저장 예측 이름) → 묶음별 [group, ts, actual, forecast, cap(가동 설비용량), d(대상일), hour]."""
+    raw = ensemble(load_saved(tag, s, f), SETS[s])
     x = raw.assign(group=raw.site_id.map(mirror), cap=raw.site_id.map(cap))
     g = x.groupby(["group", "ts"], as_index=False).agg(actual=("energy", "sum"), forecast=("kwh", "sum"),
                                                        cap=("cap", "sum"))
