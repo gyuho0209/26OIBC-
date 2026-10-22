@@ -53,7 +53,7 @@ data/raw/
 
 - `data/`와 `outputs/submissions/`는 git에 올리지 않는다 (`.gitignore`).
 - 설정 파일 2개(`best_stage1_cfg.json`, `composition_mirror.csv`)는 원래 `data/processed/`에 만들어지는 파일이라 git에 없다.
-  그래서 같은 내용의 사본을 `config/`에 두었다 (`.gitattributes`로 바이트 그대로 저장). `run_all.py`가 `data/processed/`에 없으면 복사하고, 있으면 내용이 같은지 확인한다.
+  그래서 같은 내용의 사본을 `config/`에 두었다 (`.gitattributes`로 바이트 그대로 저장). `run_all.py`가 config/ 사본의 원본 SHA256을 확인하고, `data/processed/`에 없으면 복사, 있으면 원본 SHA256이 같은지 확인한다.
   - `config/best_stage1_cfg.json`: E4 설정 `{"mode": "both", "m2": true, "cs": true, "ctx": true, "weight": "smpkcap"}`. 원래 `src/exp_features.py`(피처 비교 실험)가 쓴 파일이다.
   - `config/composition_mirror.csv`: 구성 mirror (253곳, G1 128곳 21,372.5 kW / G2 125곳 21,282.9 kW). `sites.csv`의 `wa_station`·`capacity_kw`만으로 만든 구조적 분할이고 오차는 쓰지 않는다.
     `src/optimize_composition.py`의 `mirror_split(sites, 설비용량 합, np.random.default_rng(42))`로 다시 만들면 이 파일과 같다 (2026-10-22 확인).
@@ -108,8 +108,10 @@ foreach ($n in "e4ens5_mirror", "e4ens5_mirror_dg") {                   # 4) 검
 
 ## 5. 기대 SHA256
 
-Windows에서는 "원본" 해시가 같아야 한다. pandas는 운영체제 줄바꿈으로 CSV를 쓰므로(Windows는 CRLF) 다른 OS에서는 원본 해시가 다르다.
-그때는 CRLF를 LF로 바꾼 뒤 계산한 "LF" 해시를 비교한다 (`run_all.py`가 둘 다 비교).
+기대 해시는 Windows에서 만든 파일 기준이다. pandas는 운영체제 줄바꿈으로 CSV를 쓰므로(Windows는 CRLF) 다른 OS에서는 원본 해시가 다르다. `run_all.py`의 비교 규칙은 아래와 같다.
+- 실행 OS가 Windows면 **원본 해시가 같아야 통과**한다. LF 해시만 같으면 실패(종료 코드 3)다.
+- OS가 다를 때만 CRLF를 LF로 바꾼 뒤 계산한 "LF" 해시로 비교하고, `[주의] OS가 달라 줄바꿈 맞춘 해시로 비교`를 출력한다.
+- `config/` 사본과 `data/processed/`의 설정 사본은 OS와 관계없이 원본 해시로 비교한다 (`.gitattributes`로 바이트 보존).
 
 | 파일 | 원본 SHA256 (Windows) | LF로 맞춘 SHA256 |
 |---|---|---|
@@ -141,7 +143,7 @@ Windows에서는 "원본" 해시가 같아야 한다. pandas는 운영체제 줄
 
 ## 7. 해시가 다를 때
 
-1. 줄바꿈부터 확인한다 (`run_all.py`는 원본·LF 해시를 둘 다 비교한다).
+1. 줄바꿈부터 확인한다. `run_all.py`는 원본·LF 해시를 둘 다 출력한다. Windows에서 LF 해시만 같으면 파일이 LF로 저장된 것이므로 실패로 본다 (5절).
 2. `data/raw` 배포 파일 해시(2절)와 패키지 버전(`requirements.txt`)을 확인한다.
 3. 그래도 다르면 예측값 차이를 본다. CPU·스레드 수·LightGBM 빌드가 다르면 부동소수점 차이가 날 수 있다.
 

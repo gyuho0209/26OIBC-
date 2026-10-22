@@ -5,8 +5,8 @@
     python src/run_all.py --dry-run                         # 실행할 명령만 출력
 
 절차·소요 시간·기대 SHA256: docs/REPRODUCE.md. 데이터는 data/raw/ 에 배포 파일 그대로 둔다 (읽기만).
-0) 입력 확인: data/raw 배포 파일, config/ 설정 사본 SHA256.
-   data/processed/{best_stage1_cfg.json, composition_mirror.csv}가 없으면 config/ 사본을 복사, 있으면 내용이 같은지 확인.
+0) 입력 확인: data/raw 배포 파일, config/ 설정 사본 원본 SHA256 (.gitattributes로 바이트 보존).
+   data/processed/{best_stage1_cfg.json, composition_mirror.csv}가 없으면 config/ 사본을 복사, 있으면 원본 SHA256이 같은지 확인.
 1) python src/preprocess.py                    (data/raw → data/processed, --skip-preprocess면 건너뜀)
 2) python src/train_final.py --name <E4 이름> --cfg data/processed/best_stage1_cfg.json
        --composition data/processed/composition_mirror.csv --seeds 7,42,123,2024,31337
@@ -14,12 +14,13 @@
 3) python src/make_dg_submission.py --src <E4 이름> --name <DG 이름>   (끝에 check_submission·selftest 포함)
 4) 두 제출 폴더마다 python src/check_submission.py <폴더>,
    python tools/official_validator.py --composition … --forecast … --data data/raw
-5) SHA256 비교: 원본 바이트 해시와 줄바꿈을 LF로 맞춘 해시를 기대값과 비교.
-   (pandas가 운영체제 줄바꿈으로 CSV를 쓰므로 Windows는 원본 해시, 다른 운영체제는 LF 해시가 기대값과 같아야 함)
+5) SHA256 비교: 기대 해시는 Windows에서 만든 파일 기준 (pandas가 운영체제 줄바꿈으로 CSV를 씀).
+   실행 OS가 Windows면 원본 바이트 해시가 같아야 통과 (LF 해시만 같으면 실패).
+   OS가 다를 때만 줄바꿈을 LF로 맞춘 해시로 비교하고 "[주의] OS가 달라 줄바꿈 맞춘 해시로 비교"를 출력.
 단계가 실패하면(종료 코드 ≠ 0) 그 자리에서 멈춘다. 종료 코드: 0 = 모두 통과·해시 일치, 1 = 단계 실패, 3 = 해시 다름.
 """
 from __future__ import annotations
-import argparse, hashlib, os, shutil, subprocess, sys, time
+import argparse, hashlib, os, platform, shutil, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW, PROC, CONF = (os.path.join(ROOT, *p) for p in (("data", "raw"), ("data", "processed"), ("config",)))
@@ -34,6 +35,7 @@ CONFIG = {"best_stage1_cfg.json": ("7E35B68695EF7C15509531670E097465E7A8687D03E0
           "composition_mirror.csv": ("CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE",
                                      "89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA")}
 # 2026-10-05·10-11 생성한 제출 파일 (e4ens5_mirror, e4ens5_mirror_dg). Windows 11, docs/REPRODUCE.md
+EXPECTED_OS = "Windows"                              # 기대 해시를 만든 OS (platform.system() 값)
 EXPECTED = {("E4", "forecast"): ("E962C6AD12658E4BE6B27DC58481D42EC02A68B982AE3D83573851421788ED1D",
                                  "031DEA44DC7AD02C5197A243BD32E3ECF15C13FEF05436778C69134543B47160"),
             ("E4", "composition"): CONFIG["composition_mirror.csv"],
@@ -47,6 +49,11 @@ def hashes(path: str) -> tuple[str, str]:
     return hashlib.sha256(b).hexdigest().upper(), hashlib.sha256(b.replace(b"\r\n", b"\n")).hexdigest().upper()
 
 
+def same_os() -> bool:
+    """실행 OS가 기대 해시를 만든 OS와 같은지 (같으면 원본 해시로만 비교)."""
+    return platform.system() == EXPECTED_OS
+
+
 def fmt(sec: float) -> str:
     return f"{int(sec // 60)}분 {int(sec % 60):02d}초"
 
@@ -57,11 +64,11 @@ def check_inputs(dry: bool) -> None:
         sys.exit(f"[중단] data/raw 배포 파일 없음: {miss}")
     for name, want in CONFIG.items():
         src, dst = os.path.join(CONF, name), os.path.join(PROC, name)
-        if hashes(src)[1] != want[1]:
-            sys.exit(f"[중단] config/{name} 내용이 기대와 다름 (LF SHA256 {hashes(src)[1]})")
+        if hashes(src)[0] != want[0]:                # config/는 .gitattributes(-text)로 바이트 보존 → 원본 해시
+            sys.exit(f"[중단] config/{name} 원본 SHA256이 기대와 다름 ({hashes(src)[0]})")
         if os.path.exists(dst):
-            if hashes(dst)[1] != want[1]:
-                sys.exit(f"[중단] data/processed/{name}가 config/ 사본과 다름 → 확인 필요 (덮어쓰지 않음)")
+            if hashes(dst)[0] != want[0]:            # config/에서 바이트 그대로 복사한 파일 → 원본 해시
+                sys.exit(f"[중단] data/processed/{name}가 config/ 사본과 바이트가 다름 → 확인 필요 (덮어쓰지 않음)")
             print(f"  data/processed/{name}: config/ 사본과 같음")
         elif dry:
             print(f"  (dry-run) config/{name} → data/processed/{name} 복사 예정")
@@ -69,7 +76,7 @@ def check_inputs(dry: bool) -> None:
             os.makedirs(PROC, exist_ok=True)
             shutil.copyfile(src, dst)
             print(f"  config/{name} → data/processed/{name} 복사")
-    print(f"  data/raw 배포 파일 {len(RAW_FILES)}개 있음, config/ 사본 2개 SHA256 일치", flush=True)
+    print(f"  data/raw 배포 파일 {len(RAW_FILES)}개 있음, config/ 사본 2개 원본 SHA256 일치", flush=True)
 
 
 def run_step(label: str, args: list[str], dry: bool, times: list) -> None:
@@ -94,14 +101,19 @@ def summary(times: list) -> None:
 
 
 def compare(names: dict) -> bool:
-    print("\n=== SHA256 비교 (기대값 = 2026-10-05·10-11 생성 제출 파일) ===")
+    print(f"\n=== SHA256 비교 (기대값 = 2026-10-05·10-11 {EXPECTED_OS}에서 생성한 제출 파일) ===")
+    raw_mode = same_os()
+    if raw_mode:
+        print(f"  실행 OS {platform.system()} = 기대 해시 OS → 원본 해시가 같아야 통과 (LF 해시만 같으면 실패)")
+    else:
+        print(f"  [주의] OS가 달라 줄바꿈 맞춘 해시로 비교 (기대 해시 OS {EXPECTED_OS}, 실행 OS {platform.system()})")
     ok = True
     for (role, kind), (w_raw, w_lf) in EXPECTED.items():
         got_raw, got_lf = hashes(os.path.join(SUB, names[role], f"{kind}.csv"))
-        same = got_raw == w_raw or got_lf == w_lf
+        same = got_raw == w_raw if raw_mode else got_lf == w_lf
         ok &= same
         print(f"  {names[role]}/{kind}.csv  원본 {got_raw[:16]} (기대 {w_raw[:16]}) | LF {got_lf[:16]} (기대 {w_lf[:16]})"
-              f" → {'일치' if same else '다름'}")
+              f" → {'일치' if same else '다름'} ({'원본' if raw_mode else 'LF'} 해시 기준)")
     if not ok:
         print("  해시가 다르면 docs/REPRODUCE.md '해시가 다를 때'를 따른다 (forecast_kwh 최대 절대 차이 확인).")
     return ok
