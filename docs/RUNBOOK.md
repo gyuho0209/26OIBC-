@@ -55,9 +55,13 @@ $t0 = Get-Date
 
 ```powershell
 & $py src\check_submission.py outputs\submissions\<이름>   # "[OK] 검사 통과" 여야 함
+& $py tools\official_validator.py --composition outputs\submissions\<이름>\composition.csv `
+    --forecast outputs\submissions\<이름>\forecast.csv --data data\raw   # "[통과]" 여야 함
+"종료 코드 $LASTEXITCODE"                                   # 0 이어야 함
 & $py src\selftest.py                                       # 검사기가 일부러 넣은 오류를 잡는지 확인. 몇 분 이내 (추정)
 ```
 
+- **제출 전 `validate_submission()`(`check_submission.py`)과 `tools/official_validator.py`(`--data data/raw`) 둘 다 통과(종료 코드 0)해야 제출한다.** 공식 검증기는 운영측 10/22 공지 배포본이며 고치지 않는다 (`tools/README_official_validator.md`).
 - `check_submission` 확인 항목: composition 254행, forecast 17,521행(헤더 포함), 타임존 표기, 묶음 설비용량 20,000 kW 이상, 예측값 0 이상.
 - 출력된 "묶음 설비용량"과 "예측 합계(MWh)"를 이전 제출과 비교한다. 크게 다르면 제출하지 않고 원인부터 찾는다.
 
