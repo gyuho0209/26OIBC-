@@ -15,9 +15,11 @@
 출력: outputs/submissions/e4ens5_mirror_dg/{forecast.csv, composition.csv} — validators.save_submission 경유
       (forecast_kwh × 배율, 0 미만은 0. ts 문자열·composition 내용은 그대로).
       이어서 check_submission.py, selftest.py 실행. outputs/submission_log.csv 에 "생성만(미제출)" 한 줄.
+      그 줄의 원본 모델 이름·판정·local_S(fold3 검증 S)는 --src 폴더의 생성 기록(submission_log의 "생성만(미제출)" 줄)
+      cfg로 정한다: E4 → cv3dg 행, E4 + "target": "cs" → cv3csdg 행. 기록이 없거나 그 밖의 cfg면 계산 전에 멈춤.
 """
 from __future__ import annotations
-import argparse, csv, datetime, hashlib, os, subprocess, sys
+import argparse, csv, datetime, hashlib, json, os, subprocess, sys
 import numpy as np
 import pandas as pd
 
@@ -26,17 +28,52 @@ import pipeline as P
 from validators import save_submission, group_capacity, expected_ts
 from train_final import TRAIN_END
 from diag_pr_trend import clear_hours
+from cv3 import E4
 from cv3_dg import slope_s, t_bar, years, EPOCH, YEAR
 
 SRC_NAME, DST_NAME = "e4ens5_mirror", "e4ens5_mirror_dg"
 SUB = os.path.join(P.ROOT, "outputs", "submissions")
+LOG = os.path.join(P.ROOT, "outputs", "submission_log.csv")
 S_MIN, S_MAX = -0.03, 0.0
 CUTOFF = TRAIN_END + pd.Timedelta(hours=1)        # slope_s·t_bar는 ts < cutoff → train_final의 ts ≤ TRAIN_END와 같음
+# --src 생성 기록 cfg의 학습 목표(target) → 기록 문구·판정·fold3 검증 S 로그 행. DG 판정 기록이 있는 원본만
+DG_SRC = {None: {"label": "E4", "tier": "[DG] 리더보드 후보(판정 v2, fold2·3)",
+                 "s_log": "cv3dg", "s_row": "cv3dg:DG:{}:fold3"},
+          "cs": {"label": "cs(청천 기준 목표)", "tier": "cs+DG 리더보드 후보(판정 v2, fold2·3, cs 단독 대비)",
+                 "s_log": "cv3csdg", "s_row": "cv3csdg:{}:fold3"}}
 
 
 def sha256(p: str) -> str:
     with open(p, "rb") as f:
         return hashlib.sha256(f.read()).hexdigest().upper()
+
+
+def src_info(src_name: str) -> dict | None:
+    """--src 폴더의 생성 기록(submission_log의 마지막 "생성만(미제출)" 줄)의 cfg로 DG_SRC 항목을 고름.
+    train_final 기록 형식("… | cfg={…} | …")만 인정 (A·B 결합의 "A·B 전용 cfg={…}+source" 등은 제외).
+    기록이 없거나 cfg가 E4(target 제외)와 다르거나 DG 판정 기록이 없는 target이면 None."""
+    log = pd.read_csv(LOG, dtype=str, encoding="utf-8-sig")
+    made = log[(log.file == f"outputs/submissions/{src_name}/")
+               & log.method.str.contains("생성만(미제출)", regex=False)]
+    if made.empty or " | cfg=" not in made.method.iloc[-1]:
+        return None
+    m = made.method.iloc[-1]
+    cfg, end = json.JSONDecoder().raw_decode(m, m.index(" | cfg=") + 7)
+    if not m.startswith(" | ", end) or {k: v for k, v in cfg.items() if k != "target"} != E4:
+        return None
+    return DG_SRC.get(cfg.get("target"))
+
+
+def log_fields(src_name: str, info: dict, s: float, n: int, tb: float) -> tuple[str, str]:
+    """submission_log 한 줄의 (method, local_S). local_S = 원본에 맞는 DG 검증 행의 fold3 S."""
+    lg = pd.read_csv(os.path.join(P.ROOT, "outputs", "experiment_log.csv")).set_index("experiment").val_S
+    r = info["s_row"]
+    local_s = f"NA({info['s_log']} fold3 S: S1={lg[r.format('S1')]:.0f}, S2={lg[r.format('S2')]:.0f})"
+    method = (f"[DG] 성능 감소 반영 후처리: {src_name} forecast × (1 + s(t − t̄)), s={s * 100:+.3f}%/년 "
+              f"(기울기 대상 {n}곳, 기준 b), t̄={tb:.3f}년({(EPOCH + tb * YEAR).strftime('%Y-%m-%d')}), "
+              f"학습 구간 ts ≤ {TRAIN_END.strftime('%Y-%m-%d %H:%M')} | {info['label']} = {src_name} 예측 재사용 | "
+              f"구성={src_name} composition 그대로 | {info['tier']} | 생성만(미제출)")
+    return method, local_s
 
 
 def main() -> int:
@@ -51,6 +88,10 @@ def main() -> int:
         return 1
     if os.path.exists(dst):
         print(f"[중단] 출력 폴더가 이미 있음 (덮어쓰지 않음, s·t̄ 다시 계산 안 함): {dst}")
+        return 1
+    info = src_info(src_name)
+    if info is None:
+        print(f"[중단] {src_name}의 생성 기록(submission_log)이 없거나 DG 판정 기록이 있는 원본(E4, cs)이 아님 → 만들지 않음")
         return 1
     sites = pd.read_csv(f"{P.RAW}/sites.csv")
     cap = sites.set_index("site_id").capacity_kw
@@ -113,17 +154,10 @@ def main() -> int:
 
     # ---- 기록
     ok = res.ok and rc_c == 0 and rc_s == 0 and same_comp
-    lg = pd.read_csv(os.path.join(P.ROOT, "outputs", "experiment_log.csv")).set_index("experiment").val_S
-    local_s = f"NA(cv3dg fold3 S: S1={lg['cv3dg:DG:S1:fold3']:.0f}, S2={lg['cv3dg:DG:S2:fold3']:.0f})"
-    log = os.path.join(P.ROOT, "outputs", "submission_log.csv")
-    with open(log, "a", newline="", encoding="utf-8-sig") as fh:
-        csv.writer(fh).writerow([
-            datetime.date.today().isoformat(), f"outputs/submissions/{dst_name}/",
-            f"[DG] 성능 감소 반영 후처리: {src_name} forecast × (1 + s(t − t̄)), s={s * 100:+.3f}%/년 "
-            f"(기울기 대상 {n}곳, 기준 b), t̄={tb:.3f}년({(EPOCH + tb * YEAR).strftime('%Y-%m-%d')}), "
-            f"학습 구간 ts ≤ {TRAIN_END.strftime('%Y-%m-%d %H:%M')} | E4 = {src_name} 예측 재사용 | "
-            f"구성={src_name} composition 그대로 | [DG] 리더보드 후보(판정 v2, fold2·3) | 생성만(미제출)",
-            local_s, "통과" if ok else "실패"])
+    method, local_s = log_fields(src_name, info, s, n, tb)
+    with open(LOG, "a", newline="", encoding="utf-8-sig") as fh:
+        csv.writer(fh).writerow([datetime.date.today().isoformat(), f"outputs/submissions/{dst_name}/",
+                                 method, local_s, "통과" if ok else "실패"])
     print(f"submission_log.csv에 한 줄 추가 ({'통과' if ok else '실패'})")
     return 0 if ok else 1
 
