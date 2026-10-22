@@ -8,6 +8,8 @@
 |---|---|
 | `e4ens5_mirror` | E4 모델(LightGBM, 피처 84개), 전체 학습 구간 재학습, 시드 5개 발전소별 예측 중앙값, 구성 mirror |
 | `e4ens5_mirror_dg` | 위 예측 × (1 + s(t − t̄)) 후처리 ([DG], 학습 없음). s = −0.510 %/년, t̄ = 2024-05-23 |
+| `e4cs5_mirror` (`--with-cs`) | E4와 같은 피처·설정에서 학습 목표만 청천 기준 비율 (`config/cs_cfg.json`, `"target": "cs"`). 시드 5개 중앙값, 구성 mirror (2026-10-23 생성) |
+| `e4cs5_mirror_dg` (`--with-cs`) | `e4cs5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음 |
 
 ## 1. 환경
 
@@ -57,6 +59,7 @@ data/raw/
   - `config/best_stage1_cfg.json`: E4 설정 `{"mode": "both", "m2": true, "cs": true, "ctx": true, "weight": "smpkcap"}`. 원래 `src/exp_features.py`(피처 비교 실험)가 쓴 파일이다.
   - `config/composition_mirror.csv`: 구성 mirror (253곳, G1 128곳 21,372.5 kW / G2 125곳 21,282.9 kW). `sites.csv`의 `wa_station`·`capacity_kw`만으로 만든 구조적 분할이고 오차는 쓰지 않는다.
     `src/optimize_composition.py`의 `mirror_split(sites, 설비용량 합, np.random.default_rng(42))`로 다시 만들면 이 파일과 같다 (2026-10-22 확인).
+  - `config/cs_cfg.json` (`--with-cs`만): `best_stage1_cfg.json`의 cfg에 `"target": "cs"` 한 줄만 더한 파일. `data/processed/`로 복사하지 않고 `train_final.py --cfg config/cs_cfg.json`으로 바로 읽는다. 원본 SHA256 `C9D2C088539E884D4CCC362339F3D303B7A45C544BEFFCD3DD3C71BF6306A44E`.
 
 ## 3. 실행
 
@@ -65,7 +68,10 @@ data/raw/
 ```powershell
 .venv\Scripts\python.exe src\run_all.py                 # 새 PC: e4ens5_mirror, e4ens5_mirror_dg 생성
 .venv\Scripts\python.exe src\run_all.py --dry-run       # 실행할 명령만 보기
+.venv\Scripts\python.exe src\run_all.py --with-cs       # 위 2종 + 청천 기준 목표 2종(e4cs5_mirror, e4cs5_mirror_dg), 약 1시간
 ```
+
+`--with-cs`는 기본 단계(1~4) 뒤에 5) cs `train_final`, 6) cs `make_dg_submission`, 7) cs 두 폴더 검증기 2종을 더 실행하고, SHA256은 4개 폴더를 비교한다. 기본 실행(인자 없음)은 바뀌지 않는다 (`--dry-run` 출력 동일, 2026-10-23 확인).
 
 `run_all.py`는 아래 순서를 차례로 실행한다. 단계가 실패하면 그 자리에서 멈추고, 마지막에 단계별 소요 시간과 SHA256 비교를 출력한다.
 종료 코드는 0 = 모두 통과·해시 일치, 1 = 단계 실패, 3 = 해시 다름이다.
@@ -88,11 +94,22 @@ foreach ($n in "e4ens5_mirror", "e4ens5_mirror_dg") {                   # 4) 검
 }
 ```
 
-(새 PC에서 단계별로 할 때는 1) 다음에 `config\*`를 `data\processed\`로 복사한다. `run_all.py`는 이 복사를 자동으로 한다.)
+cs 경로 (`--with-cs`와 같은 내용):
+
+```powershell
+& $py src\train_final.py --name e4cs5_mirror --cfg config\cs_cfg.json `
+    --composition data\processed\composition_mirror.csv `
+    --seeds 7,42,123,2024,31337                                          # 5) cs 전체 기간 재학습 → 평가 구간 예측
+& $py src\make_dg_submission.py --src e4cs5_mirror --name e4cs5_mirror_dg     # 6) [DG] 후처리
+# 7) e4cs5_mirror, e4cs5_mirror_dg 폴더에 4)와 같은 검증기 2종
+```
+
+(새 PC에서 단계별로 할 때는 1) 다음에 `config\best_stage1_cfg.json`, `config\composition_mirror.csv`를 `data\processed\`로 복사한다. `run_all.py`는 이 복사를 자동으로 한다.)
 
 - `train_final.py`는 학습 전에 묶음 구성 검사, 평가 구간 가용성 검사(R5), 누출 검사(원천 시각·원천 종류)를 하고, 저장 전에 제출 검사를 한다. 하나라도 실패하면 제출 파일을 만들지 않는다.
 - `train_final.py`와 `make_dg_submission.py`는 같은 이름의 출력이 있으면 덮어쓰지 않고 멈춘다.
 - `make_dg_submission.py`는 끝에 `check_submission.py`와 `selftest.py`를 실행한다. selftest는 `outputs/submissions/e4ens5_mirror`를 읽으므로 2)를 먼저 해야 한다.
+- `make_dg_submission.py`는 `--src` 폴더의 생성 기록(`outputs/submission_log.csv`에 `train_final.py`가 쓴 줄)의 cfg로 원본(E4 또는 cs)을 정하고, 기록이 없으면 만들지 않고 멈춘다. 그래서 `--src` 폴더는 `train_final.py`로 만들어야 한다.
 - 이 경로에서는 기상 지점 간 거리를 계산하지 않는다 (`load_forecasts(..., nbr=False)` 기본값). 위경도는 태양 위치 계산과 피처(`lat`, `lon`)에만 쓴다.
 
 ## 4. 단계별 소요 시간 (2026-10-22 실측, 위 하드웨어, 전원 연결)
@@ -105,6 +122,10 @@ foreach ($n in "e4ens5_mirror", "e4ens5_mirror_dg") {                   # 4) 검
 | 4) check_submission | 폴더당 약 1초 | |
 | 4) official_validator | 폴더당 약 1초 | |
 | 합계 | 약 28분 | |
+| 5) cs train_final (시드 5개, `--with-cs`) | 27분 16초 | 2026-10-23 원래 저장소에서 `e4cs5_mirror` 생성 시 실측 |
+| 6) cs make_dg_submission (`--with-cs`) | 1분 45초 | 2026-10-23 `e4cs5_mirror_dg` 생성 시 실측 |
+| 7) cs 검증기 2종 × 2폴더 (`--with-cs`) | 폴더당 약 2초 | |
+| `--with-cs` 합계 (예상) | 약 1시간 | 기본 약 28분 + cs 약 29분 |
 
 ## 5. 기대 SHA256
 
@@ -119,6 +140,12 @@ foreach ($n in "e4ens5_mirror", "e4ens5_mirror_dg") {                   # 4) 검
 | `e4ens5_mirror/composition.csv` | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
 | `e4ens5_mirror_dg/forecast.csv` | `0DE387AB975ECBF49B366F9C2D838F5D28A76E3AB19D27ED96486345AAF977DA` | `0148CDD3B5229A90E83146690CE52AB99CCADF7C92B15CB54D7EE0063EE4AEA0` |
 | `e4ens5_mirror_dg/composition.csv` | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
+| `e4cs5_mirror/forecast.csv` (`--with-cs`) | `87CECF396855A091871B780F13CC8A46165FB90E3A1F6BF592E396EDF388A67B` | `D3FD74D9DC3A0F9C1359AF7740072855F9F36EE1B030170545A3B0A82D46A1A5` |
+| `e4cs5_mirror/composition.csv` (`--with-cs`) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
+| `e4cs5_mirror_dg/forecast.csv` (`--with-cs`) | `905991F521ACFE5316FB766A6E51F6FC976C7ED3F32B275591A1156AEA0CAF59` | `A91C497A336412ACE229BAFF5F10FF6C4B6C8EA9E49160577BB292F903A608C4` |
+| `e4cs5_mirror_dg/composition.csv` (`--with-cs`) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
+
+cs 2종의 원본 해시는 2026-10-23 원래 저장소 `outputs/submissions`의 실제 파일과 같음을 확인했다.
 
 전처리 결과 (`data/processed/`, parquet):
 
@@ -130,7 +157,8 @@ foreach ($n in "e4ens5_mirror", "e4ens5_mirror_dg") {                   # 4) 검
 | `forecast_wb_train.parquet` | `A6CF2749E121F6108574DC154C99BFC7BF087A6129029600EE3DCD6E4B3AB566` |
 | `forecast_wb_test.parquet` | `6A0FE1FA439FA253A234C24CA66AF91935CBFE05E82FB7EED741B30A00D3F0AF` |
 
-예측 합계 (확인용): `e4ens5_mirror` G1 30,391.4 / G2 30,691.1 MWh, `e4ens5_mirror_dg` G1 30,154.7 / G2 30,452.2 MWh.
+예측 합계 (확인용): `e4ens5_mirror` G1 30,391.4 / G2 30,691.1 MWh, `e4ens5_mirror_dg` G1 30,154.7 / G2 30,452.2 MWh,
+`e4cs5_mirror` G1 30,373.7 / G2 30,680.1 MWh, `e4cs5_mirror_dg` G1 30,137.2 / G2 30,441.4 MWh.
 
 ## 6. 난수 시드
 
