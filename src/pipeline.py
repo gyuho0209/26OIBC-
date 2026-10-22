@@ -10,6 +10,8 @@
 - *_fleet (같은 시각 전체 지점 평균)  : 같은 발행분 → 사용 가능
 - *_cloud_nbr (같은 시각, 같은 제공사 반경 50 km 안 다른 지점의 _m2 운량 평균), *_cloud_nbrdiff (자기 _m2 − nbr)
                                      : 같은 발행분 → 사용 가능. 지점 위치는 sites.csv 소속 발전소 좌표 중앙값(정적 메타)
+                                       load_forecasts(..., nbr=True)일 때만 계산 (cfg "nbr" 실험 전용, cv3_nbr).
+                                       기본(E4·train_final 경로)은 지점 간 거리를 계산하지 않고 NaN으로 둔다
 - wa_ground_press(_m2) : round r 예보 기압 (관측소별 학습구간 0.1~99.9% 밖은 NaN, 전처리)
 - wa_ground_press_d24  : 기압(ts) − 기압(ts−24h). ts−24h는 전날 대상일 예보(D-2 발행) → 사용 가능.
                          관측소별 고정 오프셋(2026-01-24 정의 변경 의심)에 영향받지 않음
@@ -106,8 +108,10 @@ def station_neighbors(st: str, stations: list) -> np.ndarray:
     return _NBR_CACHE[key]
 
 
-def prep_station(f: pd.DataFrame, st: str, cols: list[str], r: int) -> tuple[pd.DataFrame, dict]:
+def prep_station(f: pd.DataFrame, st: str, cols: list[str], r: int,
+                 nbr: bool = False) -> tuple[pd.DataFrame, dict]:
     """지점×시각 연속 격자에 round r 예보를 놓고, 결측은 다른 round로 채운 뒤 파생열 생성.
+    nbr=False(기본)면 지역 문맥 열(_nbr, _nbrdiff)은 NaN이고 station_neighbors(지점 간 거리)를 부르지 않는다.
     반환: (프레임, {열: 원천 시각 최댓값(대상일 0시 기준 분)})."""
     grid = pd.date_range(f.ts.min(), f.ts.max(), freq="h").as_unit("us")
     stations = sorted(f[st].unique())
@@ -127,12 +131,16 @@ def prep_station(f: pd.DataFrame, st: str, cols: list[str], r: int) -> tuple[pd.
     d[cloud + "_fleet"] = d.groupby("ts")[cloud + "_m2"].transform("mean")
     d[cloud + "_fstd"] = d.groupby("ts")[cloud].transform("std")           # 같은 시각 지점 간 표준편차
     d[cloud + "_dstd"] = mid.groupby([d[st], day]).transform("std")         # 대상일 10~15시 표준편차
-    W = station_neighbors(st, stations)              # 지역 문맥: 같은 ts, 반경 NBR_KM 안 다른 지점 _m2의 단순 평균
-    m2 = d[cloud + "_m2"].to_numpy(dtype="float64").reshape(len(stations), len(grid))   # d는 지점 순 × 시각 순
-    ok = ~np.isnan(m2)
-    den = W @ ok
-    d[cloud + "_nbr"] = np.where(den > 0, (W @ np.where(ok, m2, 0.0)) / np.maximum(den, 1.0), np.nan).ravel()
-    d[cloud + "_nbrdiff"] = d[cloud + "_m2"] - d[cloud + "_nbr"]
+    if nbr:                                          # 지역 문맥(cfg "nbr" 실험만): 같은 ts, 반경 NBR_KM 안 다른 지점 _m2 평균
+        W = station_neighbors(st, stations)
+        m2 = d[cloud + "_m2"].to_numpy(dtype="float64").reshape(len(stations), len(grid))   # d는 지점 순 × 시각 순
+        ok = ~np.isnan(m2)
+        den = W @ ok
+        d[cloud + "_nbr"] = np.where(den > 0, (W @ np.where(ok, m2, 0.0)) / np.maximum(den, 1.0), np.nan).ravel()
+        d[cloud + "_nbrdiff"] = d[cloud + "_m2"] - d[cloud + "_nbr"]
+    else:                                            # E4 경로: 지점 간 거리 계산 없음 (열 순서 유지용 NaN)
+        d[cloud + "_nbr"] = np.nan
+        d[cloud + "_nbrdiff"] = np.nan
     if PRESS in cols:                                # 격자가 연속 1시간이라 shift(24) = ts-24h
         d[PRESS + "_d24"] = d[PRESS] - g[PRESS].shift(24)
     assert (d[st].to_numpy() == np.repeat(np.array(stations, dtype=object), len(grid))).all()
@@ -199,17 +207,20 @@ def coarsen_vis(v: pd.Series) -> pd.Series:
     return pd.Series(np.where(np.isnan(x), np.nan, VIS_COARSE_KM[idx]), index=v.index)
 
 
-def load_forecasts(part: str, vis: str | None = None) -> dict:
-    """{r: (A_station_frame, B_station_frame), "src": {r: {열: 원천 시각}}}. vis="coarse"면 wb_vis를 거친 해상도로 통일."""
+def load_forecasts(part: str, vis: str | None = None, nbr: bool = False) -> dict:
+    """{r: (A_station_frame, B_station_frame), "src": {r: {열: 원천 시각}}, "nbr": nbr}. vis="coarse"면 wb_vis를 거친 해상도로 통일.
+    nbr=True일 때만 지역 문맥 열을 계산한다 (cfg "nbr" 실험 전용). 기본은 지점 간 거리를 계산하지 않음."""
     fa = pd.read_parquet(f"{PROC}/forecast_wa_{part}.parquet")
     fb = pd.read_parquet(f"{PROC}/forecast_wb_{part}.parquet")
     if vis == "coarse":
         fb["wb_vis"] = coarsen_vis(fb.wb_vis)
     out, src = {}, {}
     for r in ROUNDS:
-        (A, sa), (B, sb) = prep_station(fa, "wa_station", WA_BASE + [PRESS], r), prep_station(fb, "wb_station", WB_BASE, r)
+        (A, sa), (B, sb) = (prep_station(fa, "wa_station", WA_BASE + [PRESS], r, nbr=nbr),
+                            prep_station(fb, "wb_station", WB_BASE, r, nbr=nbr))
         out[r], src[r] = (A, B), {**sa, **sb}
     out["src"] = src
+    out["nbr"] = bool(nbr)
     return out
 
 
@@ -484,11 +495,24 @@ def frame_pairs(cfg: dict, TR: dict, PR: dict) -> list:
     return [(TR[r], PR[r]) for r in ROUNDS]
 
 
+def require_nbr_frames(feats: list[str], TR: dict, PR: dict | None = None) -> None:
+    """지역 문맥 피처를 쓰면 프레임이 load_forecasts(..., nbr=True)로 만들어졌는지 확인. 아니면 ValueError.
+    기본 경로 프레임의 nbr 열은 NaN이라, 확인 없이 학습하면 조용히 빈 피처로 학습되기 때문.
+    PR이 TR을 잘라 만든 것("src" 없음)이면 TR 확인으로 충분."""
+    used = sorted(set(feats) & set(NBR + [c + "_r10" for c in NBR]))
+    if not used:
+        return
+    for name, D in (("학습", TR), ("예측", PR)):
+        if D is not None and ("src" in D or name == "학습") and not D.get("nbr"):
+            raise ValueError(f"{name} 프레임에 지역 문맥 열이 계산돼 있지 않음 (load_forecasts(..., nbr=True) 필요): {used}")
+
+
 def train_predict(cfg: dict, TR: dict, PR: dict, tr_mask: np.ndarray,
                   smp: pd.Series, return_models: bool = False):
     """1단계. TR/PR = {10: frame, 17: frame[, "src": 원천 시각]} (TR은 elev>0 & y 포함). 반환: PR 행 순서의 kWh 예측.
     학습 전에 모든 피처의 원천 시각이 cfg["cutoff"](기본 대상일 전일 17:00) 이하인지, 원천 종류가 허용 종류인지 검사한다."""
     feats = feats_for(cfg)
+    require_nbr_frames(feats, TR, PR)
     check_no_leak(feats, cfg, TR, PR, where="train_predict")
     pairs = frame_pairs(cfg, TR, PR)
     preds, models = [], []
@@ -521,6 +545,7 @@ def train_frames(gen: pd.DataFrame, sites: pd.DataFrame, fc: dict,
         d["y"] = (d.energy / d.cap).clip(0, 1.2).astype("float32")
         out[r] = d
     out["src"] = src_maps(fc["src"])
+    out["nbr"] = bool(fc.get("nbr", False))          # 지역 문맥 열 계산 여부 (require_nbr_frames)
     return out
 
 
@@ -528,4 +553,5 @@ def predict_frames(base: pd.DataFrame, sites: pd.DataFrame, fc: dict) -> dict:
     """예측용 프레임 (모든 행, 야간 포함). "src" = 열별 원천 시각 → train_predict가 예측 데이터도 검사."""
     out = {r: site_frame(base, sites, fc, r) for r in ROUNDS}
     out["src"] = src_maps(fc["src"])
+    out["nbr"] = bool(fc.get("nbr", False))
     return out

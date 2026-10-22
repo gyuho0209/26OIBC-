@@ -334,7 +334,7 @@ def nbr_tests(train_src: dict, PR: dict) -> None:
 
     def values():                                    # 평가 구간 A 예보로 관측소 단위 값을 따로 계산해 비교 (임의 200칸)
         fa = pd.read_parquet(f"{P.PROC}/forecast_wa_test.parquet")
-        d, _ = P.prep_station(fa, "wa_station", P.WA_BASE + [P.PRESS], 17)
+        d, _ = P.prep_station(fa, "wa_station", P.WA_BASE + [P.PRESS], 17, nbr=True)
         s = pd.read_csv(f"{P.RAW}/sites.csv").groupby("wa_station")[["lat", "lon"]].median()
         la, lo = np.radians(s.lat), np.radians(s.lon)
         piv = d.pivot(index="wa_station", columns="ts", values="wa_cloud_m2")
@@ -356,10 +356,46 @@ def nbr_tests(train_src: dict, PR: dict) -> None:
     record("지역 문맥: 이웃 평균·차이 값 = 따로 계산한 값 (평가 구간 A, 임의 200칸)", "통과", values)
 
     def no_nbr():                                    # sites.csv에 없는 합성 지점은 이웃이 없어 NaN
-        d, _ = P.prep_station(synth_forecast(), "wa_station", ["wa_cloud", "wa_temp"], 17)
+        d, _ = P.prep_station(synth_forecast(), "wa_station", ["wa_cloud", "wa_temp"], 17, nbr=True)
         assert d.wa_cloud_nbr.isna().all(), "합성 지점에 이웃 값이 있음"
         return passed()
     record("지역 문맥: 위치 모르는 지점은 이웃 없음(NaN)", "통과", no_nbr)
+
+    def default_no_distance():                       # 기본값(nbr=False)은 station_neighbors를 부르지 않아야 함
+        orig = P.station_neighbors
+
+        def boom(*_a, **_k):
+            raise AssertionError("station_neighbors 호출됨")
+        P.station_neighbors = boom
+        try:
+            d, _ = P.prep_station(synth_forecast(), "wa_station", ["wa_cloud", "wa_temp"], 17)
+            assert d[["wa_cloud_nbr", "wa_cloud_nbrdiff"]].isna().all().all(), "기본값인데 지역 문맥 값이 있음"
+            try:                                     # 같은 감시로 nbr=True는 잡히는지 (감시가 실제로 작동하는지)
+                P.prep_station(synth_forecast(), "wa_station", ["wa_cloud", "wa_temp"], 17, nbr=True)
+                return "실패", "nbr=True인데 station_neighbors 호출이 감지되지 않음"
+            except AssertionError:
+                pass
+        finally:
+            P.station_neighbors = orig
+        return passed("기본값: 호출 없음·NaN / nbr=True: 호출 감지")
+    record("E4 경로: prep_station 기본값은 지점 간 거리(station_neighbors)를 계산하지 않음", "통과", default_no_distance)
+
+    def train_final_path():                          # train_final.test_frames로 만든 제출용 추론 데이터
+        assert not PR.get("nbr"), "train_final 경로 프레임의 nbr 표시가 True"
+        n = sum(int(PR[r][P.NBR].notna().to_numpy().sum()) for r in P.ROUNDS)
+        assert n == 0, f"train_final 경로 프레임에 지역 문맥 값 {n}칸"
+        return passed("nbr 표시 False, 지역 문맥 열 전부 NaN")
+    record("E4 경로: train_final 제출용 추론 데이터에 지역 문맥 값 없음", "통과", train_final_path)
+
+    def guard(feats, nbr_flag):
+        try:
+            P.require_nbr_frames(feats, {"src": train_src, "nbr": nbr_flag})
+        except ValueError as e:
+            return "실패", str(e)[:70]
+        return passed()
+    record("지역 문맥 피처 + nbr 없이 만든 프레임 → 학습 전 오류", "실패", lambda: guard(ff, False))
+    record("지역 문맥 피처 + nbr=True 프레임 → 통과", "통과", lambda: guard(ff, True))
+    record("E4 피처 + nbr 없이 만든 프레임 → 통과", "통과", lambda: guard(e4, False))
     record("누출: 지역 문맥, 학습 데이터 + 제출용 추론 데이터, 기준 17:00", "통과",
            lambda: (P.check_no_leak(ff, NB.CFG, {"src": train_src}, PR, where="selftest"), passed())[1])
 
@@ -500,7 +536,7 @@ def main() -> int:
     print("== 학습 가중치 ==", flush=True)
     weight_tests()
     print("== 누출 검사 ==", flush=True)
-    train_src = P.src_maps(P.load_forecasts("train")["src"])
+    train_src = P.src_maps(P.load_forecasts("train", nbr=True)["src"])   # 지역 문맥 원천 시각까지 (E4 경로 기본값은 nbr=False)
     PR = leak_tests(train_src, sites)
     print("== A·B 전용 모델 ==", flush=True)
     ab_tests(train_src, PR, sites)

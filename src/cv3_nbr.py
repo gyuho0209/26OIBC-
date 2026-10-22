@@ -137,7 +137,7 @@ def train(sites, smp, smp_df, mirror, resume: bool, skip_selftest: bool) -> None
         gen_raw["ts"] = gen_raw.ts.dt.as_unit("us")
         gen = pd.read_parquet(f"{P.PROC}/generation.parquet")
         gen["ts"] = gen.ts.dt.as_unit("us")
-        F = P.train_frames(gen, sites, P.load_forecasts("train"), smp)
+        F = P.train_frames(gen, sites, P.load_forecasts("train", nbr=bool(CFG.get("nbr"))), smp)   # 이웃 운량은 cfg로만 계산
         done(f"학습 프레임 준비 {fmt(time.time() - t0)}")
         precheck(F, gen_raw, smp, smp_df, mirror, log, skip_selftest)
         log_features(log)
