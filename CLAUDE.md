@@ -45,6 +45,8 @@ data/raw/  data/processed/  src/  notebooks/  outputs/submissions/
 
 &#x20; "전체 하나로 묶은 벌금"을 참고 기준으로 두고, 구성의 이득을 항상 이 값과 비교한다.
 
+&#x20; 운영측 표현으로는 '각 묶음 안에서 반대로 틀리는 발전소가 고르게 섞이도록'. 두 묶음 오차가 같은 방향으로 움직인다는 말과 같은 원리다 (docs/STORY.md 2장).
+
 \- 우선순위: 평가함수 → 기준점 → 예측 모델 → 집합자원 구성 → 앙상블.
 
 \- 실험 기록: 실험마다 outputs/experiment\_log.csv에 날짜, 변경점, 검증 S, W를 남긴다 (발표자료용).
@@ -129,4 +131,4 @@ data/raw/  data/processed/  src/  notebooks/  outputs/submissions/
 * [설명회 10/13 구두 답변, 사용자 메모 기준] 구성 제약은 두 집합 모두 20 MW 이상 + 발전소 중복·누락 없음뿐, 그 외 제약 없음.
 * [설명회 10/13 구두 답변, 사용자 메모 기준] 정규화 점수의 기준선(0점) = 배포 baseline.py 실행 결과, CPU·GPU 실행 차이는 작음.
 * "1년치 예보 통계로 정규화" 질의의 10/13 답변이 애매함 → 게시판 확인(docs/INQUIRY_20261011.md 9·10번) 전까지 평가 구간 예보 통계·평가 구간 SMP 미사용 규칙 유지.
-* 판정 기록 위치: cs·cs+DG·주말 판정은 outputs/experiment_log.csv memo 행(memo:청천 기준 목표 판정, memo:cs+DG 조합 판정, memo:주말 피처 판정), 시드 수 진단은 규칙 memo 행(memo:시드 수 진단 규칙)과 outputs/report_seedcount_20261023.md 참고.
+* 판정 기록 위치: cs·cs+DG·주말 판정은 outputs/experiment_log.csv memo 행(memo:청천 기준 목표 판정, memo:cs+DG 조합 판정, memo:주말 피처 판정), 시드 수 진단은 memo:시드 수 진단 판정(규칙은 memo:시드 수 진단 규칙, 보고서 outputs/report_seedcount_20261023.md) 참고.
