@@ -25,6 +25,8 @@ Test-Path outputs\submissions\<이름>              # False 여야 함
 git status -sb                                    # 커밋 안 된 코드 변경이 없어야 재현 가능
 ```
 
+리허설 2026-10-24: R0~R3 통과 (해시 8/8, 검증기 8/8 종료 코드 0, selftest 61/61, 예측 합계·설비용량 일치, log_leaderboard 1~4회차 기록·중복 거부·정정 메모 확인). selftest 제외 약 10초, selftest 약 2분. R4 포털 확인은 남음.
+
 ### 1-1. 학습 (전처리 + 전체 기간 재학습 + 평가 구간 예측)
 
 전처리는 `data/processed/`가 비었거나 `preprocess.py`를 고쳤을 때만 다시 돌린다.
@@ -111,7 +113,7 @@ Get-FileHash outputs\submissions\<이름>\*.csv -Algorithm SHA256 |
 이어서 2장 예산표의 "상태" 열을 갱신하고 커밋한다.
 
 ```powershell
-git add outputs\submission_log.csv docs\RUNBOOK.md
+git add outputs\submission_log.csv outputs\selftest_log.csv docs\RUNBOOK.md   # selftest_log: 1-2의 selftest가 결과를 덧붙임
 git commit -m "리더보드 제출 #<n>: <이름>, 점수 <점수>"
 git push
 ```
