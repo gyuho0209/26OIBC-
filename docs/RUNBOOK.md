@@ -205,7 +205,7 @@ Test-Path "$HOME\.git-credentials"         # True면 삭제
 git config --global --unset user.name; git config --global --unset user.email   # 전역 설정이 있으면 지움
 ```
 
-- [ ] 2026-10-07 기준 Windows 자격 증명 관리자에 GitHub 항목은 없다. 반납 직전에 다시 확인한다.
+- [ ] 2026-10-07 기준 Windows 자격 증명 관리자에 GitHub 항목은 없다. 반납 직전에 다시 확인한다. (→ 2026-10-24 확인: 'LegacyGeneric:target=git:https://github.com' 저장됨 (비밀번호 없이 push됨). git config --global credential.helper는 비어 있음 (Git for Windows 시스템 설정의 GCM으로 추정). 반납 직전에 cmdkey /delete:git:https://github.com 실행 후 cmdkey /list로 삭제 확인)
 - [ ] **노트북 원래 소유자 계정 항목(Microsoft 계정 등)은 건드리지 않는다.** 내가 추가한 항목만 삭제한다.
 - [ ] 명령 기록을 삭제한다. 토큰을 명령에 직접 넣은 적이 있으면 기록에 남아 있다.
   - PowerShell: `Remove-Item (Get-PSReadlineOption).HistorySavePath`
