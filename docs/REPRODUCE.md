@@ -170,6 +170,8 @@ cs 2종의 원본 해시는 2026-10-23 원래 저장소 `outputs/submissions`의
 | 구성 mirror | `np.random.default_rng(42)` | `mirror_split`의 용량 제약 보정용. 결과는 `config/composition_mirror.csv`로 고정 |
 | preprocess, make_dg_submission, 검증기 | 없음 | 난수를 쓰지 않는다 |
 
+스레드 수: `num_threads=0`은 `OMP_NUM_THREADS`를 따른다. 2026-10-24 같은 PC에서 `OMP_NUM_THREADS=4`·`1`로 `run_all`을 다시 돌려도 E4·DG 제출 파일 SHA256이 기대값과 같았다(31분 49초 / 44분 33초, `outputs/report_overnight_20261024.md`). 다른 CPU·OS는 확인하지 않았다.
+
 ## 7. 해시가 다를 때
 
 1. 줄바꿈부터 확인한다. `run_all.py`는 원본·LF 해시를 둘 다 출력한다. Windows에서 LF 해시만 같으면 파일이 LF로 저장된 것이므로 실패로 본다 (5절).
