@@ -25,7 +25,7 @@ Test-Path outputs\submissions\<이름>              # False 여야 함
 git status -sb                                    # 커밋 안 된 코드 변경이 없어야 재현 가능
 ```
 
-리허설 2026-10-24: R0~R3 통과 (해시 8/8, 검증기 8/8 종료 코드 0, selftest 61/61, 예측 합계·설비용량 일치, log_leaderboard 1~4회차 기록·중복 거부·정정 메모 확인). selftest 제외 약 10초, selftest 약 2분. R4 포털 확인은 남음.
+리허설 2026-10-24: R0~R3 통과 (해시 8/8, 검증기 8/8 종료 코드 0, selftest 61/61, 예측 합계·설비용량 일치, log_leaderboard 1~4회차 기록·중복 거부·정정 메모 확인). selftest 제외 약 10초, selftest 약 2분. R4 포털 확인은 남음. (→ 2026-10-24 확인: 리더보드·제출하기 탭 비공개, 일정에 따라 순차 공개. 11/02 10:00 첫 업로드 전 제출 화면 안내 확인·캡처)
 
 ### 1-1. 학습 (전처리 + 전체 기간 재학습 + 평가 구간 예측)
 
@@ -90,6 +90,8 @@ Get-FileHash outputs\submissions\<이름>\*.csv -Algorithm SHA256 |
 2. `composition.csv`와 `forecast.csv`를 업로드한다 (업로드 형식은 대회 페이지 안내를 따름).
 3. 결과 화면을 캡처한다 (점수, 제출 시각, 회차).
 
+zip 제출이면 제출 폴더 밖에 만든다: `Compress-Archive -Path <폴더>\composition.csv, <폴더>\forecast.csv -DestinationPath $env:TEMP\<이름>.zip` (제출 폴더는 수정하지 않음)
+
 ### 1-6. 리더보드 점수 기록 (2분)
 
 `src/log_leaderboard.py`로 `outputs/submission_log.csv` 맨 아래에 한 줄을 추가한다 (기존 행은 고치지 않음). 손으로 편집하지 않는다. **엑셀로 열어 저장하지 않는다** (인코딩과 따옴표가 깨짐).
@@ -115,7 +117,8 @@ Get-FileHash outputs\submissions\<이름>\*.csv -Algorithm SHA256 |
 ```powershell
 git add outputs\submission_log.csv outputs\selftest_log.csv docs\RUNBOOK.md   # selftest_log: 1-2의 selftest가 결과를 덧붙임
 git commit -m "리더보드 제출 #<n>: <이름>, 점수 <점수>"
-git push
+git push   # Claude Code에서는 GitHub 인증 창을 못 띄워 실패(2026-10-24 확인) → 사용자가 터미널에서 직접.
+           # 로그인 창이 뜨면 거기서 로그인. 끝나면 git status -sb에 [ahead] 없는지 확인
 ```
 
 ### 1-7. 실패했을 때
@@ -194,7 +197,7 @@ git push
 
 ### 3-3. 토큰 파일·자격 증명 삭제
 
-- [ ] 토큰 파일을 지우기 전에, 토큰을 휴대폰 비밀번호 관리자로 옮겼는지 또는 GitHub에서 이미 폐기했는지 확인한다.
+- [ ] 토큰 파일을 지우기 전에, 토큰을 휴대폰 비밀번호 관리자로 옮겼는지 또는 GitHub에서 이미 폐기했는지 확인한다. (→ 토큰 파일 삭제 완료)
 
 ```powershell
 Remove-Item -LiteralPath "C:\Users\Administrator\Desktop\OBIC 경진대회\OIBC 토큰.txt"   # 휴지통을 거치지 않고 삭제
