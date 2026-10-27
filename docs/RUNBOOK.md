@@ -186,7 +186,7 @@ git push   # Claude Code에서는 GitHub 인증 창을 못 띄워 실패(2026-10
 
 - [ ] `git status -sb`에 `[ahead]`가 없는지 확인한다 (모든 커밋 push 완료).
 - [ ] 제출 파일(`outputs/submissions/`, git 미포함) 중 필요한 것을 백업한다. 대회 데이터 원본을 반출해도 되는지는 규정을 먼저 확인한다.
-- [ ] 반납이 발표(11/23~27) 전이면, 다른 PC에서 전처리 → 학습 → 추론이 재현되는지 먼저 확인한다 (`python src/run_all.py`, 종료 코드 0, `docs/REPRODUCE.md`).
+- [ ] 반납이 발표(11/23~27) 전이면, 다른 PC에서 전처리 → 학습 → 추론이 재현되는지 먼저 확인한다 (`python src/run_all.py`, 종료 코드 0, `docs/REPRODUCE.md`). (장려상 팀도 코드 제출 요구 가능 [공식, 10/27 공지])
 - [ ] Claude Code 메모(`~\.claude\projects\...\memory\`) 중 필요한 내용을 저장소나 개인 노트로 옮긴다.
 
 ### 3-2. GitHub 토큰 폐기
