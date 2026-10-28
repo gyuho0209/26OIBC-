@@ -33,7 +33,28 @@ $env:PYTHONIOENCODING = "utf-8"          # 한글 출력 인코딩 오류 방지
 | OS | Windows 11 Pro 10.0.26200 |
 
 - 노트북은 **반드시 전원을 연결**한다. 배터리로 돌면 학습이 6~20배 느려진다 (`docs/RUNBOOK.md` 1-0).
-- 외부 데이터·외부 API·사전학습 모델은 쓰지 않는다. 인터넷 연결이 필요 없다.
+
+### 외부 소스 (10/28 공지 기준)
+
+운영 공지 10/28(외부 소스 이용 안내)은 코드 패키지도 외부 소스로 본다. 우리 코드의 외부 소스는 아래 PyPI 패키지 9개뿐이다 (`requirements.txt`).
+라이선스 칸은 2026-10-28 `.venv` 파이썬의 `importlib.metadata.metadata(<패키지>)`에서 `License`, `License-Expression`, `License ::`로 시작하는 classifier 값을 그대로 옮겼다. 설치 버전은 9개 모두 `requirements.txt`와 같았다.
+
+| 패키지 | 버전 | 출처 | 받는 방법 | License | License-Expression | 라이선스 classifier |
+|---|---|---|---|---|---|---|
+| pandas | 3.0.6 | PyPI | `pip install -r requirements.txt` | 전문 31줄, 첫 줄 `BSD 3-Clause License` | 메타데이터 없음 | `License :: OSI Approved :: BSD License` |
+| numpy | 2.5.3 | PyPI | `pip install -r requirements.txt` | 메타데이터 없음 | `BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0` | 메타데이터 없음 |
+| pyarrow | 25.0.1 | PyPI | `pip install -r requirements.txt` | 메타데이터 없음 | `Apache-2.0` | 메타데이터 없음 |
+| lightgbm | 4.7.0 | PyPI | `pip install -r requirements.txt` | 메타데이터 없음 | `MIT` | 메타데이터 없음 |
+| scipy | 1.18.1 | PyPI | `pip install -r requirements.txt` | 전문 915줄, 첫 줄 `Copyright (c) 2001-2002 Enthought, Inc. 2003, SciPy Developers.` | 메타데이터 없음 | `License :: OSI Approved :: BSD License` |
+| narwhals | 2.26.0 | PyPI | `pip install -r requirements.txt` | 메타데이터 없음 | `MIT` | 메타데이터 없음 |
+| python-dateutil | 2.9.0.post0 | PyPI | `pip install -r requirements.txt` | `Dual License` | 메타데이터 없음 | `License :: OSI Approved :: BSD License`, `License :: OSI Approved :: Apache Software License` |
+| six | 1.17.0 | PyPI | `pip install -r requirements.txt` | `MIT` | 메타데이터 없음 | `License :: OSI Approved :: MIT License` |
+| tzdata | 2026.5 | PyPI | `pip install -r requirements.txt` | `Apache-2.0` | 메타데이터 없음 | 메타데이터 없음 |
+
+- pandas·scipy의 `License`는 라이선스 전문이라 첫 줄과 줄 수만 적었다. scipy 전문에는 Windows 바이너리에 함께 들어가는 구성요소가 적혀 있다: OpenBLAS `BSD-3-Clause`, LAPACK `BSD-3-Clause-Open-MPI`, GCC runtime library `GPL-3.0-or-later WITH GCC-exception-3.1`.
+- 비상업(NC) 라이선스 표기는 없다. 9개 `License` 값에서 commercial 관련 단어가 나온 곳은 scipy 전문 속 GPL-3.0 본문 두 곳뿐이다 (6조 c항 목적 코드 전달 방식의 "noncommercially", "User Product" 정의의 "commercial").
+
+- 외부 데이터·외부 API·사전학습 모델은 쓰지 않는다. 인터넷 연결이 필요 없다. (→ 10/28 공지 기준 외부 소스는 위 표의 PyPI 공개 패키지뿐)
 
 ## 2. 데이터 배치
 

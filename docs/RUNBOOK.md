@@ -68,6 +68,7 @@ $t0 = Get-Date
 - **제출 전 `validate_submission()`(`check_submission.py`)과 `tools/official_validator.py`(`--data data/raw`) 둘 다 통과(종료 코드 0)해야 제출한다.** 공식 검증기는 운영측 10/22 공지 배포본이며 고치지 않는다 (`tools/README_official_validator.md`).
 - `check_submission` 확인 항목: composition 254행, forecast 17,521행(헤더 포함), 타임존 표기, 묶음 설비용량 20,000 kW 이상, 예측값 0 이상.
 - 출력된 "묶음 설비용량"과 "예측 합계(MWh)"를 이전 제출과 비교한다. 크게 다르면 제출하지 않고 원인부터 찾는다.
+- 10/28 공지 7번 확인 목록 8개 — 운영 후보 4개는 외부 소스가 패키지뿐이라 REPRODUCE 1장 표로 확인 (목록: `docs/INQUIRY_20261011.md` 끝 절).
 
 ### 1-3. 저장 (1분)
 
