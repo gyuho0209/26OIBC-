@@ -16,6 +16,9 @@
           보고서 outputs/availability_report.csv. 검사는 데이터를 바꾸지 않는다.
         학습·예측 데이터 누출 검사(train_predict 안의 assert_no_leak·assert_kinds, 예측 데이터는 평가 구간 예보의 원천 시각).
         저장 전 제출 검사(validators.save_submission) → 실패 시 제출용 파일 대신 submission_FAILED.csv만 저장.
+- cfg에 "fx": "F1"이 있을 때만 (config/csfx_cfg.json): [FX] F1 피처 67개를 붙이고, 위 누출·가용성 검사가 새 열에도 적용된다.
+  이 경로는 학습 중 전원 끊김으로 중단하고, 가용성 경고가 있어도 멈추며, 보고서는 outputs/availability_report_<이름>.csv에 쓴다.
+  키가 없으면 기존 경로와 같다 (src/diag_frame_hash.py로 확인).
 출력: outputs/submissions/<이름>/{composition.csv, forecast.csv} (검사 통과 시만),
       data/processed/test_pred_sites_<이름>.parquet (발전소별 예측, 구성 최적화용),
       outputs/submission_log.csv 에 한 줄 기록 (생성 기록. 실제 리더보드 제출 여부와 별개)
@@ -41,6 +44,18 @@ def test_frames(sites: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     return base, P.predict_frames(base, sites, P.load_forecasts("test"))
 
 
+def fx_cfg(cfg: dict, TR: dict, PR: dict, sites: pd.DataFrame) -> dict:
+    """cfg "fx": "F1"일 때만 호출. [FX] 검증과 같은 함수로 새 열을 TR[17]·PR[17]에 붙이고 원천 시각·종류를 등록한 cfg를 돌려준다.
+    새 열 생성 시각: 전일 17시 이전 발행 예보만 (src/cv3_fx.py 문서). 원천 시각은 학습·평가 구간 칸에서 계산한 최댓값."""
+    import leakcheck as LC
+    from cv3_fx import attach_fx, make_cfg, FX_FEATS
+    base = {k: v for k, v in make_cfg({}).items() if k not in ("extra", "extra_src", "extra_kind")}
+    if cfg != {**base, "fx": "F1"}:
+        sys.exit(f"[중단] F1 cfg가 [FX]와 다름: {cfg}")
+    tr, te = attach_fx(TR, "train", sites), attach_fx(PR, "test", sites)
+    return make_cfg({k: LC.mx(tr[k], te[k]) for k in FX_FEATS})
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True)
@@ -60,6 +75,7 @@ def main() -> None:
     with open(a.cfg, encoding="utf-8") as f:
         spec = json.load(f)
     cfg = spec["cfg"]
+    cfg_log = cfg                                    # 생성 기록에 적는 cfg (F1도 짧은 원래 cfg를 적는다)
     seeds = [int(x) for x in a.seeds.split(",")]
     print(f"설정: {spec.get('name')} {cfg} | 시드 {seeds}", flush=True)
 
@@ -85,9 +101,22 @@ def main() -> None:
     for r in P.ROUNDS:
         miss = PR[r][P.WA_BASE + P.WB_BASE].isna().any(axis=1).sum()
         print(f"  평가 예보 round {r}: 대체 후에도 결측 있는 (발전소, 시각) {miss}개", flush=True)
-    ares = availability(cfg, TR, PR, mask)            # 평가 구간에 없는 데이터로 만든 피처가 있으면 학습 전에 멈춤
+    av_kw = {}
+    if cfg.get("fx"):                                 # F1 피처 ([FX]). 키가 없으면 이 블록은 실행되지 않아 기존 경로 그대로
+        from cv3_blend_seedsets import on_ac_power, power_str
+        from cv3_fx import start_watchdog
+        if on_ac_power() is not True:
+            sys.exit(f"[중단] 전원 상태: {power_str()} → 학습하지 않음")
+        start_watchdog()                              # 학습 중 전원이 끊기면 종료 코드 3으로 중단
+        cfg = fx_cfg(cfg, TR, PR, sites)
+        print(f"F1 피처 부착: 피처 {len(P.feats_for(cfg))}개, 새 열 원천 시각 최댓값 {max(cfg['extra_src'].values())}분", flush=True)
+        av_kw = {"out": os.path.join(P.ROOT, "outputs", f"availability_report_{a.name}.csv")}
+    ares = availability(cfg, TR, PR, mask, **av_kw)   # 평가 구간에 없는 데이터로 만든 피처가 있으면 학습 전에 멈춤
     if not ares.ok:
         print_result(ares, "평가 구간 가용성 검사 실패 → 학습하지 않음")
+        sys.exit(1)
+    if av_kw and ares.warnings:                       # F1 경로는 경고가 있어도 멈춘다
+        print_result(ares, "평가 구간 가용성 경고 있음 → 학습하지 않음")
         sys.exit(1)
     print_result(ares, "평가 구간 가용성 검사 통과")
     preds = []
@@ -115,7 +144,7 @@ def main() -> None:
         if new:
             w.writerow(["date", "file", "method", "local_S", "check"])
         w.writerow([datetime.date.today().isoformat(), f"outputs/submissions/{a.name}/",
-                    f"{spec.get('name')} | cfg={json.dumps(cfg, ensure_ascii=False)} | "
+                    f"{spec.get('name')} | cfg={json.dumps(cfg_log, ensure_ascii=False)} | "
                     f"구성={'current_group' if not a.composition else a.composition} | 전체기간 재학습 | 시드 {seeds} {'중앙값' if len(seeds) > 1 else ''} | 생성만(미제출)",
                     a.local_s, "통과" if rc == 0 else "실패"])
     sys.exit(rc)

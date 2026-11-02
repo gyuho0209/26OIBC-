@@ -116,7 +116,7 @@ data/raw/  data/processed/  src/  notebooks/  outputs/submissions/
 
 &#x20; 결론: 두 효과 모두 "개선" → 운영 모델을 cs+DG로 교체 검토(사용자와 결정). 하나라도 "악화" → E4 유지, 평가 구간과 로컬의 차이 진단. 그 외 → E4 유지(차이 없음).
 
-&#x20; 운영 모델의 뜻: 5~17회차 새 후보를 비교하는 기준선. [LB]의 교체 검토가 CAP("운영 모델 E4 유지")의 유일한 예외다.
+&#x20; 운영 모델의 뜻: 5~17회차 새 후보를 비교하는 기준선. [LB]의 교체 검토가 CAP("운영 모델 E4 유지")의 유일한 예외다. (→ [FX-LB]도 예외, 2026-11-02 22:44 추가, 리더보드 F1 점수 확인 전)
 
 &#x20; 코드·발표 모델 = 리더보드 최고점 제출과 같은 파일(순위가 팀별 최고점이고 11/23 코드를 재실행으로 검증하기 때문, 4개 모두 run_all --with-cs로 재현됨). 운영 모델과 다를 수 있고, 그 경우 발표에서 이유를 설명한다.
 
@@ -144,7 +144,7 @@ data/raw/  data/processed/  src/  notebooks/  outputs/submissions/
 
 &#x20; 기준 = cs+DG (cs 저장 예측 재사용, 로그 cv3csdg:<세트>:<fold>와 1원 이내, 다르면 중단). ΔW = 후보 − 기준, 같은 세트·fold끼리.
 
-&#x20; 판정 = 판정 v2 (rejudge_tiers.v2_stats(folds=[fold2, fold3])·tier_v2), 시드 세트 S1·S2. [CAP]에 따라 최고 판정은 리더보드 후보이고, 운영 모델은 바꾸지 않는다 ([LB]의 결론을 따른다).
+&#x20; 판정 = 판정 v2 (rejudge_tiers.v2_stats(folds=[fold2, fold3])·tier_v2), 시드 세트 S1·S2. [CAP]에 따라 최고 판정은 리더보드 후보이고, 운영 모델은 바꾸지 않는다 ([LB]의 결론을 따른다). (→ [FX-LB]도 예외, 2026-11-02 22:44 추가, 리더보드 F1 점수 확인 전)
 
 &#x20; 사전 확인 (하나라도 실패하면 학습하지 않는다): 전원 연결, selftest 전체 일치, E4 시드 42 fold1 재현 (로그 cv3:E4:mirror:fold1), 누출 검사(새 열 원천 시각 ≤ −420분, 원천 종류 허용), 평가 구간 동적 검사 check_availability.availability(validators 실패 코드 F1~F3 없음). validators 경고 W1~W4는 벌금 W를 계산하기 전에 보고한다.
 

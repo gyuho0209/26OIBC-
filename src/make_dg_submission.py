@@ -16,7 +16,8 @@
       (forecast_kwh × 배율, 0 미만은 0. ts 문자열·composition 내용은 그대로).
       이어서 check_submission.py, selftest.py 실행. outputs/submission_log.csv 에 "생성만(미제출)" 한 줄.
       그 줄의 원본 모델 이름·판정·local_S(fold3 검증 S)는 --src 폴더의 생성 기록(submission_log의 "생성만(미제출)" 줄)
-      cfg로 정한다: E4 → cv3dg 행, E4 + "target": "cs" → cv3csdg 행. 기록이 없거나 그 밖의 cfg면 계산 전에 멈춤.
+      cfg로 정한다: E4 → cv3dg 행, E4 + "target": "cs" → cv3csdg 행, 여기에 "fx": "F1" → cv3fx 행. 기록이 없거나 그 밖의 cfg면 계산 전에 멈춤.
+      F1은 새로 계산한 s·t̄가 [DG-final]과 같은지 기존 e4cs5_mirror·e4cs5_mirror_dg 파일로 확인하고, 다르면 만들지 않는다.
 """
 from __future__ import annotations
 import argparse, csv, datetime, hashlib, json, os, subprocess, sys
@@ -41,6 +42,10 @@ DG_SRC = {None: {"label": "E4", "tier": "[DG] 리더보드 후보(판정 v2, fol
                  "s_log": "cv3dg", "s_row": "cv3dg:DG:{}:fold3"},
           "cs": {"label": "cs(청천 기준 목표)", "tier": "cs+DG 리더보드 후보(판정 v2, fold2·3, cs 단독 대비)",
                  "s_log": "cv3csdg", "s_row": "cv3csdg:{}:fold3"}}
+# cfg "fx"가 있는 원본 ([FX]). check_dg: 다시 계산한 s·t̄가 [DG-final]과 같은지 기존 cs+DG 파일로 확인
+DG_SRC_FX = {("cs", "F1"): {"label": "cs+F1", "tier": "F1+DG 리더보드 후보(판정 v2, fold2·3, cs+DG 대비)",
+                            "s_log": "cv3fx", "s_row": "cv3fx:F1:{}:fold3", "check_dg": True}}
+DG_CHECK_TOL = 1e-6                                   # kWh. 기존 cs+DG 파일을 다시 만들었을 때 허용하는 최대 절대 차이
 
 
 def sha256(p: str) -> str:
@@ -59,8 +64,10 @@ def src_info(src_name: str) -> dict | None:
         return None
     m = made.method.iloc[-1]
     cfg, end = json.JSONDecoder().raw_decode(m, m.index(" | cfg=") + 7)
-    if not m.startswith(" | ", end) or {k: v for k, v in cfg.items() if k != "target"} != E4:
+    if not m.startswith(" | ", end) or {k: v for k, v in cfg.items() if k not in ("target", "fx")} != E4:
         return None
+    if cfg.get("fx"):
+        return DG_SRC_FX.get((cfg.get("target"), cfg["fx"]))
     return DG_SRC.get(cfg.get("target"))
 
 
@@ -111,6 +118,18 @@ def main() -> int:
     if not (S_MIN <= s <= S_MAX):
         print(f"[중단] s가 {S_MIN * 100:.0f}%/년 ~ {S_MAX * 100:.0f}%/년 밖 → 파일을 만들지 않음 ([DG-final])")
         return 1
+    if info.get("check_dg"):                          # 새로 계산한 s·t̄ = [DG-final]인지: 기존 cs+DG 파일을 같은 값으로 다시 만들어 비교
+        ra = pd.read_csv(os.path.join(SUB, "e4cs5_mirror", "forecast.csv"), dtype={"ts": str})
+        rb = pd.read_csv(os.path.join(SUB, "e4cs5_mirror_dg", "forecast.csv"), dtype={"ts": str})
+        if not ra[["group", "ts"]].equals(rb[["group", "ts"]]):
+            print("[중단] 기존 cs·cs+DG 파일의 행이 다름 → 만들지 않음")
+            return 1
+        d = float(np.abs(np.clip(ra.forecast_kwh.to_numpy() * (1.0 + s * (years(pd.to_datetime(ra.ts)) - tb)), 0, None)
+                         - rb.forecast_kwh.to_numpy()).max())
+        print(f"[DG-final] 확인: e4cs5_mirror × 새 s·t̄ 와 e4cs5_mirror_dg 의 최대 절대 차이 {d:.3e} kWh (허용 {DG_CHECK_TOL:.0e})", flush=True)
+        if d >= DG_CHECK_TOL:
+            print("[중단] s·t̄가 [DG-final]과 다름 → 만들지 않음")
+            return 1
 
     # ---- 후처리
     fc = pd.read_csv(os.path.join(src, "forecast.csv"), dtype={"ts": str})
