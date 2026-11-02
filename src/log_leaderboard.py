@@ -1,11 +1,12 @@
 """리더보드 점수 기록 (제출 후): outputs/submission_log.csv 맨 아래에 한 줄 추가. 기존 행은 고치지 않는다.
 
-    python src/log_leaderboard.py --round 1 --name e4ens5_mirror --lb-s <리더보드 S> --lb-w <리더보드 W>
-                                  --lb-ae <절대오차 합 kWh> --lb-norm <정규화 점수> --submitted-at "2026-11-02 11:05"
+    python src/log_leaderboard.py --round 1 --name e4ens5_mirror --lb-s <리더보드 S> --submitted-at "2026-11-02 11:05"
+                                  [--lb-w <리더보드 W>] [--lb-ae <절대오차 합 kWh>] [--lb-norm <정규화 점수>]
                                   [--log <기록 csv>]
 
 - 회차 1~20 (리더보드 제출 총 20회 제한). 같은 회차가 이미 기록돼 있으면 쓰지 않고 멈춘다.
 - 제출 폴더 outputs/submissions/<이름>/ 의 forecast.csv·composition.csv SHA256을 계산해 함께 기록한다 (폴더는 읽기만).
+- --lb-s는 필수. --lb-w·--lb-ae·--lb-norm은 선택이고 없으면 "미표시"로 적는다 (2026-11-02 화면 확인: 리더보드에 표시되지 않음).
 - 리더보드 W ÷ 10 = 로컬 단위 W. 설명회(10/12 "목적함수")의 W에는 0.10이 없고, 로컬 W(src/scoring.py)는 0.10을 포함한다.
 - local_S 열: 같은 폴더의 생성 기록(train_final·make_dg_submission이 쓴 "생성만(미제출)" 줄)의 local_S. 없으면 NA.
   같은 폴더에 check 열이 "정정 메모"인 줄이 있으면 가장 마지막 정정 메모의 local_S를 쓰고 출력에 [정정 메모 값 사용] 표시.
@@ -23,6 +24,7 @@ LOG = os.path.join(ROOT, "outputs", "submission_log.csv")
 N_MAX = 20                                           # 리더보드 제출 총 횟수 제한 (CLAUDE.md)
 LB_W_SCALE = 10.0                                    # 리더보드 W = 로컬 W × 10 (CLAUDE.md 규정 확인)
 COLS = ["date", "file", "method", "local_S", "check"]
+MISSING = "미표시"                                    # 리더보드에 표시되지 않아 입력하지 않은 항목
 
 
 def sha256(p: str) -> str:
@@ -32,6 +34,14 @@ def sha256(p: str) -> str:
 
 def round_tag(n: int) -> str:
     return f"리더보드 제출 #{n}/{N_MAX}"
+
+
+def optional_fields(a) -> str:
+    """선택 항목 문구. 값이 있으면 기존 형식 그대로, 없으면 "미표시"."""
+    w = MISSING if a.lb_w is None else f"{a.lb_w:,.0f} (로컬 단위 W÷{LB_W_SCALE:.0f} = {a.lb_w / LB_W_SCALE:,.0f})"
+    ae = MISSING if a.lb_ae is None else f"{a.lb_ae:,.1f} kWh"
+    norm = MISSING if a.lb_norm is None else f"{a.lb_norm:.4f}"
+    return f"리더보드 W {w} | 절대오차 합 {ae} | 정규화 점수 {norm}"
 
 
 def build_row(a, log: pd.DataFrame) -> tuple[list, str]:
@@ -59,9 +69,8 @@ def build_row(a, log: pd.DataFrame) -> tuple[list, str]:
         note = f"[정정 메모 값 사용] 생성 기록 값 {local_s} 대신 정정 메모({fixed.date.iloc[-1]}) 값"
         local_s = str(fixed.local_S.iloc[-1])
     h = {k: sha256(p) for k, p in files.items()}
-    method = (f"{round_tag(a.round)} | 제출 {t:%Y-%m-%d %H:%M} KST | 리더보드 S {a.lb_s:,.0f} | 리더보드 W {a.lb_w:,.0f} "
-              f"(로컬 단위 W÷{LB_W_SCALE:.0f} = {a.lb_w / LB_W_SCALE:,.0f}) | 절대오차 합 {a.lb_ae:,.1f} kWh | "
-              f"정규화 점수 {a.lb_norm:.4f} | forecast SHA256 {h['forecast']} | composition SHA256 {h['composition']}")
+    method = (f"{round_tag(a.round)} | 제출 {t:%Y-%m-%d %H:%M} KST | 리더보드 S {a.lb_s:,.0f} | {optional_fields(a)} | "
+              f"forecast SHA256 {h['forecast']} | composition SHA256 {h['composition']}")
     return [f"{t:%Y-%m-%d}", rel, method, local_s, "제출 완료"], note
 
 
@@ -70,9 +79,9 @@ def main() -> int:
     ap.add_argument("--round", type=int, required=True, help=f"제출 회차 1~{N_MAX}")
     ap.add_argument("--name", required=True, help="제출 폴더 이름 (outputs/submissions/<이름>)")
     ap.add_argument("--lb-s", type=float, required=True, help="리더보드 정산금 S (원)")
-    ap.add_argument("--lb-w", type=float, required=True, help="리더보드 W (원, 0.10 미포함 정의)")
-    ap.add_argument("--lb-ae", type=float, required=True, help="리더보드 절대오차 합 (kWh)")
-    ap.add_argument("--lb-norm", type=float, required=True, help="리더보드 정규화 점수")
+    ap.add_argument("--lb-w", type=float, help="리더보드 W (원, 0.10 미포함 정의). 없으면 미표시")
+    ap.add_argument("--lb-ae", type=float, help="리더보드 절대오차 합 (kWh). 없으면 미표시")
+    ap.add_argument("--lb-norm", type=float, help="리더보드 정규화 점수. 없으면 미표시")
     ap.add_argument("--submitted-at", required=True, help="제출 시각 'YYYY-MM-DD HH:MM' (KST)")
     ap.add_argument("--log", default=LOG, help="기록 파일 (기본 outputs/submission_log.csv, 시험은 임시 파일)")
     a = ap.parse_args()
