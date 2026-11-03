@@ -18,6 +18,7 @@
       그 줄의 원본 모델 이름·판정·local_S(fold3 검증 S)는 --src 폴더의 생성 기록(submission_log의 "생성만(미제출)" 줄)
       cfg로 정한다: E4 → cv3dg 행, E4 + "target": "cs" → cv3csdg 행, 여기에 "fx": "F1" → cv3fx 행. 기록이 없거나 그 밖의 cfg면 계산 전에 멈춤.
       F1은 새로 계산한 s·t̄가 [DG-final]과 같은지 기존 e4cs5_mirror·e4cs5_mirror_dg 파일로 확인하고, 다르면 만들지 않는다.
+      여기에 "gfs": "G1"도 있으면 cv3gfs 행. s·t̄ 확인은 F1과 같다.
 """
 from __future__ import annotations
 import argparse, csv, datetime, hashlib, json, os, subprocess, sys
@@ -45,6 +46,9 @@ DG_SRC = {None: {"label": "E4", "tier": "[DG] 리더보드 후보(판정 v2, fol
 # cfg "fx"가 있는 원본 ([FX]). check_dg: 다시 계산한 s·t̄가 [DG-final]과 같은지 기존 cs+DG 파일로 확인
 DG_SRC_FX = {("cs", "F1"): {"label": "cs+F1", "tier": "F1+DG 리더보드 후보(판정 v2, fold2·3, cs+DG 대비)",
                             "s_log": "cv3fx", "s_row": "cv3fx:F1:{}:fold3", "check_dg": True}}
+# cfg "gfs"도 있는 원본 ([GFS]). s·t̄ 확인은 F1과 같다
+DG_SRC_GFS = {("cs", "F1", "G1"): {"label": "cs+F1+G1", "tier": "G1+DG 리더보드 후보(판정 v2, fold2·3, F1+DG 대비)",
+                                   "s_log": "cv3gfs", "s_row": "cv3gfs:G1:{}:fold3", "check_dg": True}}
 DG_CHECK_TOL = 1e-6                                   # kWh. 기존 cs+DG 파일을 다시 만들었을 때 허용하는 최대 절대 차이
 
 
@@ -64,8 +68,10 @@ def src_info(src_name: str) -> dict | None:
         return None
     m = made.method.iloc[-1]
     cfg, end = json.JSONDecoder().raw_decode(m, m.index(" | cfg=") + 7)
-    if not m.startswith(" | ", end) or {k: v for k, v in cfg.items() if k not in ("target", "fx")} != E4:
+    if not m.startswith(" | ", end) or {k: v for k, v in cfg.items() if k not in ("target", "fx", "gfs")} != E4:
         return None
+    if cfg.get("gfs"):
+        return DG_SRC_GFS.get((cfg.get("target"), cfg.get("fx"), cfg["gfs"]))
     if cfg.get("fx"):
         return DG_SRC_FX.get((cfg.get("target"), cfg["fx"]))
     return DG_SRC.get(cfg.get("target"))

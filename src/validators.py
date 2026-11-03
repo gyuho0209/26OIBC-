@@ -249,6 +249,18 @@ def check_eval_availability(Xtr: pd.DataFrame, Xev: pd.DataFrame, *, kinds: dict
     return res, pd.DataFrame(rows)
 
 
+def check_external_uniform(frame: pd.DataFrame, cols: list[str]) -> list[str]:
+    """외부 자료 열이 같은 ts의 모든 행에서 같은 값인지 ([공식, 1:1 답변 10/28] 발전소별로 나눠 붙이기 금지).
+    결측은 그 ts의 모든 행이 결측일 때만 같다고 본다. 반환: 어긴 열 이름 (F4). 데이터는 바꾸지 않는다."""
+    bad = []
+    for c in cols:
+        a = frame.groupby("ts", sort=False)[c].agg(["min", "max", "count", "size"])
+        has = a["count"] > 0
+        if (has & ((a["min"] != a["max"]) | (a["count"] != a["size"]))).any():
+            bad.append(c)
+    return bad
+
+
 def print_result(res: Result, title: str, max_rows: int = 20) -> None:
     print(f"[{'OK' if res.ok else 'FAIL'}] {title}")
     for e in res.errors:

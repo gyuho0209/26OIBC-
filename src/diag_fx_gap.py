@@ -1,22 +1,23 @@
-"""F1 제출 전 점검 (학습 없음, 읽기 전용. --log일 때만 experiment_log에 memo 한 줄 추가).
-규칙: 사용자 지시 (2026-11-03 00:00 고정, 결과 보기 전).
+"""제출 전 차이 크기 점검 (학습 없음, 읽기 전용. --log일 때만 experiment_log에 memo 한 줄 추가).
+규칙: F1 = 사용자 지시 (2026-11-03 00:00 고정, 결과 보기 전). G1 = CLAUDE.md [GFS-SUB] (2026-11-03 13:55 고정).
 
-    python src/diag_fx_gap.py         # 표 출력만
-    python src/diag_fx_gap.py --log   # 표 출력 + experiment_log memo (이미 있으면 추가 안 함)
+    python src/diag_fx_gap.py                    # F1+DG vs cs+DG, 표 출력만
+    python src/diag_fx_gap.py --log              # 표 출력 + experiment_log memo (이미 있으면 추가 안 함)
+    python src/diag_fx_gap.py --preset G1 [--log] [--cand-sub <폴더>]   # G1+DG vs F1+DG
 
-값 = 묶음·시각별 |F1+DG 예측 − cs+DG 예측|의 평균 ÷ 예측 평균.
+값 = 묶음·시각별 |후보 예측 − 기준 예측|의 평균 ÷ 예측 평균.
   (1) fold3 검증 예측, 시드 세트 S1·S2 (세트 안 시드 3개의 발전소별 중앙값, mirror, fold3 학습 구간의 s·t̄)
-  (2) 평가 구간 제출 파일 e4csfx5_mirror_dg vs e4cs5_mirror_dg (시드 5개, [DG-final])
-판정: (2)가 (1)의 0.5~2배이면 통과. 아니면 5회차 제출을 멈추고 원인을 찾는다.
+  (2) 평가 구간 제출 파일 (시드 5개, [DG-final]). F1: e4csfx5_mirror_dg vs e4cs5_mirror_dg, G1: e4csfxg5_mirror_dg vs e4csfx5_mirror_dg
+판정: (2)가 (1)의 0.5~2배이면 통과. 아니면 제출을 멈추고 원인을 찾는다. 종료 코드: 0 = 통과, 1 = 실패.
 
-규칙 문구에 없는 세부 해석 (결과를 보기 전 이 문서에 고정):
+규칙 문구에 없는 세부 해석 (F1 때 결과를 보기 전 이 문서에 고정, G1도 같게 쓴다):
   - 묶음·시각별 = (묶음, ts) 행마다 절대 차이를 내고 모든 행을 평균한 값 하나.
-  - 분모 = cs+DG 예측 평균 (비교 기준 쪽). 분자와 같은 행으로 계산한다.
+  - 분모 = 기준 예측 평균. 분자와 같은 행으로 계산한다.
   - (1) = S1 값과 S2 값의 평균. 두 세트 예측을 먼저 평균하지 않는다 (앙상블이 커져 차이가 줄어든다).
   - 밤 행은 양쪽 모두 0이어서 값에 영향이 없다. 행을 따로 거르지 않는다.
-참고 (판정에 안 씀): S1·S2 각각, 분모 F1+DG, 묶음별, 시간대별, fold3 대상일 2025-01-01~2025-05-31.
+참고 (판정에 안 씀): S1·S2 각각, 분모 후보, 묶음별, 시간대별, fold3 대상일 2025-01-01~2025-05-31.
 
-입력 생성 시각: 저장된 예측과 제출 파일의 예측값만 쓴다 (전날 17시 이전 발행 예보로 만든 값).
+입력 생성 시각: 저장된 예측과 제출 파일의 예측값만 쓴다 (전날 17시 이전 발행 예보, G1은 GFS 전날 00 UTC 실행(공개 전날 12:55 KST 무렵)으로 만든 값).
 fold3 재현 확인에는 학습 구간 train/smp.csv만 쓴다. 평가 구간 실적·실측·SMP는 읽지 않는다.
 """
 from __future__ import annotations
@@ -31,27 +32,33 @@ from cv3_fx import TAG, CS_TAG, RUN_SETS, BANDS, REF_FROM, REF_TO, dg_params, bu
 from rejudge_tiers import check_log
 
 FOLD = "fold3"
-F1_SUB, CS_SUB = "e4csfx5_mirror_dg", "e4cs5_mirror_dg"
 F1_SHA_PREFIX = "58A23BEA9ED8D01D"                # 커밋 52b0167 기록
 LO, HI = 0.5, 2.0
-MEMO = "memo:F1 제출 전 점검"
 SUB = os.path.join(P.ROOT, "outputs", "submissions")
+PRESETS = {
+    "F1": {"cand_tag": TAG, "base_tag": CS_TAG, "cand_sub": "e4csfx5_mirror_dg", "base_sub": "e4cs5_mirror_dg",
+           "cand_log": "cv3fx:F1:{}:" + FOLD, "base_log": "cv3csdg:{}:" + FOLD, "cand_label": "F1+DG", "base_label": "cs+DG",
+           "memo": "memo:F1 제출 전 점검", "rule": "규칙: 사용자 지시, 2026-11-03 00:00 고정, 결과 확인 전", "next": "5회차"},
+    "G1": {"cand_tag": "E4csF1G1", "base_tag": TAG, "cand_sub": "e4csfxg5_mirror_dg", "base_sub": "e4csfx5_mirror_dg",
+           "cand_log": "cv3gfs:G1:{}:" + FOLD, "base_log": "cv3fx:F1:{}:" + FOLD, "cand_label": "G1+DG", "base_label": "F1+DG",
+           "memo": "memo:G1 제출 전 점검", "rule": "규칙: [GFS-SUB] 2026-11-03 13:55 고정, 결과 확인 전", "next": "G1"},
+}
 
 
-def gap(f1: np.ndarray, cs: np.ndarray, base: np.ndarray | None = None) -> float:
-    """|F1 − cs| 평균 ÷ 예측 평균 (기본 분모 = cs)."""
-    return float(np.abs(f1 - cs).mean() / (cs if base is None else base).mean())
+def gap(cand: np.ndarray, base: np.ndarray, denom: np.ndarray | None = None) -> float:
+    """|후보 − 기준| 평균 ÷ 예측 평균 (기본 분모 = 기준)."""
+    return float(np.abs(cand - base).mean() / (base if denom is None else denom).mean())
 
 
-def table(f1: np.ndarray, cs: np.ndarray, group: np.ndarray, hour: np.ndarray) -> dict:
+def table(cand: np.ndarray, base: np.ndarray, group: np.ndarray, hour: np.ndarray, cand_label: str) -> dict:
     """참고 항목별 값. 합계가 0인 구간(밤)은 NaN."""
-    out = {"전체": gap(f1, cs), "전체(분모 F1+DG)": gap(f1, cs, f1)}
+    out = {"전체": gap(cand, base), f"전체(분모 {cand_label})": gap(cand, base, cand)}
     for g in sorted(set(group)):
         m = group == g
-        out[f"묶음 {g}"] = gap(f1[m], cs[m])
+        out[f"묶음 {g}"] = gap(cand[m], base[m])
     for name, hours in BANDS:
         m = np.isin(hour, hours)
-        out[name] = gap(f1[m], cs[m]) if m.any() and cs[m].sum() > 0 else float("nan")
+        out[name] = gap(cand[m], base[m]) if m.any() and base[m].sum() > 0 else float("nan")
     return out
 
 
@@ -62,28 +69,34 @@ def load_sub(name: str) -> pd.DataFrame:
     return f
 
 
-def main() -> None:
+def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--log", action="store_true", help="experiment_log에 memo 한 줄 추가")
+    ap.add_argument("--preset", choices=sorted(PRESETS), default="F1")
+    ap.add_argument("--cand-sub", help="후보 제출 폴더 (기본은 preset의 이름, 시험용)")
     a = ap.parse_args()
+    c = PRESETS[a.preset]
+    cand_sub, base_sub = a.cand_sub or c["cand_sub"], c["base_sub"]
+    cl, bl = c["cand_label"], c["base_label"]
 
     # ---- (2) 평가 구간 제출 파일
-    sha = {n: hashlib.sha256(open(os.path.join(SUB, n, "forecast.csv"), "rb").read()).hexdigest().upper() for n in (F1_SUB, CS_SUB)}
-    if not sha[F1_SUB].startswith(F1_SHA_PREFIX):
-        sys.exit(f"[중단] {F1_SUB} 해시가 생성 기록과 다름: {sha[F1_SUB][:16]}")
-    c1, c2 = (pd.read_csv(os.path.join(SUB, n, "composition.csv")) for n in (F1_SUB, CS_SUB))
+    sha = {n: hashlib.sha256(open(os.path.join(SUB, n, "forecast.csv"), "rb").read()).hexdigest().upper() for n in (cand_sub, base_sub)}
+    f1_name = "e4csfx5_mirror_dg"                     # 생성 기록이 있는 F1 파일. 양쪽 preset에 다 들어간다
+    if f1_name in sha and not sha[f1_name].startswith(F1_SHA_PREFIX):
+        sys.exit(f"[중단] {f1_name} 해시가 생성 기록과 다름: {sha[f1_name][:16]}")
+    c1, c2 = (pd.read_csv(os.path.join(SUB, n, "composition.csv")) for n in (cand_sub, base_sub))
     if not c1.equals(c2):
         sys.exit("[중단] 두 제출 파일의 구성이 다름")
-    a1, a2 = load_sub(F1_SUB), load_sub(CS_SUB)
+    a1, a2 = load_sub(cand_sub), load_sub(base_sub)
     if not a1[["group", "ts"]].equals(a2[["group", "ts"]]):
         sys.exit("[중단] 두 제출 파일의 행(묶음, ts)이 다름")
-    f1_e, cs_e = a1.forecast_kwh.to_numpy(float), a2.forecast_kwh.to_numpy(float)
+    f_e, b_e = a1.forecast_kwh.to_numpy(float), a2.forecast_kwh.to_numpy(float)
     g_e, h_e = a1.group.astype(str).to_numpy(), a1.ts.str.slice(11, 13).astype(int).to_numpy()
-    T2 = table(f1_e, cs_e, g_e, h_e)
-    print(f"(2) 평가 구간: {len(a1):,}행, F1+DG {f1_e.sum() / 1000:,.1f} MWh, cs+DG {cs_e.sum() / 1000:,.1f} MWh, "
-          f"F1 해시 {sha[F1_SUB][:16]}, cs 해시 {sha[CS_SUB][:16]}")
+    T2 = table(f_e, b_e, g_e, h_e, cl)
+    print(f"(2) 평가 구간: {len(a1):,}행, {cl} {f_e.sum() / 1000:,.1f} MWh, {bl} {b_e.sum() / 1000:,.1f} MWh, "
+          f"후보 해시 {sha[cand_sub][:16]}, 기준 해시 {sha[base_sub][:16]}")
 
-    # ---- (1) fold3 검증 예측 (F1+DG·cs+DG W가 로그와 1원 이내인지 확인)
+    # ---- (1) fold3 검증 예측 (후보·기준 W가 로그와 1원 이내인지 확인)
     sites = pd.read_csv(f"{P.RAW}/sites.csv")
     cap = sites.set_index("site_id").capacity_kw
     mirror = pd.read_csv(f"{P.PROC}/composition_mirror.csv").set_index("site_id").group
@@ -91,28 +104,28 @@ def main() -> None:
     smp_df = smp.rename("smp").reset_index()
     log = pd.read_csv(f"{OUTD}/experiment_log.csv")
     par = dg_params(sites, cap)
-    T1, REF, W_f, W_c = {}, {}, {}, {}
+    T1, REF, W_c, W_b = {}, {}, {}, {}
     for st in RUN_SETS:
-        gf, ff, rf, _ = bundle_w(st, FOLD, TAG, par, mirror, cap, smp, smp_df)
-        gc, fc, rc, _ = bundle_w(st, FOLD, CS_TAG, par, mirror, cap, smp, smp_df)
-        if not gf[["group", "ts"]].equals(gc[["group", "ts"]]):
+        gf, ff, rf, _ = bundle_w(st, FOLD, c["cand_tag"], par, mirror, cap, smp, smp_df)
+        gb, fb, rb, _ = bundle_w(st, FOLD, c["base_tag"], par, mirror, cap, smp, smp_df)
+        if not gf[["group", "ts"]].equals(gb[["group", "ts"]]):
             sys.exit(f"[중단] {st} fold3 묶음 행이 다름")
-        W_f[(st, FOLD)], W_c[(st, FOLD)] = rf["W"], rc["W"]
-        T1[st] = table(ff, fc, gf.group.astype(str).to_numpy(), gf.hour.to_numpy())
+        W_c[(st, FOLD)], W_b[(st, FOLD)] = rf["W"], rb["W"]
+        T1[st] = table(ff, fb, gf.group.astype(str).to_numpy(), gf.hour.to_numpy(), cl)
         d = pd.to_datetime(pd.Series(gf.d.to_numpy())).dt.date.to_numpy()
         m = (d >= REF_FROM) & (d <= REF_TO)
-        REF[st] = gap(ff[m], fc[m])
-        print(f"(1) {st}: {len(gf):,}행, F1+DG {ff.sum() / 1000:,.1f} MWh, cs+DG {fc.sum() / 1000:,.1f} MWh, ts 시간대 {gf.ts.dt.tz}")
-    check_log(W_f, {k: f"cv3fx:F1:{k[0]}:{FOLD}" for k in W_f}, log, "F1+DG")
-    check_log(W_c, {k: f"cv3csdg:{k[0]}:{FOLD}" for k in W_c}, log, "cs+DG")
-    print("저장 예측의 fold3 W = 로그 cv3fx·cv3csdg (1원 이내) 확인")
+        REF[st] = gap(ff[m], fb[m])
+        print(f"(1) {st}: {len(gf):,}행, {cl} {ff.sum() / 1000:,.1f} MWh, {bl} {fb.sum() / 1000:,.1f} MWh, ts 시간대 {gf.ts.dt.tz}")
+    check_log(W_c, {k: c["cand_log"].format(k[0]) for k in W_c}, log, cl)
+    check_log(W_b, {k: c["base_log"].format(k[0]) for k in W_b}, log, bl)
+    print(f"저장 예측의 fold3 W = 로그 {c['cand_log'].split(':')[0]}·{c['base_log'].split(':')[0]} (1원 이내) 확인")
 
     # ---- 판정
     v1 = float(np.mean([T1[s]["전체"] for s in RUN_SETS]))
     v2 = T2["전체"]
     ratio = v2 / v1
     ok = LO <= ratio <= HI
-    verdict = "통과" if ok else "실패 → 5회차 제출 중단, 원인 조사"
+    verdict = "통과" if ok else f"실패 → {c['next']} 제출 중단, 원인 조사"
 
     rows = []
     for k in T2:
@@ -127,20 +140,21 @@ def main() -> None:
     print(f"\n판정: (1) {v1 * 100:.3f}%, (2) {v2 * 100:.3f}%, (2)÷(1) = {ratio:.3f}배, 기준 {LO}~{HI}배 → {verdict}")
 
     if not a.log:
-        return
-    if (log.experiment == MEMO).any():
-        print(f"experiment_log에 '{MEMO}' 행이 이미 있음 → 추가 안 함")
-        return
-    next_step = "5회차 제출 조건 중 이 점검은 충족." if ok else "5회차 제출을 멈추고 원인을 찾는다."
-    text = (f"F1 제출 전 점검 (규칙: 사용자 지시, 2026-11-03 00:00 고정, 결과 확인 전. src/diag_fx_gap.py, 세부 해석은 결과 확인 전 코드 문서에 고정): "
-            f"값 = (묶음, ts) 행 |F1+DG − cs+DG| 평균 ÷ cs+DG 평균. (1) fold3 S1 {T1['S1']['전체'] * 100:.3f}%, S2 {T1['S2']['전체'] * 100:.3f}%, "
-            f"평균 {v1 * 100:.3f}%. (2) 평가 구간 {F1_SUB} vs {CS_SUB} {v2 * 100:.3f}%. (2)÷(1) = {ratio:.3f}배, 기준 {LO}~{HI}배 → {'통과' if ok else '실패'}. "
+        return 0 if ok else 1
+    if (log.experiment == c["memo"]).any():
+        print(f"experiment_log에 '{c['memo']}' 행이 이미 있음 → 추가 안 함")
+        return 0 if ok else 1
+    next_step = f"{c['next']} 제출 조건 중 이 점검은 충족." if ok else f"{c['next']} 제출을 멈추고 원인을 찾는다."
+    text = (f"{cl.split('+')[0]} 제출 전 점검 ({c['rule']}. src/diag_fx_gap.py, 세부 해석은 결과 확인 전 코드 문서에 고정): "
+            f"값 = (묶음, ts) 행 |{cl} − {bl}| 평균 ÷ {bl} 평균. (1) fold3 S1 {T1['S1']['전체'] * 100:.3f}%, S2 {T1['S2']['전체'] * 100:.3f}%, "
+            f"평균 {v1 * 100:.3f}%. (2) 평가 구간 {cand_sub} vs {base_sub} {v2 * 100:.3f}%. (2)÷(1) = {ratio:.3f}배, 기준 {LO}~{HI}배 → {'통과' if ok else '실패'}. "
             f"{next_step} 참고(판정에 안 씀): fold3 대상일 {REF_FROM}~{REF_TO} 평균 {ref_avg * 100:.3f}%, 한낮(11~15) (1) "
             f"{np.mean([T1[s]['한낮(11~15)'] for s in RUN_SETS]) * 100:.3f}%, (2) {T2['한낮(11~15)'] * 100:.3f}%. "
-            f"F1 해시 {sha[F1_SUB][:16]}, cs 해시 {sha[CS_SUB][:16]}. 평가 구간 실적·SMP 미사용.")
-    log_experiment([(MEMO, text, "NA", "NA", "NA", "NA")])
-    print(f"experiment_log에 '{MEMO}' 행 추가")
+            f"후보 해시 {sha[cand_sub][:16]}, 기준 해시 {sha[base_sub][:16]}. 평가 구간 실적·SMP 미사용.")
+    log_experiment([(c["memo"], text, "NA", "NA", "NA", "NA")])
+    print(f"experiment_log에 '{c['memo']}' 행 추가")
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

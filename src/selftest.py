@@ -186,7 +186,8 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "cv3_unc", "cv3_tune", "cv3_recency", "cv3_ab_split", "exp_features", "exp_stack", "exp_press",
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
-           "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability"]
+           "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -508,6 +509,100 @@ def avail_tests(train_src: dict, PR: dict, sites: pd.DataFrame) -> None:
     record("가용성: E4 그대로 (학습 행 ~2022-05, 평가 구간 전체)", "실패 0개", t6)
 
 
+# ---------------------------------------------------------------- GFS 피처 ([GFS], 저장본 없이 합성 값으로 시험)
+def gfs_tests() -> None:
+    import ast, datetime as dt, inspect
+    import gfs_features as G
+    from gfs_grib import window_start
+    from validators import check_external_uniform
+    base = {"src": {"both": {"x": -420}}}
+    kind = {"z": ("external_gfs",)}
+
+    def leak(extra_src, extra_kind):
+        P.check_no_leak(["z"], {**E4, "extra_src": extra_src, "extra_kind": extra_kind}, base, where="selftest")
+        return passed("원천 시각·종류 검사 통과")
+
+    record("GFS: external_gfs, 원천 시각 −665", "통과", lambda: leak({"z": G.GFS_SRC_MIN}, kind))
+    record("GFS(일부러 넣음): external_gfs, 원천 시각 −419", "실패", lambda: leak({"z": -419}, kind))
+    record("GFS(일부러 넣음): 원천 시각 미등록", "실패", lambda: leak({}, kind))
+
+    def other():
+        probs = LC.kind_problems(["z"], {"z": ("external_other",)})
+        return ("실패(F2)", probs[0][1]) if probs else ("다름", "알 수 없는 종류를 통과시킴")
+    record("GFS(일부러 넣음): 등록 안 된 외부 종류 external_other", "실패(F2)", other)
+
+    def uniform():
+        ts = pd.date_range("2025-06-01 12:00", periods=2, freq="h", tz="Asia/Seoul").as_unit("us").repeat(2)
+        fr = pd.DataFrame({"ts": ts, "same": [1.0, 1.0, 2.0, 2.0], "all_nan": [np.nan] * 4, "diff": [1.0, 2.0, 3.0, 3.0], "part": [1.0, np.nan, 2.0, 2.0]})
+        bad = check_external_uniform(fr, ["same", "all_nan", "diff", "part"])
+        return ("실패(F4)", f"걸린 열 {bad}") if bad == ["diff", "part"] else ("다름", f"걸린 열 {bad}")
+    record("GFS(일부러 넣음): 같은 시각에 발전소마다 다른 값", "실패(F4)", uniform)
+
+    def mapping():
+        ts = pd.DatetimeIndex(["2025-06-02 06:00", "2025-06-02 20:00", "2025-06-03 00:00"], tz="Asia/Seoul").as_unit("us")
+        day, h, f = G.time_index(ts)
+        assert (day == pd.Timestamp("2025-06-02")).all(), f"대상일 {day}"
+        assert h.tolist() == [6, 20, 24] and f.tolist() == [21, 35, 39], f"h {h}, f {f}"
+        got = G.has_run(pd.DatetimeIndex(["2021-03-23", "2021-03-24", "2021-06-15", "2022-12-01", "2023-01-21", "2023-05-02", "2026-05-31", "2026-06-01"]))
+        assert got.tolist() == [False, True, False, False, False, False, True, False], f"실행 있음 {got}"
+        return passed("ts 6→f021, ts 20→f035, 자정→전날 대상일, 늦은 4일·범위 밖 없음")
+    record("GFS: 시각 대응과 실행 유무", "통과", mapping)
+
+    def hourly():
+        rng = np.random.default_rng(42)
+        truth = {f: rng.uniform(1, 900, (2, 3)) for f in range(19, 36)}
+        A = np.stack([np.mean([truth[x] for x in range(window_start(f) + 1, f + 1)], axis=0) for f in range(20, 36)])
+        want = np.array([truth[15 + h].mean() for h in G.HOURS])
+        got = G.hourly_box(A)
+        assert np.allclose(got, want, atol=1e-9), f"복원 차이 {np.abs(got - want).max()}"
+        low = np.zeros((16, 2, 3))
+        low[0] = 10.0                                # f020이 크고 f021이 0이면 ts 6 = 3·0 − 2·10 < 0
+        assert G.hourly_box(low)[0] == 0.0, "0 미만을 자르지 않음"
+        return passed("f024→f025·f030→f031 경계 포함 복원, 0 미만은 0")
+    record("GFS: 시간 평균 차분", "통과", hourly)
+
+    def table_cols():
+        d1, d2 = dt.date(2025, 6, 1), dt.date(2025, 6, 2)
+        tab = pd.DataFrame([[float(h) for h in G.HOURS], [100.0 + h for h in G.HOURS]], index=[d1, d2], columns=G.HOURS)
+        ts = pd.DatetimeIndex(["2025-06-01 05:00", "2025-06-01 06:00", "2025-06-01 20:00", "2025-06-01 21:00", "2025-06-02 00:00",
+                               "2025-06-02 12:00", "2025-06-03 12:00"], tz="Asia/Seoul").as_unit("us")
+        c = G.gfs_columns(ts, tab)
+        na = lambda x: bool(np.isnan(x))
+        assert na(c["gfs_sw"][0]) and c["gfs_sw"][1] == 6 and c["gfs_sw"][2] == 20 and na(c["gfs_sw"][3]) and na(c["gfs_sw"][4]), "gfs_sw 범위"
+        assert c["gfs_sw_lead1"][0] == 6 and c["gfs_sw_lead1"][1] == 7 and na(c["gfs_sw_lead1"][2]) and na(c["gfs_sw_lead1"][4]), "ts+1"
+        assert all(c["gfs_sw_day"][i] == 12.5 and c["gfs_sw_dmax"][i] == 15 and c["gfs_sw_dmin"][i] == 10 for i in range(5)), "일 요약 ts 10~15"
+        assert c["gfs_sw"][5] == 112 and c["gfs_sw_day"][5] == 112.5, "둘째 대상일"
+        assert all(na(c[k][6]) for k in G.GFS_FEATS), "실행 없는 대상일이 NaN이 아님"
+        ghi = P.ghi_clear_hourly(ts[1:2], G.LAT_C, G.LON_C)
+        assert abs(float(c["gfs_kt"][1]) - float(G.kt_ratio(np.array([6.0]), ghi.astype("float64"))[0])) < 1e-6, "gfs_kt가 고정 중심 값이 아님"
+        want = G.expected_nan(ts[:6])                # 마지막 행은 합성 표에 없는 대상일이라 뺀다
+        for k in G.GFS_FEATS:
+            assert np.array_equal(np.isnan(c[k][:6]), want[k]), f"{k} 결측 위치가 설계와 다름"
+        return passed("ts 20의 ts+1 NaN, 대상일을 넘지 않음, ts 10~15만")
+    record("GFS: ts+1·일 요약", "통과", table_cols)
+
+    def kt():
+        assert list(inspect.signature(G.kt_ratio).parameters) == ["sw", "ghi"], "좌표 인자가 있음"
+        got = G.kt_ratio(np.array([30.0, 1000.0, 300.0]), np.array([10.0, 100.0, 600.0]))
+        assert np.allclose(got, [0.6, 3.0, 0.5]), f"{got}"
+        assert (G.LAT_C, G.LON_C) == (36.0, 127.5), "중심 좌표"
+        return passed("좌표 인자 없음, 분모 하한 50, 상한 3.0, 중심 36.0·127.5")
+    record("GFS: 청천 비율 고정 중심", "통과", kt)
+
+    def no_network():
+        bad = []
+        for name in ("gfs_features.py", "gfs_grib.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            for n in ast.walk(tree):
+                mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                bad += [f"{name}:{m}" for m in mods if m.split(".")[0] in ("http", "urllib", "socket", "requests", "ssl", "ftplib", "aiohttp")]
+                if isinstance(n, ast.Attribute) and n.attr == "read_csv" and name == "gfs_features.py":
+                    bad.append(f"{name}:read_csv")
+        return ("다름", str(bad)) if bad else passed("네트워크 import 없음, 표 파일(sites.csv 등) 읽기 없음")
+    record("GFS: 피처 경로에 네트워크·발전소 자료 읽기 없음", "통과", no_network)
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -556,6 +651,8 @@ def main() -> int:
     nbr_tests(train_src, PR)
     print("== 평가 구간 가용성 (R5) ==", flush=True)
     avail_tests(train_src, PR, sites)
+    print("== GFS 피처 ==", flush=True)
+    gfs_tests()
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)

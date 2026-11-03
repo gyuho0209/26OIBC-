@@ -10,14 +10,8 @@ H(f) = n·A(f) − (n−1)·A(f−1), n = f − b. ts의 시 h는 그 시각에 
 """
 from __future__ import annotations
 import datetime as dt
-import hashlib
-import http.client
-import random
 import re
 import struct
-import threading
-import time
-import urllib.parse
 import numpy as np
 
 AWS = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
@@ -170,54 +164,3 @@ def check_meta(o: dict, run: dt.date, f: int) -> None:
 def box_of(y: np.ndarray) -> np.ndarray:
     """사각형 격자값 25×21 (위도 39→33, 경도 125→130)."""
     return y[ROW0:ROW1 + 1, COL0:COL1 + 1]
-
-
-_UA = {"User-Agent": "Mozilla/5.0 (research; OIBC GFS fetch)"}
-_TLS = threading.local()                # 스레드마다 연결 하나를 재사용한다. 리다이렉트는 따라가지 않는다
-
-
-class Missing(Exception):
-    """서버에 파일이 없음 (404)."""
-
-
-def http_get(url: str, byte_range: tuple[int, int] | None = None, tries: int = 6, timeout: int = 90) -> tuple[bytes, dict]:
-    """본문과 응답 머리. 404는 Missing, 그 밖의 실패는 간격을 늘려 다시 시도한 뒤 예외."""
-    u = urllib.parse.urlsplit(url)
-    head = dict(_UA)
-    if byte_range:
-        head["Range"] = f"bytes={byte_range[0]}-{byte_range[1]}"
-    want = 206 if byte_range else 200
-    for i in range(tries):
-        c = getattr(_TLS, "conn", None)
-        if c is None or c.host != u.hostname:
-            c = _TLS.conn = http.client.HTTPSConnection(u.hostname, timeout=timeout)
-        try:
-            c.request("GET", u.path, headers=head)
-            r = c.getresponse()
-            body = r.read()
-            if r.status == 404:
-                raise Missing(url)
-            if r.status != want:
-                raise IOError(f"HTTP {r.status} ({want} 아님): {url}")
-            return body, dict(r.getheaders())
-        except Missing:
-            raise
-        except Exception:
-            c.close()
-            _TLS.conn = None
-            if i == tries - 1:
-                raise
-        time.sleep(min(60.0, 2.0 ** i) * (0.5 + random.random()))
-    raise IOError(url)
-
-
-def fetch_message(run: dt.date, f: int, base: str = AWS) -> dict:
-    """.idx로 위치를 찾아 DSWRF 메시지 하나를 바이트 범위로 받는다. 길이가 다르면 ValueError."""
-    url = grib_url(run, f, base)
-    text = http_get(url + ".idx")[0].decode()
-    p = parse_idx(text, run, f)
-    body, hdr = http_get(url, (p["start"], p["end"]))
-    if len(body) != p["end"] - p["start"] + 1:
-        raise ValueError(f"{run} f{f:03d}: 받은 길이 {len(body)} ≠ 요청 {p['end'] - p['start'] + 1}")
-    return {"msg": body, "url": url, "start": p["start"], "end": p["end"], "lo": p["lo"], "hi": p["hi"],
-            "sha256": hashlib.sha256(body).hexdigest().upper(), "last_modified": hdr.get("Last-Modified", ""), "etag": hdr.get("ETag", "").strip('"')}

@@ -19,6 +19,7 @@
 - cfg에 "fx": "F1"이 있을 때만 (config/csfx_cfg.json): [FX] F1 피처 67개를 붙이고, 위 누출·가용성 검사가 새 열에도 적용된다.
   이 경로는 학습 중 전원 끊김으로 중단하고, 가용성 경고가 있어도 멈추며, 보고서는 outputs/availability_report_<이름>.csv에 쓴다.
   키가 없으면 기존 경로와 같다 (src/diag_frame_hash.py로 확인).
+- cfg에 "gfs": "G1"도 있을 때만 (config/csfxg_cfg.json): [GFS] GFS 피처 6개를 더 붙인다. 생성 시각은 src/gfs_features.py 머리말. 받아 둔 저장본만 읽는다.
 출력: outputs/submissions/<이름>/{composition.csv, forecast.csv} (검사 통과 시만),
       data/processed/test_pred_sites_<이름>.parquet (발전소별 예측, 구성 최적화용),
       outputs/submission_log.csv 에 한 줄 기록 (생성 기록. 실제 리더보드 제출 여부와 별개)
@@ -46,14 +47,19 @@ def test_frames(sites: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
 
 def fx_cfg(cfg: dict, TR: dict, PR: dict, sites: pd.DataFrame) -> dict:
     """cfg "fx": "F1"일 때만 호출. [FX] 검증과 같은 함수로 새 열을 TR[17]·PR[17]에 붙이고 원천 시각·종류를 등록한 cfg를 돌려준다.
-    새 열 생성 시각: 전일 17시 이전 발행 예보만 (src/cv3_fx.py 문서). 원천 시각은 학습·평가 구간 칸에서 계산한 최댓값."""
+    새 열 생성 시각: 전일 17시 이전 발행 예보만 (src/cv3_fx.py 문서). 원천 시각은 학습·평가 구간 칸에서 계산한 최댓값.
+    cfg에 "gfs": "G1"도 있으면 [GFS] 검증과 같은 함수로 GFS 열을 더 붙인다 (원천 시각 −665분, src/gfs_features.py 문서)."""
     import leakcheck as LC
     from cv3_fx import attach_fx, make_cfg, FX_FEATS
     base = {k: v for k, v in make_cfg({}).items() if k not in ("extra", "extra_src", "extra_kind")}
-    if cfg != {**base, "fx": "F1"}:
-        sys.exit(f"[중단] F1 cfg가 [FX]와 다름: {cfg}")
+    if cfg != {**base, "fx": "F1", **({"gfs": "G1"} if "gfs" in cfg else {})}:
+        sys.exit(f"[중단] F1 cfg가 [FX]·[GFS]와 다름: {cfg}")
     tr, te = attach_fx(TR, "train", sites), attach_fx(PR, "test", sites)
-    return make_cfg({k: LC.mx(tr[k], te[k]) for k in FX_FEATS})
+    out = make_cfg({k: LC.mx(tr[k], te[k]) for k in FX_FEATS})
+    if "gfs" in cfg:
+        from gfs_features import add_to_cfg
+        out = add_to_cfg(out, TR, PR)
+    return out
 
 
 def main() -> None:

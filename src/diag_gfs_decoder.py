@@ -12,7 +12,8 @@ import numpy as np
 import eccodes as ec
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gfs_grib import (F_FIRST, F_LAST, LAT_N, LAT_S, LON_E, LON_W, ROW0, ROW1, COL0, COL1, box_of, check_meta, decode, fetch_message, window_start)
+from gfs_grib import (F_FIRST, F_LAST, LAT_N, LAT_S, LON_E, LON_W, ROW0, ROW1, COL0, COL1, box_of, check_meta, decode, window_start)
+from fetch_gfs import fetch_message
 
 D = dt.date
 TRAIN = [(D(2021, 3, 23), 20), (D(2021, 3, 23), 21), (D(2021, 5, 19), 26), (D(2021, 6, 15), 30), (D(2021, 12, 21), 27), (D(2022, 3, 30), 29),

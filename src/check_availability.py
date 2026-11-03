@@ -8,6 +8,8 @@ A. 정적 검사: 피처별 원천 종류 (pipeline.kind_map_for = site_kind/kin
    등록 없음·금지 종류(actual_energy, observed_weather, smp, holiday)·알 수 없는 종류면 실패.
    solar_calc(태양 위치·청천일사)는 허용하되 [규정 확인 필요]로 따로 집계.
 B. 동적 검사: validators.check_eval_availability(학습 피처 행렬, 평가 구간 피처 행렬). 실패 F1~F3, 경고 W1~W4.
+   원천 종류에 외부 자료(leakcheck.EXTERNAL_KINDS)가 있는 열이 있을 때만 validators.check_external_uniform도 돌린다.
+   실패 F4 = 같은 시각에 발전소마다 값이 다름. 그런 열이 없으면 이 검사는 돌지 않고 결과도 그대로다.
    학습 행렬 = train_final과 같은 학습 행 (~2025-06-01 00:00, 태양고도>0, exclude 아님).
    평가 행렬 = train_final.test_frames (제출 추론 데이터) → pipeline.frame_pairs (train_predict와 같은 생성 함수).
    읽는 것: sites.csv, 전처리 예보(train·test), generation.parquet, train/smp.csv(train_frames 인자, 피처 아님).
@@ -24,7 +26,7 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pipeline as P
 import leakcheck as LC
-from validators import Result, check_eval_availability, print_result
+from validators import Result, check_eval_availability, check_external_uniform, print_result
 
 REPORT = os.path.join(P.ROOT, "outputs", "availability_report.csv")
 
@@ -55,9 +57,10 @@ def static_summary(feats: list[str], kinds: dict) -> list[tuple[str, str]]:
 
 def availability(cfg: dict, TR: dict, PR: dict, mask: np.ndarray, out: str | None = REPORT) -> Result:
     """A 정적 검사 + B 동적 검사. TR = pipeline.train_frames, PR = train_final.test_frames 결과, mask = 학습 행.
-    보고서는 out에 저장 (None이면 저장 안 함). 반환 Result.errors = 실패(F1~F3), warnings = 경고(W1~W4)."""
+    보고서는 out에 저장 (None이면 저장 안 함). 반환 Result.errors = 실패(F1~F4), warnings = 경고(W1~W4)."""
     feats, kinds = P.feats_for(cfg), P.kind_map_for(cfg)
     static_summary(feats, kinds)
+    ext = [f for f in feats if any(x in LC.EXTERNAL_KINDS for x in LC.kinds_of(kinds.get(f)))]
     res, reps = Result(), []
     pairs = P.frame_pairs(cfg, TR, PR)
     for r, (tr, pr) in zip(P.ROUNDS if len(pairs) > 1 else [None], pairs):
@@ -66,6 +69,12 @@ def availability(cfg: dict, TR: dict, PR: dict, mask: np.ndarray, out: str | Non
               f"평가 {len(pr):,}행 (예측값 쓰는 태양고도>0 {int(used.sum()):,}행)", flush=True)
         rr, rep = check_eval_availability(tr.loc[mask, feats], pr[feats], kinds=kinds,
                                           ev_site=pr.site_id.to_numpy(), ev_used=used)
+        if ext:
+            bad = sorted(set(check_external_uniform(tr.loc[mask, ["ts"] + ext], ext)) | set(check_external_uniform(pr[["ts"] + ext], ext)))
+            print(f"  외부 자료 열 {len(ext)}개: 같은 시각 같은 값 검사 {'통과' if not bad else f'실패 {bad}'}", flush=True)
+            if bad:
+                rr.errors.append(f"F4 외부 자료가 같은 시각에 발전소마다 다름 {len(bad)}개: {bad}")
+                rep.loc[rep.feature.isin(bad), "status"] = "FAIL:F4"
         if r is not None:
             rep["feature"] = rep.feature + f" [round {r}]"
         res.merge(rr)

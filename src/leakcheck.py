@@ -13,6 +13,9 @@ PAST   : 예측 시점보다 한참 전에 확정된 값 (예: fold 시작 이�
 평가 구간에 제공되지 않는 데이터를 못 잡는다. 그래서 피처마다 원천 종류(여러 개 가능)도 등록한다.
 파생 피처는 재료의 종류를 모두 적는다. 허용 종류만 있어야 통과 (등록 없음·금지 종류·알 수 없는 종류는 실패).
 피처별 원천 종류 등록은 pipeline.site_kind / kind_maps, 실험 열은 cfg["extra_kind"].
+
+외부 자료 (2026-11-03 추가, [GFS]): external_gfs = 받아 둔 NOAA GFS. 조건은 [공식, 10/28 공지·1:1 답변] 그대로다.
+전날 17시 이전 공개분만(원천 시각 검사), 발전소 좌표 없이 정한 넓은 영역의 요약값을 모든 발전소에 같은 값으로만(check_availability의 F4 검사).
 """
 from __future__ import annotations
 
@@ -24,7 +27,9 @@ ALLOWED_KINDS = ("forecast_A", "forecast_B",
                  "site_static",          # sites.csv 설비용량·위치
                  "calendar",             # ts로 계산 (시각, 연중일)
                  "solar_calc",           # 태양 위치·청천일사 수식 → 허용하되 [규정 확인 필요]로 따로 집계
-                 "train_stat")           # 학습 기간 고정 통계 (예: 관측소별 학습 구간 기압 분위)
+                 "train_stat",           # 학습 기간 고정 통계 (예: 관측소별 학습 구간 기압 분위)
+                 "external_gfs")         # 받아 둔 NOAA GFS의 넓은 영역 요약값 (모든 발전소에 같은 값)
+EXTERNAL_KINDS = ("external_gfs",)       # 외부 자료 종류 → 같은 시각에 모든 행이 같은 값이어야 함 (F4)
 # 금지: 평가 구간에 없음 (발전 실적, 실측 기상, SMP) 또는 제공 데이터 밖 (공휴일 달력)
 FORBIDDEN_KINDS = ("actual_energy", "observed_weather", "smp", "holiday")
 REVIEW_KINDS = ("solar_calc",)
