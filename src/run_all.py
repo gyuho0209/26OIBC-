@@ -4,6 +4,7 @@
     python src/run_all.py --name <E4 이름> --dg-name <DG 이름> [--skip-preprocess]   # 이미 있는 PC에서 다시 확인
     python src/run_all.py --dry-run                         # 실행할 명령만 출력
     python src/run_all.py --with-cs                         # 위 기본 단계 + 청천 기준 목표(cs) 2종 (e4cs5_mirror, e4cs5_mirror_dg)
+    python src/run_all.py --with-cs --with-fx               # 위 + cs+F1 2종 (e4csfx5_mirror, e4csfx5_mirror_dg)
 
 절차·소요 시간·기대 SHA256: docs/REPRODUCE.md. 데이터는 data/raw/ 에 배포 파일 그대로 둔다 (읽기만).
 0) 입력 확인: data/raw 배포 파일, config/ 설정 사본 원본 SHA256 (.gitattributes로 바이트 보존).
@@ -23,6 +24,13 @@
        --seeds 7,42,123,2024,31337
 6) python src/make_dg_submission.py --src <cs 이름> --name <cs+DG 이름>
 7) 두 cs 폴더마다 검증기 2종 → SHA256 비교는 4개 폴더 (기대 해시는 2026-10-23 생성 파일)
+--with-fx: 0)에서 config/csfx_cfg.json 원본 SHA256과 e4cs5_mirror·e4cs5_mirror_dg를 확인한다. make_dg_submission의 F1 분기가
+   [DG-final] 확인에 이 두 폴더를 고정 이름으로 읽으므로, 없고 이번 실행에서 그 이름으로 만들지도 않으면 학습 전에 멈춘다 (새 PC는 --with-cs를 함께 준다).
+   기본 단계(--with-cs면 cs 단계까지) 뒤에 (번호는 --with-cs가 있으면 8~10, 없으면 5~7)
+8) python src/train_final.py --name <F1 이름> --cfg config/csfx_cfg.json --composition data/processed/composition_mirror.csv
+       --seeds 7,42,123,2024,31337   (F1 경로는 전원 연결을 확인한다. 상태를 알 수 없으면 train_final이 멈춘다)
+9) python src/make_dg_submission.py --src <F1 이름> --name <F1+DG 이름>
+10) 두 F1 폴더마다 검증기 2종 → SHA256 비교에 2개 폴더 추가 (기대 해시는 2026-11-02 생성 파일)
 단계가 실패하면(종료 코드 ≠ 0) 그 자리에서 멈춘다. 종료 코드: 0 = 모두 통과·해시 일치, 1 = 단계 실패, 3 = 해시 다름.
 """
 from __future__ import annotations
@@ -43,8 +51,13 @@ CONFIG = {"best_stage1_cfg.json": ("7E35B68695EF7C15509531670E097465E7A8687D03E0
 # --with-cs에서만 확인하는 config/ 원본 (복사하지 않고 config/에서 바로 읽음)
 CONFIG_CS = {"cs_cfg.json": ("C9D2C088539E884D4CCC362339F3D303B7A45C544BEFFCD3DD3C71BF6306A44E",
                              "7989E52DCEB494B14BC774AB17209877662CA7F39C19D0DD0CA11693CAE90A39")}
-# 2026-10-05·10-11 생성한 제출 파일 (e4ens5_mirror, e4ens5_mirror_dg), 2026-10-23 cs 2종 (e4cs5_mirror, e4cs5_mirror_dg).
-# Windows 11, docs/REPRODUCE.md
+# --with-fx에서만 확인하는 config/ 원본 (복사하지 않고 config/에서 바로 읽음). 이 파일만 LF로 저장돼 있어 두 해시가 같다
+CONFIG_FX = {"csfx_cfg.json": ("9C4ABE69AD56ABFF23F3FE8B1A9A30E0C4EE2E2FA29D76BE031E98D25B56E12E",
+                               "9C4ABE69AD56ABFF23F3FE8B1A9A30E0C4EE2E2FA29D76BE031E98D25B56E12E")}
+# make_dg_submission의 F1 분기가 [DG-final] 확인에 고정 이름으로 읽는 폴더
+FX_NEEDS = ("e4cs5_mirror", "e4cs5_mirror_dg")
+# 2026-10-05·10-11 생성한 제출 파일 (e4ens5_mirror, e4ens5_mirror_dg), 2026-10-23 cs 2종 (e4cs5_mirror, e4cs5_mirror_dg),
+# 2026-11-02 F1 2종 (e4csfx5_mirror, e4csfx5_mirror_dg). Windows 11, docs/REPRODUCE.md
 EXPECTED_OS = "Windows"                              # 기대 해시를 만든 OS (platform.system() 값)
 EXPECTED = {("E4", "forecast"): ("E962C6AD12658E4BE6B27DC58481D42EC02A68B982AE3D83573851421788ED1D",
                                  "031DEA44DC7AD02C5197A243BD32E3ECF15C13FEF05436778C69134543B47160"),
@@ -57,7 +70,13 @@ EXPECTED = {("E4", "forecast"): ("E962C6AD12658E4BE6B27DC58481D42EC02A68B982AE3D
             ("CS", "composition"): CONFIG["composition_mirror.csv"],
             ("CSDG", "forecast"): ("905991F521ACFE5316FB766A6E51F6FC976C7ED3F32B275591A1156AEA0CAF59",
                                    "A91C497A336412ACE229BAFF5F10FF6C4B6C8EA9E49160577BB292F903A608C4"),
-            ("CSDG", "composition"): CONFIG["composition_mirror.csv"]}
+            ("CSDG", "composition"): CONFIG["composition_mirror.csv"],
+            ("FX", "forecast"): ("A97E8FB1B991341EDD17DB1C13D34214C0248CB8C774F493735ACE88CEAAF5E3",
+                                 "46E9B404C7F7C70D6F63752CB44C8E6499FF6733F669BEB88650E8F5AABAE862"),
+            ("FX", "composition"): CONFIG["composition_mirror.csv"],
+            ("FXDG", "forecast"): ("58A23BEA9ED8D01D6F75D5F6A1C5D6F34835D67465F2C9DE6AB385A079141F00",
+                                   "E5B6CCB7650F126A9D6E3B12CE072DAA2BADEBFB6B648F9CC7EFF87918C0FF66"),
+            ("FXDG", "composition"): CONFIG["composition_mirror.csv"]}
 
 
 def hashes(path: str) -> tuple[str, str]:
@@ -74,7 +93,7 @@ def fmt(sec: float) -> str:
     return f"{int(sec // 60)}분 {int(sec % 60):02d}초"
 
 
-def check_inputs(dry: bool, with_cs: bool = False) -> None:
+def check_inputs(dry: bool, with_cs: bool = False, with_fx: bool = False) -> None:
     miss = [f for f in RAW_FILES if not os.path.exists(os.path.join(RAW, f))]
     if miss:
         sys.exit(f"[중단] data/raw 배포 파일 없음: {miss}")
@@ -93,12 +112,22 @@ def check_inputs(dry: bool, with_cs: bool = False) -> None:
             shutil.copyfile(src, dst)
             print(f"  config/{name} → data/processed/{name} 복사")
     print(f"  data/raw 배포 파일 {len(RAW_FILES)}개 있음, config/ 사본 2개 원본 SHA256 일치", flush=True)
-    if with_cs:
-        for name, want in CONFIG_CS.items():
+    for flag, table, opt in ((with_cs, CONFIG_CS, "--with-cs"), (with_fx, CONFIG_FX, "--with-fx")):
+        if not flag:
+            continue
+        for name, want in table.items():
             got = hashes(os.path.join(CONF, name))[0]
             if got != want[0]:
                 sys.exit(f"[중단] config/{name} 원본 SHA256이 기대와 다름 ({got})")
-            print(f"  config/{name} 원본 SHA256 일치 (--with-cs, config/에서 바로 읽음)", flush=True)
+            print(f"  config/{name} 원본 SHA256 일치 ({opt}, config/에서 바로 읽음)", flush=True)
+
+
+def check_fx_needs(made: set) -> None:
+    """--with-fx: F1 DG 단계가 읽는 cs 폴더가 있거나 이번 실행에서 그 이름으로 만들어지는지 학습 전에 확인한다."""
+    miss = [n for n in FX_NEEDS if n not in made and not os.path.exists(os.path.join(SUB, n, "forecast.csv"))]
+    if miss:
+        sys.exit(f"[중단] --with-fx의 DG 단계가 읽는 폴더 없음: {miss} → --with-cs를 함께 준다 (cs 이름은 기본값)")
+    print(f"  {'·'.join(FX_NEEDS)}: " + ("이번 실행에서 생성" if set(FX_NEEDS) <= made else "있음") + " (--with-fx, [DG-final] 확인용)", flush=True)
 
 
 def run_step(label: str, args: list[str], dry: bool, times: list) -> None:
@@ -133,7 +162,7 @@ def check_steps(step: str, folders: list[str], dry: bool, times: list) -> None:
 
 
 def compare(names: dict) -> bool:
-    made = "2026-10-05·10-11" + ("·10-23" if "CS" in names else "")
+    made = "2026-10-05·10-11" + ("·10-23" if "CS" in names else "") + ("·11-02" if "FX" in names else "")
     print(f"\n=== SHA256 비교 (기대값 = {made} {EXPECTED_OS}에서 생성한 제출 파일) ===")
     raw_mode = same_os()
     if raw_mode:
@@ -163,19 +192,27 @@ def main() -> int:
     ap.add_argument("--with-cs", action="store_true", help="기본 단계 뒤에 청천 기준 목표(cs) 제출 2종도 생성·비교")
     ap.add_argument("--cs-name", default="e4cs5_mirror", help="cs 제출 폴더 이름 (--with-cs)")
     ap.add_argument("--cs-dg-name", default="e4cs5_mirror_dg", help="cs+DG 제출 폴더 이름 (--with-cs)")
+    ap.add_argument("--with-fx", action="store_true", help="위 단계 뒤에 cs+F1 제출 2종도 생성·비교. e4cs5_mirror·e4cs5_mirror_dg 필요")
+    ap.add_argument("--fx-name", default="e4csfx5_mirror", help="cs+F1 제출 폴더 이름 (--with-fx)")
+    ap.add_argument("--fx-dg-name", default="e4csfx5_mirror_dg", help="cs+F1+DG 제출 폴더 이름 (--with-fx)")
     a = ap.parse_args()
     names = {"E4": a.name, "DG": a.dg_name}
     extra = ""
     if a.with_cs:
         names.update(CS=a.cs_name, CSDG=a.cs_dg_name)
         extra = f", cs {a.cs_name}, cs+DG {a.cs_dg_name}"
+    if a.with_fx:
+        names.update(FX=a.fx_name, FXDG=a.fx_dg_name)
+        extra += f", cs+F1 {a.fx_name}, cs+F1+DG {a.fx_dg_name}"
     print(f"재현 실행: E4 {a.name}, DG {a.dg_name}{extra}, 시드 {SEEDS} | Python {sys.version.split()[0]}", flush=True)
     for n in names.values():
         if os.path.exists(os.path.join(SUB, n)) and not a.dry_run:
             sys.exit(f"[중단] 출력 폴더가 이미 있음 (덮어쓰지 않음): outputs/submissions/{n} → 다른 이름을 --name·--dg-name으로")
 
     print("\n== 0) 입력 확인 ==", flush=True)
-    check_inputs(a.dry_run, a.with_cs)
+    check_inputs(a.dry_run, a.with_cs, a.with_fx)
+    if a.with_fx:
+        check_fx_needs({a.cs_name, a.cs_dg_name} if a.with_cs else set())
     times: list = []
     if not a.skip_preprocess:
         run_step("1) 전처리 preprocess", ["src/preprocess.py"], a.dry_run, times)
@@ -194,6 +231,15 @@ def main() -> int:
         run_step("6) cs [DG] 후처리 make_dg_submission", ["src/make_dg_submission.py", "--src", a.cs_name,
                                                         "--name", a.cs_dg_name], a.dry_run, times)
         check_steps("7", [a.cs_name, a.cs_dg_name], a.dry_run, times)
+    if a.with_fx:
+        n = 8 if a.with_cs else 5
+        run_step(f"{n}) cs+F1 전체 기간 재학습·평가 구간 예측 train_final",
+                 ["src/train_final.py", "--name", a.fx_name, "--cfg", "config/csfx_cfg.json",
+                  "--composition", "data/processed/composition_mirror.csv", "--seeds", SEEDS, "--local-s", "NA(run_all)"],
+                 a.dry_run, times)
+        run_step(f"{n + 1}) F1 [DG] 후처리 make_dg_submission", ["src/make_dg_submission.py", "--src", a.fx_name,
+                                                              "--name", a.fx_dg_name], a.dry_run, times)
+        check_steps(str(n + 2), [a.fx_name, a.fx_dg_name], a.dry_run, times)
     if a.dry_run:
         return 0
     summary(times)
