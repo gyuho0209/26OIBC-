@@ -5,7 +5,7 @@
 새 폴더 시험 (2026-10-22): 로컬 `git clone`(a169bf7) + 배포 zip의 `handover 2/01_participant_dataset/` 내용을 `data/raw/`에 풂 + 새 `.venv`(`py -3.13`, requirements.txt 그대로) → `python src/run_all.py` 종료 코드 0, 27분 51초(preprocess 17초, train_final 25분 50초, make_dg_submission 1분 40초, 검증기 4회 각 1초 미만), 제출 파일 4개 SHA256(원본·LF) 모두 기존과 같음, forecast_kwh 최대 절대 차이 0.
 새 폴더 시험 cs 포함 (2026-10-23, 무인 실행): 로컬 `git clone`(a53dd74) + 같은 data/raw(해시 10/10) + 새 `.venv`(버전 9/9 일치) → `python src/run_all.py --with-cs` 종료 코드 0, 57분 58초(preprocess 18초, E4 train_final 25분 53초, DG 1분 51초, cs train_final 27분 56초, cs DG 1분 51초, 검증기 8회 각 1초 미만), 제출 파일 4개 폴더 8개 SHA256(원본 기준) 모두 원래 저장소와 같음, forecast_kwh 최대 절대 차이 0 (`outputs/report_repro_cs_20261023.md`).
 `--with-fx` (2026-11-03 추가): 코드와 이 문서만 더했고 `--dry-run`까지만 확인했다. **이 경로의 재현 실행은 아직 하지 않았다.** 아래 F1 기대 해시는 2026-11-02에 `train_final.py`·`make_dg_submission.py`를 직접 실행해 만든 파일(리더보드 5회차 제출)의 값이다.
-G1 (`e4csfxg5_*`, 2026-11-03 생성): **`run_all.py`에 G1 경로와 GFS 다운로드 단계는 아직 없다.** 지금은 3절 "G1 경로"의 명령을 손으로 실행해야 한다. G1은 외부 데이터 NOAA GFS를 쓴다 (1절). G1 제출 파일은 한 번 만들었고, 다시 만들어 해시를 대조하지는 않았다. (→ 2026-11-03 G1이 리더보드 최고점이 되어 11/23 전에 `run_all` 경로 추가와 재현 확인이 필요하다)
+G1 (`e4csfxg5_*`, 2026-11-03 생성): **`run_all.py`에 G1 경로와 GFS 다운로드 단계는 아직 없다.** 지금은 3절 "G1 경로"의 명령을 손으로 실행해야 한다. G1은 외부 데이터 NOAA GFS를 쓴다 (1절). G1 제출 파일은 한 번 만들었고, 다시 만들어 해시를 대조하지는 않았다. (→ 2026-11-03 G1이 리더보드 최고점이 되어 11/23 전에 `run_all` 경로 추가와 재현 확인이 필요하다) (→ 2026-11-03 `--with-gfs`를 추가했다. 코드와 이 문서만 더했고 `--dry-run`과 읽기 전용 시험까지만 확인했다. **이 경로의 재현 실행은 아직 하지 않았다.** 아래 G1 기대 해시는 2026-11-03에 `train_final.py`·`make_dg_submission.py`를 직접 실행해 만든 파일(리더보드 6회차 제출)의 값이다)
 
 | 제출 폴더 | 내용 |
 |---|---|
@@ -15,8 +15,8 @@ G1 (`e4csfxg5_*`, 2026-11-03 생성): **`run_all.py`에 G1 경로와 GFS 다운�
 | `e4cs5_mirror_dg` (`--with-cs`) | `e4cs5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음 |
 | `e4csfx5_mirror` (`--with-fx`) | cs 설정에 [FX] F1 피처 67개를 더한 모델(피처 151개, `config/csfx_cfg.json`, `"fx": "F1"`). 시드 5개 중앙값, 구성 mirror (2026-11-02 생성) |
 | `e4csfx5_mirror_dg` (`--with-fx`) | `e4csfx5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 리더보드 5회차 제출 파일 |
-| `e4csfxg5_mirror` (G1, `run_all` 경로 없음) | `e4csfx5_mirror` 설정에 GFS 피처 6개를 더한 모델(피처 157개, `config/csfxg_cfg.json`, `"gfs": "G1"`). 시드 5개 중앙값, 구성 mirror (2026-11-03 생성) |
-| `e4csfxg5_mirror_dg` (G1, `run_all` 경로 없음) | `e4csfxg5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 이 기록을 쓴 2026-11-03 기준 미제출 (→ 2026-11-03 19:03 리더보드 6회차 제출, S 6,454,669,672. 현재 최고점·운영 모델) |
+| `e4csfxg5_mirror` (`--with-gfs`) | `e4csfx5_mirror` 설정에 GFS 피처 6개를 더한 모델(피처 157개, `config/csfxg_cfg.json`, `"gfs": "G1"`). 시드 5개 중앙값, 구성 mirror (2026-11-03 생성) |
+| `e4csfxg5_mirror_dg` (`--with-gfs`) | `e4csfxg5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 이 기록을 쓴 2026-11-03 기준 미제출 (→ 2026-11-03 19:03 리더보드 6회차 제출, S 6,454,669,672. 현재 최고점·운영 모델) |
 
 ## 1. 환경
 
@@ -66,7 +66,7 @@ $env:PYTHONIOENCODING = "utf-8"          # 한글 출력 인코딩 오류 방지
 
 G1 피처 6개(`gfs_sw`, `gfs_sw_lead1`, `gfs_sw_day`, `gfs_sw_dmax`, `gfs_sw_dmin`, `gfs_kt`)의 재료인 지표면 하향 단파복사(DSWRF) 예보다. 대회 제공 데이터가 아니다. 공지 확인 목록 8개와 확인 과정은 `docs/PLAN_gfs_20261103.md` 5장·8장·9-9에 있다.
 
-**`run_all.py`에는 G1 경로와 GFS 다운로드 단계가 아직 없다.** 아래 받는 방법과 3절 "G1 경로"를 손으로 실행한다.
+**`run_all.py`에는 G1 경로와 GFS 다운로드 단계가 아직 없다.** 아래 받는 방법과 3절 "G1 경로"를 손으로 실행한다. (→ 2026-11-03 `run_all.py --with-gfs`가 아래 받기·점검과 `manifest.csv` 해시 대조를 학습 전에 실행한다. 재현 실행은 아직 하지 않았다. 3절 "G1 경로")
 
 **기록 시각 (2026-11-03):** 이 절을 포함한 GFS 기록은 G1 제출(리더보드 6회차, 19:03) 전인 18:08:36에 작업 트리에 저장했지만, **저장소 커밋은 제출 뒤인 19:19:11(`2c625d5`)이다. 커밋이 제출보다 16분 늦었다.** 18:08은 파일 수정 시각이고, 저장소 기록으로 남은 시각은 커밋 시각이다. `2c625d5`의 내용은 18:08 저장본 그대로이고, 이 문단과 제출 표시는 뒤 커밋에서 더했다.
 
@@ -124,7 +124,7 @@ python src/fetch_gfs.py --verify    # 접속 없이 저장본 점검, manifest.c
 **파일 해시**
 
 - `data/external/gfs/manifest.csv` SHA256 `55449808E53C1A519128B6B0F99D3A8BF1580E6A40A60E10F426EEF14B779673`, 저장 실행 **1,891회**, 30,256행(메시지별 주소·바이트 범위·SHA256·Last-Modified·ETag). LF로 저장돼 원본·LF 해시가 같다.
-- `src/gfs_features.py`가 이 해시와 실행 수를 확인하고, 다르면 G1 피처를 만들지 않는다.
+- `src/gfs_features.py`가 이 해시와 실행 수를 확인하고, 다르면 G1 피처를 만들지 않는다. `run_all.py --with-gfs`도 학습 전에 같은 해시를 대조한다.
 - 저장본 점검 (`--verify`, 종료 코드 0, 2026-11-03): 평가 구간 365회 없음 0·NaN 0, 값 범위 0~983 W/m².
 
 **한계**
@@ -161,7 +161,7 @@ data/raw/
     `src/optimize_composition.py`의 `mirror_split(sites, 설비용량 합, np.random.default_rng(42))`로 다시 만들면 이 파일과 같다 (2026-10-22 확인).
   - `config/cs_cfg.json` (`--with-cs`만): `best_stage1_cfg.json`의 cfg에 `"target": "cs"` 한 줄만 더한 파일. `data/processed/`로 복사하지 않고 `train_final.py --cfg config/cs_cfg.json`으로 바로 읽는다. 원본 SHA256 `C9D2C088539E884D4CCC362339F3D303B7A45C544BEFFCD3DD3C71BF6306A44E`.
   - `config/csfx_cfg.json` (`--with-fx`만): cfg가 `cs_cfg.json`의 cfg에 `"fx": "F1"`을 더한 파일. `data/processed/`로 복사하지 않고 `train_final.py --cfg config/csfx_cfg.json`으로 바로 읽는다. 다른 config 파일과 달리 LF로 저장돼 있어 원본·LF 해시가 같다. 원본 SHA256 `9C4ABE69AD56ABFF23F3FE8B1A9A30E0C4EE2E2FA29D76BE031E98D25B56E12E`.
-  - `config/csfxg_cfg.json` (G1만, `run_all.py`는 읽지 않음): cfg가 `csfx_cfg.json`의 cfg에 `"gfs": "G1"`을 더한 파일. `train_final.py --cfg config/csfxg_cfg.json`으로 바로 읽는다. LF로 저장돼 있어 원본·LF 해시가 같다. 원본 SHA256 `754CB910B627190E5341844F4A63D66EF50BA15ACB16055D0795BA9FE30CDBFF`.
+  - `config/csfxg_cfg.json` (`--with-gfs`만): cfg가 `csfx_cfg.json`의 cfg에 `"gfs": "G1"`을 더한 파일. `data/processed/`로 복사하지 않고 `train_final.py --cfg config/csfxg_cfg.json`으로 바로 읽는다. LF로 저장돼 있어 원본·LF 해시가 같다. 원본 SHA256 `754CB910B627190E5341844F4A63D66EF50BA15ACB16055D0795BA9FE30CDBFF`.
 
 ## 3. 실행
 
@@ -172,6 +172,8 @@ data/raw/
 .venv\Scripts\python.exe src\run_all.py --dry-run       # 실행할 명령만 보기
 .venv\Scripts\python.exe src\run_all.py --with-cs       # 위 2종 + 청천 기준 목표 2종(e4cs5_mirror, e4cs5_mirror_dg), 약 1시간
 .venv\Scripts\python.exe src\run_all.py --with-cs --with-fx   # 위 4종 + cs+F1 2종(e4csfx5_mirror, e4csfx5_mirror_dg), 약 1시간 30분 (예상)
+.venv\Scripts\python.exe src\run_all.py --with-cs --with-gfs  # 기본·cs 4종 + GFS 받기 + cs+F1+G1 2종(e4csfxg5_mirror, e4csfxg5_mirror_dg), 약 2시간 (예상). 받을 것이 있을 때만 인터넷 필요
+.venv\Scripts\python.exe src\run_all.py --with-cs --with-fx --with-gfs   # 8종 전부, 약 2시간 30분 (예상)
 ```
 
 `--with-cs`는 기본 단계(1~4) 뒤에 5) cs `train_final`, 6) cs `make_dg_submission`, 7) cs 두 폴더 검증기 2종을 더 실행하고, SHA256은 4개 폴더를 비교한다. 기본 실행(인자 없음)은 바뀌지 않는다 (`--dry-run` 출력 동일, 2026-10-23 확인).
@@ -181,6 +183,8 @@ data/raw/
 - `e4cs5_mirror`·`e4cs5_mirror_dg`가 필요하다. F1의 `make_dg_submission`이 새로 계산한 s·t̄가 [DG-final]과 같은지 이 두 폴더(이름 고정)로 확인하기 때문이다. 폴더가 없고 이번 실행에서 그 이름으로 만들지도 않으면 `run_all.py`가 학습 전에 멈추므로, 새 PC에서는 `--with-cs`를 함께 준다.
 - F1 경로의 `train_final.py`는 전원 연결을 확인하고, 학습 중 전원이 끊기면 중단하며, 가용성 검사 경고가 있어도 멈춘다. 전원 상태를 알 수 없어도 멈추므로, 코드상 Windows 밖에서는 이 경로를 끝까지 실행할 수 없다 (실행해 확인하지는 않았다).
 - 이미 만든 PC에서 다시 확인하려면 `--name`, `--dg-name`, `--fx-name`, `--fx-dg-name`에 새 이름을 준다. 기존 `e4cs5_mirror`·`e4cs5_mirror_dg`를 읽으므로 `--with-cs`는 없어도 된다.
+
+`--with-gfs`는 입력 확인 뒤, 전처리 전에 GFS를 받아 점검하고, 맨 뒤에 cs+F1+G1 `train_final`, `make_dg_submission`, 두 폴더 검증기 2종을 더 실행하고, SHA256 비교에 2개 폴더를 더한다. 자세한 내용은 아래 "G1 경로"에 있다. 기본·`--with-cs`·`--with-fx` 경로는 바뀌지 않는다 (아래 "G1 경로"의 `--dry-run` 비교).
 
 `run_all.py`는 아래 순서를 차례로 실행한다. 단계가 실패하면 그 자리에서 멈추고, 마지막에 단계별 소요 시간과 SHA256 비교를 출력한다.
 종료 코드는 0 = 모두 통과·해시 일치, 1 = 단계 실패, 3 = 해시 다름이다.
@@ -223,20 +227,28 @@ F1 경로 (`--with-cs --with-fx`와 같은 내용):
 # 10) e4csfx5_mirror, e4csfx5_mirror_dg 폴더에 4)와 같은 검증기 2종
 ```
 
-G1 경로 (**`run_all.py`에 없음, 손으로 실행**):
+G1 경로 (`--with-cs --with-gfs`와 같은 내용):
 
 ```powershell
-& $py src\fetch_gfs.py                                                   # GFS 받기 (인터넷 필요, 1절)
-& $py src\fetch_gfs.py --verify                                          # 저장본 점검, manifest.csv SHA256 확인
+& $py src\fetch_gfs.py                                                   # 0a) GFS 받기, 이미 받은 실행은 건너뜀 (받을 것이 있을 때만 인터넷 필요, 1절)
+& $py src\fetch_gfs.py --verify                                          # 0b) 저장본 점검, manifest.csv 작성
+(Get-FileHash data\external\gfs\manifest.csv -Algorithm SHA256).Hash     # 0c) 55449808E53C1A519128B6B0F99D3A8BF1580E6A40A60E10F426EEF14B779673 이어야 한다
+# 1)~7) 위 기본·cs 경로
 & $py src\train_final.py --name e4csfxg5_mirror --cfg config\csfxg_cfg.json `
     --composition data\processed\composition_mirror.csv `
-    --seeds 7,42,123,2024,31337                                          # cs+F1+G1 전체 기간 재학습 → 평가 구간 예측
-& $py src\make_dg_submission.py --src e4csfxg5_mirror --name e4csfxg5_mirror_dg   # [DG] 후처리
-# e4csfxg5_mirror, e4csfxg5_mirror_dg 폴더에 4)와 같은 검증기 2종
+    --seeds 7,42,123,2024,31337                                          # 8) cs+F1+G1 전체 기간 재학습 → 평가 구간 예측
+& $py src\make_dg_submission.py --src e4csfxg5_mirror --name e4csfxg5_mirror_dg   # 9) [DG] 후처리
+# 10) e4csfxg5_mirror, e4csfxg5_mirror_dg 폴더에 4)와 같은 검증기 2종
 ```
 
-- 먼저 `run_all.py --with-cs`로 `e4ens5_mirror`(`selftest.py`가 읽음)와 `e4cs5_mirror`·`e4cs5_mirror_dg`([DG-final] 확인)를 만들어 둔다.
-- 위 명령은 생성 기록(`outputs/submission_log.csv`)의 cfg·구성·시드에 맞춰 적었다. 이 순서 그대로 다시 실행해 해시를 확인하지는 않았다.
+- **순서:** 0a)~0c)는 입력 확인 뒤, 전처리 전에 실행한다. 받기 실패나 해시 불일치를 학습 전에 잡기 위해서다. 이때는 출력 폴더가 아직 없으므로, 끊기면 같은 명령으로 다시 시작해 이어받을 수 있다. 전원이 끊겨도 `fetch_gfs.py`가 멈춘다 (1절). `manifest.csv` 해시가 다르면 `run_all.py`는 학습하지 않고 종료 코드 1로 멈춘다.
+- **단계 번호:** 학습 단계 번호는 앞 단계에 따라 달라진다. `--with-gfs`만 주면 5~7, `--with-cs`나 `--with-fx` 중 하나와 주면 8~10, 둘 다와 주면 11~13이다.
+- **필요한 폴더:** `e4ens5_mirror`(`make_dg_submission.py` 끝의 `selftest.py`가 읽음)와 `e4cs5_mirror`·`e4cs5_mirror_dg`(새로 계산한 s·t̄가 [DG-final]과 같은지 확인)다. 세 폴더 모두 이름이 고정이다. 폴더가 없고 이번 실행에서 그 이름으로 만들지도 않으면 `run_all.py`가 GFS를 받기 전에 멈추므로, 새 PC에서는 `--with-cs`를 함께 주고 `--name`·`--cs-name`·`--cs-dg-name`은 기본값으로 둔다. F1 폴더는 읽지 않으므로 `--with-fx`는 없어도 된다.
+- **이미 만든 PC에서 다시 확인:** `--name`, `--dg-name`, `--gfs-name`, `--gfs-dg-name`에 새 이름을 준다. 위 세 폴더가 이미 있으므로 `--with-cs`는 없어도 된다. GFS 저장본이 온전하면 받을 것이 없어 접속하지 않는다.
+- `--verify`는 `manifest.csv`를 저장본에서 다시 쓴다. 저장본이 같으면 내용도 같다. `manifest.csv`에는 메시지별 주소·SHA256·Last-Modified·ETag가 들어가므로, 서버의 파일이나 그 게시 정보가 바뀌면 해시가 달라진다.
+- 이 경로의 `train_final.py`도 F1 경로처럼 배터리면 멈추고, 가용성 검사 경고가 있어도 멈춘다. `fetch_gfs.py`는 Windows 전원 확인(`ctypes.windll`)을 바로 쓰므로, 코드상 Windows 밖에서는 `--with-gfs`가 0a)에서 멈춘다 (실행해 확인하지는 않았다). 그래서 LF 해시 비교는 G1에서 실제로 쓰이지 않고, 표에 같은 형식으로 적어 두기만 했다.
+- 위 명령은 생성 기록(`outputs/submission_log.csv`)의 cfg·구성·시드에 맞춰 적었다. **이 경로를 실행해 해시를 확인하지는 않았다.** 확인한 것은 `--dry-run`과 읽기 전용 시험이다 (아래).
+- **확인 (2026-11-03):** `--with-gfs` 없는 인자 조합 11가지의 `--dry-run` 출력이 수정 전과 바이트 단위로 같았다. `compare()`로 현재 `outputs/submissions`의 8개 폴더 16개 파일을 대조해 모두 일치했다. 학습과 검증기 호출을 스텁으로 바꾼 시험에서 단계 순서, 폴더가 없을 때 중단, 해시가 다를 때 중단을 확인했다. 실제 학습, GFS 다시 받기, `--verify`는 실행하지 않았다.
 
 (새 PC에서 단계별로 할 때는 1) 다음에 `config\best_stage1_cfg.json`, `config\composition_mirror.csv`를 `data\processed\`로 복사한다. `run_all.py`는 이 복사를 자동으로 한다.)
 
@@ -264,8 +276,12 @@ G1 경로 (**`run_all.py`에 없음, 손으로 실행**):
 | 9) F1 make_dg_submission (`--with-fx`) | 미측정 | cs는 1분 45초 |
 | 10) F1 검증기 2종 × 2폴더 (`--with-fx`) | 미측정 | cs는 폴더당 약 2초 |
 | `--with-cs --with-fx` 합계 (예상) | 약 1시간 30분 | `--with-cs` 약 1시간 + F1 약 30분대. `run_all`로 잰 값이 아니다 |
-| GFS 다운로드 (`fetch_gfs.py`, G1, `run_all` 밖) | 약 33분 | 2026-11-03 실측, 25.82 GB |
-| G1 train_final·make_dg_submission (시드 5개, `run_all` 밖) | 약 30분 | 2026-11-03 17:27 시작, 17:57 두 폴더 생성 (PLAN 9-9). selftest 등 파일 저장 뒤 단계는 빠져 있다 |
+| 0a) GFS 다운로드 (`fetch_gfs.py`, `--with-gfs`) | 약 33분 | 2026-11-03 실측, 25.82 GB. 이미 받았으면 저장본 확인만 한다 (미측정) |
+| 0b) GFS 저장본 점검 (`--verify`, `--with-gfs`) | 미측정 | |
+| G1 train_final·make_dg_submission (시드 5개, `--with-gfs`) | 약 30분 | 2026-11-03 17:27 시작, 17:57 두 폴더 생성 (PLAN 9-9). selftest 등 파일 저장 뒤 단계는 빠져 있다 |
+| G1 검증기 2종 × 2폴더 (`--with-gfs`) | 미측정 | cs는 폴더당 약 2초 |
+| `--with-cs --with-gfs` 합계 (예상) | 약 2시간 | `--with-cs` 약 1시간 + GFS 약 33분 + G1 약 30분. 받을 것이 없으면 약 1시간 30분. `run_all`로 잰 값이 아니다 |
+| `--with-cs --with-fx --with-gfs` 합계 (예상) | 약 2시간 30분 | 위 + F1 약 30분대. `run_all`로 잰 값이 아니다 |
 
 ## 5. 기대 SHA256
 
@@ -288,14 +304,14 @@ G1 경로 (**`run_all.py`에 없음, 손으로 실행**):
 | `e4csfx5_mirror/composition.csv` (`--with-fx`) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
 | `e4csfx5_mirror_dg/forecast.csv` (`--with-fx`) | `58A23BEA9ED8D01D6F75D5F6A1C5D6F34835D67465F2C9DE6AB385A079141F00` | `E5B6CCB7650F126A9D6E3B12CE072DAA2BADEBFB6B648F9CC7EFF87918C0FF66` |
 | `e4csfx5_mirror_dg/composition.csv` (`--with-fx`) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
-| `e4csfxg5_mirror/forecast.csv` (G1) | `10D96F93B1D8A7065EE7886D8E9973C9E259E57388386D08BF6BB4EDBAF004C4` | `FB9D931341BF22F36D7F311E05BD1F0B78B6A6762D2AA0E1FA70B0C3F230A261` |
-| `e4csfxg5_mirror/composition.csv` (G1) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
-| `e4csfxg5_mirror_dg/forecast.csv` (G1) | `BAC0FFF0EC5FA962D0AB51776E19FFCDD5209C68EA4AE25B67BD25620660C856` | `ECBBC40EFB52D08ADB319CE6B3C20D39CB8393528DEFF1884A98118640CA0D1F` |
-| `e4csfxg5_mirror_dg/composition.csv` (G1) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
+| `e4csfxg5_mirror/forecast.csv` (`--with-gfs`) | `10D96F93B1D8A7065EE7886D8E9973C9E259E57388386D08BF6BB4EDBAF004C4` | `FB9D931341BF22F36D7F311E05BD1F0B78B6A6762D2AA0E1FA70B0C3F230A261` |
+| `e4csfxg5_mirror/composition.csv` (`--with-gfs`) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
+| `e4csfxg5_mirror_dg/forecast.csv` (`--with-gfs`) | `BAC0FFF0EC5FA962D0AB51776E19FFCDD5209C68EA4AE25B67BD25620660C856` | `ECBBC40EFB52D08ADB319CE6B3C20D39CB8393528DEFF1884A98118640CA0D1F` |
+| `e4csfxg5_mirror_dg/composition.csv` (`--with-gfs`) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
 
 cs 2종의 원본 해시는 2026-10-23 원래 저장소 `outputs/submissions`의 실제 파일과 같음을 확인했다.
 F1 2종의 원본 해시는 2026-11-03 `outputs/submissions`의 실제 파일과 같음을 확인했고, LF 해시는 그 파일에서 계산했다.
-G1 2종의 원본·LF 해시도 2026-11-03 `outputs/submissions`의 실제 파일에서 계산했다. **G1은 `run_all.py`가 비교하지 않으므로 손으로 대조한다.**
+G1 2종의 원본·LF 해시도 2026-11-03 `outputs/submissions`의 실제 파일에서 계산했다. **G1은 `run_all.py`가 비교하지 않으므로 손으로 대조한다.** (→ 2026-11-03 `--with-gfs`를 주면 `run_all.py`가 비교한다)
 
 전처리 결과 (`data/processed/`, parquet):
 
