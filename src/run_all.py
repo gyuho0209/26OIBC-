@@ -29,7 +29,7 @@
    [DG-final] 확인에 이 두 폴더를 고정 이름으로 읽으므로, 없고 이번 실행에서 그 이름으로 만들지도 않으면 학습 전에 멈춘다 (새 PC는 --with-cs를 함께 준다).
    기본 단계(--with-cs면 cs 단계까지) 뒤에 (번호는 --with-cs가 있으면 8~10, 없으면 5~7)
 8) python src/train_final.py --name <F1 이름> --cfg config/csfx_cfg.json --composition data/processed/composition_mirror.csv
-       --seeds 7,42,123,2024,31337   (F1 경로는 전원 연결을 확인한다. 상태를 알 수 없으면 train_final이 멈춘다)
+       --seeds 7,42,123,2024,31337   (F1 경로는 배터리로 확인되면 train_final이 멈춘다. 상태를 알 수 없으면 경고만 내고 계속한다)
 9) python src/make_dg_submission.py --src <F1 이름> --name <F1+DG 이름>
 10) 두 F1 폴더마다 검증기 2종 → SHA256 비교에 2개 폴더 추가 (기대 해시는 2026-11-02 생성 파일)
 --with-gfs: 0)에서 config/csfxg_cfg.json 원본 SHA256과 e4ens5_mirror·e4cs5_mirror·e4cs5_mirror_dg를 확인한다. G1의 DG 단계가 [DG-final] 확인에 cs 두 폴더를,

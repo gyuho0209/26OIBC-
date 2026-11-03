@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -601,6 +601,85 @@ def gfs_tests() -> None:
                     bad.append(f"{name}:read_csv")
         return ("다름", str(bad)) if bad else passed("네트워크 import 없음, 표 파일(sites.csv 등) 읽기 없음")
     record("GFS: 피처 경로에 네트워크·발전소 자료 읽기 없음", "통과", no_network)
+
+    # ---- [G2] 권역 청천 비율 (합성 값)
+    record("G2: 권역 표 (겹침·점 수·고정 중심)", "통과", lambda: passed(G.check_regions()))
+
+    def capitals():
+        masks, (lat, lon) = G.region_masks(), G.grid_axes()
+        want = {k: 0 for k in G.G2_FEATS}
+        for la, lo, k in G.G2_CAPITALS.values():
+            assert masks[k][int(np.abs(lat - la).argmin()), int(np.abs(lon - lo).argmin())], f"{la},{lo}이 {k}에 없음"
+            want[k] += 1
+        assert sum(want.values()) == 17 and all(want.values()), f"{want}"
+        return passed(f"17곳 일치, 권역별 {list(want.values())}")
+    record("G2: 시·도청 소재지 → 기대 권역", "통과", capitals)
+
+    def direction():
+        lat, lon = G.grid_axes()
+        la = np.repeat(lat[None, :, None], 16, axis=0) * np.ones((16, 25, 21))
+        lo = np.repeat(lon[None, None, :], 16, axis=0) * np.ones((16, 25, 21))
+        want_la = [37.625, 37.875, (27 * 36.5 + 2 * 37.0) / 29, 35.125, (42 * 35.375 + 24 * 36.625) / 66, 33.375]
+        want_lo = [126.875, 128.5, (27 * 127.0 + 2 * 127.875) / 29, 126.875, (42 * 128.75 + 24 * 128.875) / 66, 126.5]
+        assert np.allclose(G.hourly_regions(la), np.tile(want_la, (len(G.HOURS), 1)), atol=1e-9), "위도 방향이 다름"
+        assert np.allclose(G.hourly_regions(lo), np.tile(want_lo, (len(G.HOURS), 1)), atol=1e-9), "경도 방향이 다름"
+        return passed("위도·경도 값을 넣은 합성 A의 권역 평균이 손 계산과 같음")
+    record("G2: 격자 방향 (행 뒤집힘 방지)", "통과", direction)
+
+    days = [dt.date(2025, 6, 1), dt.date(2025, 6, 2)]
+    tabs = {k: pd.DataFrame([[10.0 * (j + 1) + h for h in G.HOURS], [200.0 * (j + 1) + h for h in G.HOURS]], index=days, columns=G.HOURS)
+            for j, k in enumerate(G.G2_FEATS)}
+
+    def ratio():
+        ts = pd.DatetimeIndex(["2025-06-01 05:00", "2025-06-01 12:00", "2025-06-02 13:00", "2025-06-03 12:00"], tz="Asia/Seoul").as_unit("us")
+        c = G.region_columns(ts, tabs)
+        for j, k in enumerate(G.G2_FEATS):
+            ghi = P.ghi_clear_hourly(ts[1:3], *G.G2_REGIONS[k]["center"]).astype("float64")
+            want = G.kt_ratio(np.array([10.0 * (j + 1) + 12, 200.0 * (j + 1) + 13]), ghi)
+            assert np.allclose(c[k][1:3], want, atol=1e-5), f"{k}: {c[k][1:3]} vs {want}"
+            assert np.isnan(c[k][0]) and np.isnan(c[k][3]), f"{k}: 범위 밖이 NaN이 아님"
+        ghi_j = float(P.ghi_clear_hourly(ts[1:2], *G.G2_REGIONS["gfs_kt_jeju"]["center"])[0])
+        ghi_s = float(P.ghi_clear_hourly(ts[1:2], *G.G2_REGIONS["gfs_kt_sudo"]["center"])[0])
+        assert ghi_j != ghi_s, "권역 중심이 분모에 쓰이지 않음"
+        return passed("권역 고정 중심의 청천 일사로 나눔, 범위 밖 NaN")
+    record("G2: 권역 비율 값", "통과", ratio)
+
+    def frame_same():
+        ts = pd.DatetimeIndex(["2025-06-01 05:00", "2025-06-01 12:00", "2025-06-02 13:00"], tz="Asia/Seoul").as_unit("us").repeat(3)
+        base_fr = pd.DataFrame({"site_id": ["PV1", "PV2", "PV3"] * 3, "ts": ts, "gfs_kt": [np.nan] * 3 + [0.5] * 6})
+        FR = {17: base_fr.copy(), 10: base_fr.copy()}
+        G.attach_g2(FR, tabs, "selftest")
+        assert list(FR[17].columns) == ["site_id", "ts", "gfs_kt", *G.G2_FEATS], "열 순서"
+        assert list(FR[10].columns) == ["site_id", "ts", "gfs_kt"], "round 10 프레임을 건드림"
+        bad = check_external_uniform(FR[17], G.G2_FEATS)
+        assert not bad, f"F4에 걸림 {bad}"
+        wrong = {17: base_fr.assign(gfs_kt=0.5), 10: base_fr.copy()}
+        try:
+            G.attach_g2(wrong, tabs, "selftest")
+        except AssertionError:
+            return passed("F4 통과, 결측 위치가 gfs_kt와 같음, 다르면 멈춤")
+        return "다름", "결측 위치가 달라도 통과함"
+    record("G2: 같은 시각 같은 값·결측 위치", "통과", frame_same)
+
+    def g1_same():
+        from cv3_fx import FX_FEATS, make_cfg
+        A = np.random.default_rng(7).uniform(0, 900, (16, 25, 21))
+        got = np.array([G.hour_grid(A, h).mean() for h in G.HOURS])
+        assert np.array_equal(got, G.hourly_box(A)), "권역 차분이 G1과 다름"
+        assert G.GFS_FEATS == ["gfs_sw", "gfs_sw_lead1", "gfs_sw_day", "gfs_sw_dmax", "gfs_sw_dmin", "gfs_kt"], "G1 열 목록"
+        base = make_cfg({f: -420 for f in FX_FEATS})
+        g1 = {**base, "extra": list(base["extra"]) + G.GFS_FEATS}
+        f1, f2 = P.feats_for(g1), P.feats_for({**g1, "extra": list(g1["extra"]) + G.G2_FEATS})
+        assert len(f1) == 157 and len(f2) == 163 and f2[:157] == f1 and f2[157:] == G.G2_FEATS, f"{len(f1)}, {len(f2)}"
+        return passed("차분 일치, 앞 157개 열 이름·순서가 G1과 같고 권역 6개가 뒤에 붙음")
+    record("G2: G1 불변", "통과", g1_same)
+
+    def power():
+        import train_final as TF
+        assert [TF.power_gate(x) for x in (True, False, None)] == ["진행", "멈춤", "경고"], "시작 판단"
+        assert [TF.power_watch(lambda v=x: v)() for x in (True, None, False)] == [True, True, False], "학습 중 감시"
+        return passed("연결 진행, 배터리 멈춤, 모름 경고만. 감시는 배터리에서만 False")
+    record("전원: 알 수 없음은 경고만, 배터리는 멈춤 (train_final)", "통과", power)
 
 
 # ---------------------------------------------------------------- 학습 가중치

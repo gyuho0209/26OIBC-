@@ -1,9 +1,10 @@
 """제출 전 차이 크기 점검 (학습 없음, 읽기 전용. --log일 때만 experiment_log에 memo 한 줄 추가).
-규칙: F1 = 사용자 지시 (2026-11-03 00:00 고정, 결과 보기 전). G1 = CLAUDE.md [GFS-SUB] (2026-11-03 13:55 고정).
+규칙: F1 = 사용자 지시 (2026-11-03 00:00 고정, 결과 보기 전). G1 = CLAUDE.md [GFS-SUB] (2026-11-03 13:55 고정). G2 = CLAUDE.md [G2-SUB] (2026-11-03 19:34 고정).
 
     python src/diag_fx_gap.py                    # F1+DG vs cs+DG, 표 출력만
     python src/diag_fx_gap.py --log              # 표 출력 + experiment_log memo (이미 있으면 추가 안 함)
     python src/diag_fx_gap.py --preset G1 [--log] [--cand-sub <폴더>]   # G1+DG vs F1+DG
+    python src/diag_fx_gap.py --preset G2 [--log] [--cand-sub <폴더>]   # G2+DG vs G1+DG
 
 값 = 묶음·시각별 |후보 예측 − 기준 예측|의 평균 ÷ 예측 평균.
   (1) fold3 검증 예측, 시드 세트 S1·S2 (세트 안 시드 3개의 발전소별 중앙값, mirror, fold3 학습 구간의 s·t̄)
@@ -33,6 +34,7 @@ from rejudge_tiers import check_log
 
 FOLD = "fold3"
 F1_SHA_PREFIX = "58A23BEA9ED8D01D"                # 커밋 52b0167 기록
+G1_SHA_PREFIX = "BAC0FFF0EC5FA962"                # 커밋 fe5ef87 기록, 리더보드 6회차
 LO, HI = 0.5, 2.0
 SUB = os.path.join(P.ROOT, "outputs", "submissions")
 PRESETS = {
@@ -42,6 +44,9 @@ PRESETS = {
     "G1": {"cand_tag": "E4csF1G1", "base_tag": TAG, "cand_sub": "e4csfxg5_mirror_dg", "base_sub": "e4csfx5_mirror_dg",
            "cand_log": "cv3gfs:G1:{}:" + FOLD, "base_log": "cv3fx:F1:{}:" + FOLD, "cand_label": "G1+DG", "base_label": "F1+DG",
            "memo": "memo:G1 제출 전 점검", "rule": "규칙: [GFS-SUB] 2026-11-03 13:55 고정, 결과 확인 전", "next": "G1"},
+    "G2": {"cand_tag": "E4csF1G2", "base_tag": "E4csF1G1", "cand_sub": "e4csfxgr5_mirror_dg", "base_sub": "e4csfxg5_mirror_dg",
+           "cand_log": "cv3g2:G2:{}:" + FOLD, "base_log": "cv3gfs:G1:{}:" + FOLD, "cand_label": "G2+DG", "base_label": "G1+DG",
+           "memo": "memo:G2 제출 전 점검", "rule": "규칙: [G2-SUB] 2026-11-03 19:34 고정, 결과 확인 전", "next": "G2"},
 }
 
 
@@ -84,6 +89,8 @@ def main() -> int:
     f1_name = "e4csfx5_mirror_dg"                     # 생성 기록이 있는 F1 파일. 양쪽 preset에 다 들어간다
     if f1_name in sha and not sha[f1_name].startswith(F1_SHA_PREFIX):
         sys.exit(f"[중단] {f1_name} 해시가 생성 기록과 다름: {sha[f1_name][:16]}")
+    if a.preset == "G2" and not sha[base_sub].startswith(G1_SHA_PREFIX):
+        sys.exit(f"[중단] {base_sub} 해시가 생성 기록과 다름: {sha[base_sub][:16]}")
     c1, c2 = (pd.read_csv(os.path.join(SUB, n, "composition.csv")) for n in (cand_sub, base_sub))
     if not c1.equals(c2):
         sys.exit("[중단] 두 제출 파일의 구성이 다름")

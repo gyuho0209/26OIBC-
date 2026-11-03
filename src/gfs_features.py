@@ -11,6 +11,11 @@
 R2: 값은 ts로만 정해지므로 한 시각의 모든 발전소가 같다. 발전소 좌표·발전소별 청천값을 쓰지 않고, 이 모듈은 발전소 자료를 읽지 않는다.
 런타임 외부 호출 없음: 저장본(data/external/gfs/, src/fetch_gfs.py로 받음)만 읽는다.
 NaN: 실행 2021-03-23 전 대상일, 늦은 실행 4일(gfs_grib.LATE_RUNS)의 대상일, h가 6~20 밖인 시각.
+
+[G2] 권역 청천 비율 6개 (규칙: CLAUDE.md [G2], docs/PLAN_gfs_20261103.md 10장). 원천 시각·실행은 위와 같다 (−665분, D-1 00 UTC).
+  gfs_kt_<권역>   : min(H̄_r(ts) ÷ max(G_r(ts), 50), 3.0). H̄_r = 권역 안 격자점 단순 평균, G_r = 그 권역 고정 중심의 청천 일사 (수식)
+원천 종류: external_gfs, solar_calc. 권역 경계는 행정구역 지리로만 정했고 발전소 분포를 보고 바꾸지 않는다.
+값은 ts로만 정해지고 권역마다 별도 열이다. 발전소별로 권역을 고르지 않는다. NaN 위치는 gfs_kt와 같다.
 """
 from __future__ import annotations
 import datetime as dt, hashlib, os, sys
@@ -19,7 +24,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pipeline as P
-from gfs_grib import F_FIRST, F_LAST, FIRST_RUN, LAST_RUN, LATE_RUNS, run_days, window_start
+from gfs_grib import F_FIRST, F_LAST, FIRST_RUN, LAST_RUN, LATE_RUNS, LAT_N, LAT_S, LON_E, LON_W, run_days, window_start
 
 OUT = os.path.join(P.ROOT, "data", "external", "gfs")
 RUNS = os.path.join(OUT, "runs")
@@ -33,6 +38,25 @@ HOURS = list(range(H_FIRST, H_LAST + 1))
 DAY_HOURS = (10, 15)                 # 일 요약 구간 (F1과 같음)
 LAT_C, LON_C = 36.0, 127.5           # 사각형 33~39°N·125~130°E의 고정 중심
 KT_FLOOR, KT_MAX = P.CS_FLOOR * 1000.0, P.CS_RATIO_MAX    # 50 W/m², 3.0 (cs 목표와 같은 값)
+# [G2] 권역 표 (PLAN 10-2). rects = (위도 시작, 위도 끝, 경도 시작, 경도 끝), 양 끝 포함. center = 격자점 범위의 가운데. n = 격자점 수
+G2_REGIONS = {
+    "gfs_kt_sudo": {"rects": ((37.0, 38.25, 126.25, 127.5),), "center": (37.625, 126.875), "n": 36},                                       # 서울·인천·경기
+    "gfs_kt_gangwon": {"rects": ((37.25, 38.5, 127.75, 129.25),), "center": (37.875, 128.5), "n": 42},                                     # 강원
+    "gfs_kt_chungcheong": {"rects": ((36.25, 36.75, 126.0, 128.0), (37.0, 37.0, 127.75, 128.0)), "center": (36.625, 127.0), "n": 29},      # 대전·세종·충남·충북
+    "gfs_kt_honam": {"rects": ((34.25, 36.0, 126.0, 127.75),), "center": (35.125, 126.875), "n": 64},                                      # 광주·전북·전남
+    "gfs_kt_yeongnam": {"rects": ((34.75, 36.0, 128.0, 129.5), (36.25, 37.0, 128.25, 129.5)), "center": (35.875, 128.75), "n": 66},        # 부산·대구·울산·경북·경남
+    "gfs_kt_jeju": {"rects": ((33.0, 33.75, 126.0, 127.0),), "center": (33.375, 126.5), "n": 20},                                          # 제주
+}
+G2_FEATS = list(G2_REGIONS)
+G2_KINDS = {f: ("external_gfs", "solar_calc") for f in G2_FEATS}
+G2_N_POINTS = 257
+# 권역 표 점검 전용 (피처에 쓰지 않는다). 시·도청 소재지 17곳, 좌표는 일반 지리 지식. 발전소 자료와 무관
+G2_CAPITALS = {"서울": (37.566, 126.978, "gfs_kt_sudo"), "인천": (37.456, 126.705, "gfs_kt_sudo"), "수원": (37.275, 127.009, "gfs_kt_sudo"),
+               "춘천": (37.885, 127.730, "gfs_kt_gangwon"), "대전": (36.351, 127.385, "gfs_kt_chungcheong"), "세종": (36.480, 127.289, "gfs_kt_chungcheong"),
+               "홍성": (36.659, 126.673, "gfs_kt_chungcheong"), "청주": (36.635, 127.491, "gfs_kt_chungcheong"), "광주": (35.160, 126.851, "gfs_kt_honam"),
+               "전주": (35.820, 127.109, "gfs_kt_honam"), "무안": (34.816, 126.463, "gfs_kt_honam"), "대구": (35.871, 128.601, "gfs_kt_yeongnam"),
+               "안동": (36.568, 128.729, "gfs_kt_yeongnam"), "창원": (35.238, 128.692, "gfs_kt_yeongnam"), "부산": (35.179, 129.075, "gfs_kt_yeongnam"),
+               "울산": (35.539, 129.311, "gfs_kt_yeongnam"), "제주": (33.489, 126.498, "gfs_kt_jeju")}
 
 
 def hourly_box(A: np.ndarray) -> np.ndarray:
@@ -149,3 +173,130 @@ def add_to_cfg(cfg: dict, TR: dict, PR: dict) -> dict:
     src = attach_gfs(TR, table, "학습 프레임")
     attach_gfs(PR, table, "예측 프레임")
     return {**cfg, "extra": list(cfg["extra"]) + GFS_FEATS, "extra_src": {**cfg["extra_src"], **src}, "extra_kind": {**cfg["extra_kind"], **GFS_KINDS}}
+
+
+# ---------------------------------------------------------------- [G2] 권역 청천 비율
+def grid_axes() -> tuple[np.ndarray, np.ndarray]:
+    """저장본 격자 축. 행 0 = 39.0°N (위도 내림차순), 열 0 = 125.0°E (경도 오름차순)."""
+    return LAT_N - 0.25 * np.arange(int((LAT_N - LAT_S) / 0.25) + 1), LON_W + 0.25 * np.arange(int((LON_E - LON_W) / 0.25) + 1)
+
+
+def region_masks() -> dict:
+    """권역별 (위도, 경도) bool 배열."""
+    lat, lon = grid_axes()
+    out = {}
+    for k, r in G2_REGIONS.items():
+        m = np.zeros((len(lat), len(lon)), dtype=bool)
+        for a, b, c, d in r["rects"]:
+            m |= np.outer((lat >= a) & (lat <= b), (lon >= c) & (lon <= d))
+        out[k] = m
+    return out
+
+
+def check_regions() -> str:
+    """권역 표 점검: 겹침 없음, 점 수, 고정 중심 = 범위 가운데, 시·도청 소재지 17곳. 어긋나면 ValueError."""
+    lat, lon = grid_axes()
+    masks = region_masks()
+    if (np.sum(list(masks.values()), axis=0) > 1).any():
+        raise ValueError("권역이 겹침")
+    for k, m in masks.items():
+        rows, cols = np.nonzero(m)
+        mid = ((lat[rows].min() + lat[rows].max()) / 2, (lon[cols].min() + lon[cols].max()) / 2)
+        if int(m.sum()) != G2_REGIONS[k]["n"] or mid != G2_REGIONS[k]["center"]:
+            raise ValueError(f"{k}: 점 수 {int(m.sum())}, 범위 가운데 {mid}가 표와 다름")
+    total = sum(int(m.sum()) for m in masks.values())
+    if total != G2_N_POINTS:
+        raise ValueError(f"점 수 합 {total} ≠ {G2_N_POINTS}")
+    bad = []
+    for city, (la, lo, want) in G2_CAPITALS.items():
+        i, j = int(np.abs(lat - la).argmin()), int(np.abs(lon - lo).argmin())
+        got = [k for k, m in masks.items() if m[i, j]]
+        if got != [want]:
+            bad.append(f"{city}→{got}")
+    if bad:
+        raise ValueError(f"시·도청 소재지 불일치: {bad}")
+    return f"겹침 없음, 점 수 합 {total}, 시·도청 소재지 {len(G2_CAPITALS)}곳 일치"
+
+
+def hour_grid(A: np.ndarray, h: int) -> np.ndarray:
+    """ts 시 h의 격자점별 시간 평균 (hourly_box와 같은 차분, 0 미만은 0)."""
+    f = 15 + h
+    n, k = f - window_start(f), f - F_FIRST
+    return np.clip(A[k] if n == 1 else n * A[k] - (n - 1) * A[k - 1], 0, None)
+
+
+def hourly_regions(A: np.ndarray, masks: dict | None = None) -> np.ndarray:
+    """A = (f020~f035, 위도, 경도) 구간 평균 → (ts 6~20, 권역 G2_FEATS 순서)의 권역 평균 H̄_r."""
+    A = np.asarray(A, dtype="float64")
+    masks = region_masks() if masks is None else masks
+    out = np.empty((len(HOURS), len(G2_FEATS)))
+    for i, h in enumerate(HOURS):
+        x = hour_grid(A, h)
+        for j, k in enumerate(G2_FEATS):
+            out[i, j] = x[masks[k]].mean()
+    return out
+
+
+def load_region_tables() -> dict:
+    """저장본 → {열: 표 (색인 = 대상일 datetime.date, 열 = ts 시 6~20, 값 = H̄_r)}. 저장본이 어긋나면 ValueError."""
+    if not os.path.exists(os.path.join(OUT, "manifest.csv")):
+        raise ValueError("GFS 저장본 없음: python src/fetch_gfs.py 후 --verify")
+    got = manifest_sha()
+    if got != MANIFEST_SHA256:
+        raise ValueError(f"manifest.csv SHA256이 다름: {got}")
+    check_regions()
+    days = run_days()
+    if len(days) != N_RUNS:
+        raise ValueError(f"실행 수 {len(days)} ≠ {N_RUNS}")
+    masks = region_masks()
+    rows = np.empty((len(days), len(HOURS), len(G2_FEATS)))
+    for i, run in enumerate(days):
+        with np.load(os.path.join(RUNS, f"{run:%Y%m%d}.npz")) as z:
+            rows[i] = hourly_regions(z["values"], masks)
+    if not np.isfinite(rows).all():
+        raise ValueError("저장본에 NaN이 있음")
+    index = [d + dt.timedelta(days=1) for d in days]
+    return {k: pd.DataFrame(rows[:, :, j], index=index, columns=HOURS) for j, k in enumerate(G2_FEATS)}
+
+
+def region_columns(ts, tables: dict) -> dict:
+    """ts별 권역 비율 6개 (입력 행 순서). 유일한 ts마다 한 번만 계산하므로 같은 ts는 항상 같은 값이다."""
+    ts = pd.DatetimeIndex(ts)
+    u = ts.unique()
+    day, h, _ = time_index(u)
+    inv = u.get_indexer(ts)
+    out = {}
+    for k in G2_FEATS:
+        tab = tables[k]
+        pos = pd.DatetimeIndex(pd.to_datetime(list(tab.index))).get_indexer(day)
+        cur = (pos >= 0) & (h >= H_FIRST) & (h <= H_LAST)
+        x = np.full(len(u), np.nan)
+        la, lo = G2_REGIONS[k]["center"]
+        x[cur] = kt_ratio(tab.to_numpy(dtype="float64")[pos[cur], h[cur] - H_FIRST], P.ghi_clear_hourly(u[cur], la, lo).astype("float64"))
+        out[k] = x[inv].astype("float32")
+    return out
+
+
+def attach_g2(FR: dict, tables: dict, where: str) -> dict:
+    """G1 열 뒤에 권역 6개를 붙이고(FR[17]만, 행 순서 유지) {열: 원천 시각}을 돌려준다. 결측 위치가 gfs_kt와 다르면 AssertionError."""
+    if "gfs_kt" not in FR[17].columns:
+        raise AssertionError("G1 열을 먼저 붙여야 함")
+    dup = sorted(set(G2_FEATS) & set(FR[17].columns))
+    if dup:
+        raise AssertionError(f"프레임에 이미 있는 열: {dup}")
+    add = pd.DataFrame(region_columns(FR[17].ts, tables), index=FR[17].index)[G2_FEATS]
+    FR[17] = pd.concat([FR[17], add], axis=1)
+    want = FR[17].gfs_kt.isna().to_numpy()
+    for c in G2_FEATS:
+        got = FR[17][c].isna().to_numpy()
+        if not np.array_equal(got, want):
+            raise AssertionError(f"[G2 결측 위치 불일치] {where} {c}: gfs_kt와 다른 행 {int((got != want).sum()):,}개")
+    return {k: GFS_SRC_MIN for k in G2_FEATS}
+
+
+def add_g2_to_cfg(cfg: dict, TR: dict, PR: dict) -> dict:
+    """G1 cfg → G2 cfg. TR[17]·PR[17]에 권역 열을 붙이고 원천 시각·종류를 등록한다 (cv3_g2·train_final 공용)."""
+    tables = load_region_tables()
+    src = attach_g2(TR, tables, "학습 프레임")
+    attach_g2(PR, tables, "예측 프레임")
+    return {**cfg, "extra": list(cfg["extra"]) + G2_FEATS, "extra_src": {**cfg["extra_src"], **src}, "extra_kind": {**cfg["extra_kind"], **G2_KINDS}}

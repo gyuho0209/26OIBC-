@@ -132,7 +132,7 @@ python src/fetch_gfs.py --verify    # 접속 없이 저장본 점검, manifest.c
 - 다시 받기 대조는 같은 날 표본 73개뿐이다 (12:18~12:20에 받은 표본과 전체 다운로드의 SHA256이 모두 같음). 날짜를 두고 다시 받아 본 적은 없다.
 - AWS 안내에서 보관 기간을 약속하는 문구를 찾지 못했다.
 - GFS v16.4.0의 시행 여부를 확인하지 못했다. 시행됐다면 평가 구간과 겹칠 수 있다 (PLAN 8장 d).
-- `fetch_gfs.py`와 G1의 `train_final.py`는 Windows 전원 확인을 쓰므로, 코드상 Windows 밖에서는 끝까지 돌지 않는다 (실행해 확인하지는 않았다).
+- `fetch_gfs.py`의 받기 단계는 Windows 전원 확인(`ctypes.windll`)을 바로 쓰므로, 코드상 Windows 밖에서는 돌지 않는다 (실행해 확인하지는 않았다). G1의 `train_final.py`는 전원 상태를 알 수 없으면 경고만 출력하고 계속한다 (3절 `--with-fx`).
 
 ## 2. 데이터 배치
 
@@ -181,7 +181,7 @@ data/raw/
 `--with-fx`는 앞 단계 뒤에 cs+F1 `train_final`, `make_dg_submission`, 두 폴더 검증기 2종을 더 실행하고, SHA256 비교에 2개 폴더를 더한다. 단계 번호는 `--with-cs`가 있으면 8~10, 없으면 5~7이다. 기본 실행과 `--with-cs`는 바뀌지 않는다 (인자 조합 6가지 `--dry-run` 출력 바이트 동일, 2026-11-03 확인).
 
 - `e4cs5_mirror`·`e4cs5_mirror_dg`가 필요하다. F1의 `make_dg_submission`이 새로 계산한 s·t̄가 [DG-final]과 같은지 이 두 폴더(이름 고정)로 확인하기 때문이다. 폴더가 없고 이번 실행에서 그 이름으로 만들지도 않으면 `run_all.py`가 학습 전에 멈추므로, 새 PC에서는 `--with-cs`를 함께 준다.
-- F1 경로의 `train_final.py`는 전원 연결을 확인하고, 학습 중 전원이 끊기면 중단하며, 가용성 검사 경고가 있어도 멈춘다. 전원 상태를 알 수 없어도 멈추므로, 코드상 Windows 밖에서는 이 경로를 끝까지 실행할 수 없다 (실행해 확인하지는 않았다).
+- F1 경로의 `train_final.py`는 배터리로 확인되면 학습 전·학습 중 모두 멈추고(학습 중이면 종료 코드 3), 가용성 검사 경고가 있어도 멈춘다. 전원 상태를 알 수 없으면(Windows 밖 등) 경고만 출력하고 계속한다. Windows 밖에서 이 경로를 실제로 실행해 확인하지는 않았다.
 - 이미 만든 PC에서 다시 확인하려면 `--name`, `--dg-name`, `--fx-name`, `--fx-dg-name`에 새 이름을 준다. 기존 `e4cs5_mirror`·`e4cs5_mirror_dg`를 읽으므로 `--with-cs`는 없어도 된다.
 
 `--with-gfs`는 입력 확인 뒤, 전처리 전에 GFS를 받아 점검하고, 맨 뒤에 cs+F1+G1 `train_final`, `make_dg_submission`, 두 폴더 검증기 2종을 더 실행하고, SHA256 비교에 2개 폴더를 더한다. 자세한 내용은 아래 "G1 경로"에 있다. 기본·`--with-cs`·`--with-fx` 경로는 바뀌지 않는다 (아래 "G1 경로"의 `--dry-run` 비교).

@@ -20,6 +20,8 @@
   이 경로는 학습 중 전원 끊김으로 중단하고, 가용성 경고가 있어도 멈추며, 보고서는 outputs/availability_report_<이름>.csv에 쓴다.
   키가 없으면 기존 경로와 같다 (src/diag_frame_hash.py로 확인).
 - cfg에 "gfs": "G1"도 있을 때만 (config/csfxg_cfg.json): [GFS] GFS 피처 6개를 더 붙인다. 생성 시각은 src/gfs_features.py 머리말. 받아 둔 저장본만 읽는다.
+- cfg "gfs": "G2"이면 (config/csfxg2_cfg.json): G1 6개 뒤에 [G2] 권역 청천 비율 6개를 더 붙인다. 생성 시각은 같은 머리말.
+- 전원 (cfg "fx"가 있는 경로, 2026-11-03 사용자 지시): 배터리로 확인되면 학습 전·학습 중 모두 멈춘다. 전원 상태를 알 수 없으면(Windows 밖 등) 경고만 출력하고 계속한다.
 출력: outputs/submissions/<이름>/{composition.csv, forecast.csv} (검사 통과 시만),
       data/processed/test_pred_sites_<이름>.parquet (발전소별 예측, 구성 최적화용),
       outputs/submission_log.csv 에 한 줄 기록 (생성 기록. 실제 리더보드 제출 여부와 별개)
@@ -48,18 +50,32 @@ def test_frames(sites: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
 def fx_cfg(cfg: dict, TR: dict, PR: dict, sites: pd.DataFrame) -> dict:
     """cfg "fx": "F1"일 때만 호출. [FX] 검증과 같은 함수로 새 열을 TR[17]·PR[17]에 붙이고 원천 시각·종류를 등록한 cfg를 돌려준다.
     새 열 생성 시각: 전일 17시 이전 발행 예보만 (src/cv3_fx.py 문서). 원천 시각은 학습·평가 구간 칸에서 계산한 최댓값.
-    cfg에 "gfs": "G1"도 있으면 [GFS] 검증과 같은 함수로 GFS 열을 더 붙인다 (원천 시각 −665분, src/gfs_features.py 문서)."""
+    cfg에 "gfs": "G1"도 있으면 [GFS] 검증과 같은 함수로 GFS 열을 더 붙인다 (원천 시각 −665분, src/gfs_features.py 문서).
+    "gfs": "G2"이면 그 뒤에 [G2] 검증과 같은 함수로 권역 열을 더 붙인다 (같은 원천 시각)."""
     import leakcheck as LC
     from cv3_fx import attach_fx, make_cfg, FX_FEATS
     base = {k: v for k, v in make_cfg({}).items() if k not in ("extra", "extra_src", "extra_kind")}
-    if cfg != {**base, "fx": "F1", **({"gfs": "G1"} if "gfs" in cfg else {})}:
-        sys.exit(f"[중단] F1 cfg가 [FX]·[GFS]와 다름: {cfg}")
+    gfs = cfg.get("gfs")
+    if gfs not in (None, "G1", "G2") or cfg != {**base, "fx": "F1", **({"gfs": gfs} if gfs else {})}:
+        sys.exit(f"[중단] F1 cfg가 [FX]·[GFS]·[G2]와 다름: {cfg}")
     tr, te = attach_fx(TR, "train", sites), attach_fx(PR, "test", sites)
     out = make_cfg({k: LC.mx(tr[k], te[k]) for k in FX_FEATS})
-    if "gfs" in cfg:
-        from gfs_features import add_to_cfg
+    if gfs:
+        from gfs_features import add_to_cfg, add_g2_to_cfg
         out = add_to_cfg(out, TR, PR)
+        if gfs == "G2":
+            out = add_g2_to_cfg(out, TR, PR)
     return out
+
+
+def power_gate(state: bool | None) -> str:
+    """전원 판단 (on_ac_power 값 → 동작). 배터리로 확인되면 멈춤, 알 수 없으면 경고만, 연결이면 진행."""
+    return {True: "진행", False: "멈춤", None: "경고"}[state]
+
+
+def power_watch(state_fn):
+    """학습 중 감시(cv3_fx.start_watchdog의 check)용. True가 아니면 프로세스를 끝내므로, 배터리로 확인될 때만 False를 돌려준다."""
+    return lambda: power_gate(state_fn()) != "멈춤"
 
 
 def main() -> None:
@@ -111,9 +127,12 @@ def main() -> None:
     if cfg.get("fx"):                                 # F1 피처 ([FX]). 키가 없으면 이 블록은 실행되지 않아 기존 경로 그대로
         from cv3_blend_seedsets import on_ac_power, power_str
         from cv3_fx import start_watchdog
-        if on_ac_power() is not True:
+        gate = power_gate(on_ac_power())
+        if gate == "멈춤":
             sys.exit(f"[중단] 전원 상태: {power_str()} → 학습하지 않음")
-        start_watchdog()                              # 학습 중 전원이 끊기면 종료 코드 3으로 중단
+        if gate == "경고":
+            print("[경고] 전원 상태를 알 수 없음 (Windows 밖 등) → 확인 없이 계속한다", flush=True)
+        start_watchdog(check=power_watch(on_ac_power))  # 학습 중 배터리로 확인되면 종료 코드 3으로 중단
         cfg = fx_cfg(cfg, TR, PR, sites)
         print(f"F1 피처 부착: 피처 {len(P.feats_for(cfg))}개, 새 열 원천 시각 최댓값 {max(cfg['extra_src'].values())}분", flush=True)
         av_kw = {"out": os.path.join(P.ROOT, "outputs", f"availability_report_{a.name}.csv")}
