@@ -5,7 +5,7 @@
 새 폴더 시험 (2026-10-22): 로컬 `git clone`(a169bf7) + 배포 zip의 `handover 2/01_participant_dataset/` 내용을 `data/raw/`에 풂 + 새 `.venv`(`py -3.13`, requirements.txt 그대로) → `python src/run_all.py` 종료 코드 0, 27분 51초(preprocess 17초, train_final 25분 50초, make_dg_submission 1분 40초, 검증기 4회 각 1초 미만), 제출 파일 4개 SHA256(원본·LF) 모두 기존과 같음, forecast_kwh 최대 절대 차이 0.
 새 폴더 시험 cs 포함 (2026-10-23, 무인 실행): 로컬 `git clone`(a53dd74) + 같은 data/raw(해시 10/10) + 새 `.venv`(버전 9/9 일치) → `python src/run_all.py --with-cs` 종료 코드 0, 57분 58초(preprocess 18초, E4 train_final 25분 53초, DG 1분 51초, cs train_final 27분 56초, cs DG 1분 51초, 검증기 8회 각 1초 미만), 제출 파일 4개 폴더 8개 SHA256(원본 기준) 모두 원래 저장소와 같음, forecast_kwh 최대 절대 차이 0 (`outputs/report_repro_cs_20261023.md`).
 `--with-fx` (2026-11-03 추가): 코드와 이 문서만 더했고 `--dry-run`까지만 확인했다. **이 경로의 재현 실행은 아직 하지 않았다.** 아래 F1 기대 해시는 2026-11-02에 `train_final.py`·`make_dg_submission.py`를 직접 실행해 만든 파일(리더보드 5회차 제출)의 값이다.
-G1 (`e4csfxg5_*`, 2026-11-03 생성): **`run_all.py`에 G1 경로와 GFS 다운로드 단계는 아직 없다.** 지금은 3절 "G1 경로"의 명령을 손으로 실행해야 한다. G1은 외부 데이터 NOAA GFS를 쓴다 (1절). G1 제출 파일은 한 번 만들었고, 다시 만들어 해시를 대조하지는 않았다.
+G1 (`e4csfxg5_*`, 2026-11-03 생성): **`run_all.py`에 G1 경로와 GFS 다운로드 단계는 아직 없다.** 지금은 3절 "G1 경로"의 명령을 손으로 실행해야 한다. G1은 외부 데이터 NOAA GFS를 쓴다 (1절). G1 제출 파일은 한 번 만들었고, 다시 만들어 해시를 대조하지는 않았다. (→ 2026-11-03 G1이 리더보드 최고점이 되어 11/23 전에 `run_all` 경로 추가와 재현 확인이 필요하다)
 
 | 제출 폴더 | 내용 |
 |---|---|
@@ -16,7 +16,7 @@ G1 (`e4csfxg5_*`, 2026-11-03 생성): **`run_all.py`에 G1 경로와 GFS 다운�
 | `e4csfx5_mirror` (`--with-fx`) | cs 설정에 [FX] F1 피처 67개를 더한 모델(피처 151개, `config/csfx_cfg.json`, `"fx": "F1"`). 시드 5개 중앙값, 구성 mirror (2026-11-02 생성) |
 | `e4csfx5_mirror_dg` (`--with-fx`) | `e4csfx5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 리더보드 5회차 제출 파일 |
 | `e4csfxg5_mirror` (G1, `run_all` 경로 없음) | `e4csfx5_mirror` 설정에 GFS 피처 6개를 더한 모델(피처 157개, `config/csfxg_cfg.json`, `"gfs": "G1"`). 시드 5개 중앙값, 구성 mirror (2026-11-03 생성) |
-| `e4csfxg5_mirror_dg` (G1, `run_all` 경로 없음) | `e4csfxg5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 이 기록을 쓴 2026-11-03 기준 미제출 |
+| `e4csfxg5_mirror_dg` (G1, `run_all` 경로 없음) | `e4csfxg5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 이 기록을 쓴 2026-11-03 기준 미제출 (→ 2026-11-03 19:03 리더보드 6회차 제출, S 6,454,669,672. 현재 최고점·운영 모델) |
 
 ## 1. 환경
 
@@ -67,6 +67,8 @@ $env:PYTHONIOENCODING = "utf-8"          # 한글 출력 인코딩 오류 방지
 G1 피처 6개(`gfs_sw`, `gfs_sw_lead1`, `gfs_sw_day`, `gfs_sw_dmax`, `gfs_sw_dmin`, `gfs_kt`)의 재료인 지표면 하향 단파복사(DSWRF) 예보다. 대회 제공 데이터가 아니다. 공지 확인 목록 8개와 확인 과정은 `docs/PLAN_gfs_20261103.md` 5장·8장·9-9에 있다.
 
 **`run_all.py`에는 G1 경로와 GFS 다운로드 단계가 아직 없다.** 아래 받는 방법과 3절 "G1 경로"를 손으로 실행한다.
+
+**기록 시각 (2026-11-03):** 이 절을 포함한 GFS 기록은 G1 제출(리더보드 6회차, 19:03) 전인 18:08:36에 작업 트리에 저장했지만, **저장소 커밋은 제출 뒤인 19:19:11(`2c625d5`)이다. 커밋이 제출보다 16분 늦었다.** 18:08은 파일 수정 시각이고, 저장소 기록으로 남은 시각은 커밋 시각이다. `2c625d5`의 내용은 18:08 저장본 그대로이고, 이 문단과 제출 표시는 뒤 커밋에서 더했다.
 
 **출처**
 
