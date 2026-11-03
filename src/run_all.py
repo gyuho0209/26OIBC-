@@ -6,6 +6,7 @@
     python src/run_all.py --with-cs                         # 위 기본 단계 + 청천 기준 목표(cs) 2종 (e4cs5_mirror, e4cs5_mirror_dg)
     python src/run_all.py --with-cs --with-fx               # 위 + cs+F1 2종 (e4csfx5_mirror, e4csfx5_mirror_dg)
     python src/run_all.py --with-cs --with-gfs              # 기본·cs + GFS 받기 + cs+F1+G1 2종 (e4csfxg5_mirror, e4csfxg5_mirror_dg). --with-fx와 함께 줘도 된다
+    python src/run_all.py --with-cs --with-g2               # 기본·cs + GFS 받기 + cs+F1+G2 2종 (e4csfxgr5_mirror, e4csfxgr5_mirror_dg). --with-gfs와 함께 줘도 된다
 
 절차·소요 시간·기대 SHA256: docs/REPRODUCE.md. 데이터는 data/raw/ 에 배포 파일 그대로 둔다 (읽기만).
 0) 입력 확인: data/raw 배포 파일, config/ 설정 사본 원본 SHA256 (.gitattributes로 바이트 보존).
@@ -43,6 +44,13 @@
        --seeds 7,42,123,2024,31337   (F1 경로와 같이 전원 연결을 확인한다)
 12) python src/make_dg_submission.py --src <G1 이름> --name <G1+DG 이름>
 13) 두 G1 폴더마다 검증기 2종 → SHA256 비교에 2개 폴더 추가 (기대 해시는 2026-11-03 생성 파일)
+--with-g2: --with-gfs와 같은 방식이다. 0)에서 config/csfxg2_cfg.json 원본 SHA256과 e4ens5_mirror·e4cs5_mirror·e4cs5_mirror_dg를 확인한다 (G2의 DG 단계도 같은
+   폴더를 고정 이름으로 읽는다. G1 폴더는 읽지 않아 --with-gfs는 없어도 된다). 입력 확인 뒤 전처리 전에 0a)~0c)(GFS 받기·점검·manifest 대조)를 실행한다.
+   --with-gfs와 함께 주면 0a)~0c)는 한 번만 실행한다. 기본 단계(앞의 --with-cs·--with-fx·--with-gfs 단계까지) 뒤에 (번호는 앞 단계 수에 따라 5~7, 8~10, 11~13 또는 14~16)
+14) python src/train_final.py --name <G2 이름> --cfg config/csfxg2_cfg.json --composition data/processed/composition_mirror.csv
+       --seeds 7,42,123,2024,31337   (F1 경로와 같이 배터리로 확인되면 train_final이 멈춘다. 상태를 알 수 없으면 경고만 내고 계속한다)
+15) python src/make_dg_submission.py --src <G2 이름> --name <G2+DG 이름>
+16) 두 G2 폴더마다 검증기 2종 → SHA256 비교에 2개 폴더 추가 (기대 해시는 2026-11-03 생성 파일)
 단계가 실패하면(종료 코드 ≠ 0) 그 자리에서 멈춘다. 종료 코드: 0 = 모두 통과·해시 일치, 1 = 단계 실패, 3 = 해시 다름.
 """
 from __future__ import annotations
@@ -71,13 +79,17 @@ FX_NEEDS = ("e4cs5_mirror", "e4cs5_mirror_dg")
 # --with-gfs에서만 확인하는 config/ 원본 (복사하지 않고 config/에서 바로 읽음). LF로 저장돼 있어 두 해시가 같다
 CONFIG_GFS = {"csfxg_cfg.json": ("754CB910B627190E5341844F4A63D66EF50BA15ACB16055D0795BA9FE30CDBFF",
                                  "754CB910B627190E5341844F4A63D66EF50BA15ACB16055D0795BA9FE30CDBFF")}
-# G1의 DG 단계가 고정 이름으로 읽는 폴더 → 읽는 곳
+# --with-g2에서만 확인하는 config/ 원본 (복사하지 않고 config/에서 바로 읽음). LF로 저장돼 있어 두 해시가 같다
+CONFIG_G2 = {"csfxg2_cfg.json": ("29DD7E6489BB5BB8F2EEE6F09696477AC747D2ACB5AF7A06FA440D6223BA89E4",
+                                 "29DD7E6489BB5BB8F2EEE6F09696477AC747D2ACB5AF7A06FA440D6223BA89E4")}
+# G1·G2의 DG 단계가 고정 이름으로 읽는 폴더 → 읽는 곳 (G2도 같은 폴더를 읽는다)
 GFS_NEEDS = {"e4ens5_mirror": "selftest", "e4cs5_mirror": "[DG-final] 확인", "e4cs5_mirror_dg": "[DG-final] 확인"}
 # fetch_gfs.py --verify가 쓰는 파일. 줄바꿈을 LF로 고정해 쓰므로 OS와 관계없이 원본 해시로 비교한다 (gfs_features.MANIFEST_SHA256과 같은 값)
 GFS_MANIFEST = os.path.join(ROOT, "data", "external", "gfs", "manifest.csv")
 GFS_MANIFEST_SHA256 = "55449808E53C1A519128B6B0F99D3A8BF1580E6A40A60E10F426EEF14B779673"
 # 2026-10-05·10-11 생성한 제출 파일 (e4ens5_mirror, e4ens5_mirror_dg), 2026-10-23 cs 2종 (e4cs5_mirror, e4cs5_mirror_dg),
-# 2026-11-02 F1 2종 (e4csfx5_mirror, e4csfx5_mirror_dg), 2026-11-03 G1 2종 (e4csfxg5_mirror, e4csfxg5_mirror_dg). Windows 11, docs/REPRODUCE.md
+# 2026-11-02 F1 2종 (e4csfx5_mirror, e4csfx5_mirror_dg), 2026-11-03 G1 2종 (e4csfxg5_mirror, e4csfxg5_mirror_dg),
+# 2026-11-03 G2 2종 (e4csfxgr5_mirror, e4csfxgr5_mirror_dg). Windows 11, docs/REPRODUCE.md
 EXPECTED_OS = "Windows"                              # 기대 해시를 만든 OS (platform.system() 값)
 EXPECTED = {("E4", "forecast"): ("E962C6AD12658E4BE6B27DC58481D42EC02A68B982AE3D83573851421788ED1D",
                                  "031DEA44DC7AD02C5197A243BD32E3ECF15C13FEF05436778C69134543B47160"),
@@ -102,7 +114,13 @@ EXPECTED = {("E4", "forecast"): ("E962C6AD12658E4BE6B27DC58481D42EC02A68B982AE3D
             ("FXG", "composition"): CONFIG["composition_mirror.csv"],
             ("FXGDG", "forecast"): ("BAC0FFF0EC5FA962D0AB51776E19FFCDD5209C68EA4AE25B67BD25620660C856",
                                     "ECBBC40EFB52D08ADB319CE6B3C20D39CB8393528DEFF1884A98118640CA0D1F"),
-            ("FXGDG", "composition"): CONFIG["composition_mirror.csv"]}
+            ("FXGDG", "composition"): CONFIG["composition_mirror.csv"],
+            ("FXGR", "forecast"): ("6D58DBACF8D0F6D907FE8A18158678E783D20377539BF79368259B999CFACC0D",
+                                   "6CE0DF4DB8174B3E1C9FD39F07877B56739A4F35B246F5667AFFB1D2986ECCED"),
+            ("FXGR", "composition"): CONFIG["composition_mirror.csv"],
+            ("FXGRDG", "forecast"): ("36810B43013421C485106A3ED6804E1B98A01985ADB9F6D238DE89C3CD118D1C",
+                                     "B204C1F497BF62BEA88CBCEB7E0AAA0B9F9C027191E710DD7E8B14287ABFBC18"),
+            ("FXGRDG", "composition"): CONFIG["composition_mirror.csv"]}
 
 
 def hashes(path: str) -> tuple[str, str]:
@@ -119,7 +137,7 @@ def fmt(sec: float) -> str:
     return f"{int(sec // 60)}분 {int(sec % 60):02d}초"
 
 
-def check_inputs(dry: bool, with_cs: bool = False, with_fx: bool = False, with_gfs: bool = False) -> None:
+def check_inputs(dry: bool, with_cs: bool = False, with_fx: bool = False, with_gfs: bool = False, with_g2: bool = False) -> None:
     miss = [f for f in RAW_FILES if not os.path.exists(os.path.join(RAW, f))]
     if miss:
         sys.exit(f"[중단] data/raw 배포 파일 없음: {miss}")
@@ -138,7 +156,8 @@ def check_inputs(dry: bool, with_cs: bool = False, with_fx: bool = False, with_g
             shutil.copyfile(src, dst)
             print(f"  config/{name} → data/processed/{name} 복사")
     print(f"  data/raw 배포 파일 {len(RAW_FILES)}개 있음, config/ 사본 2개 원본 SHA256 일치", flush=True)
-    for flag, table, opt in ((with_cs, CONFIG_CS, "--with-cs"), (with_fx, CONFIG_FX, "--with-fx"), (with_gfs, CONFIG_GFS, "--with-gfs")):
+    for flag, table, opt in ((with_cs, CONFIG_CS, "--with-cs"), (with_fx, CONFIG_FX, "--with-fx"), (with_gfs, CONFIG_GFS, "--with-gfs"),
+                              (with_g2, CONFIG_G2, "--with-g2")):
         if not flag:
             continue
         for name, want in table.items():
@@ -156,13 +175,13 @@ def check_fx_needs(made: set) -> None:
     print(f"  {'·'.join(FX_NEEDS)}: " + ("이번 실행에서 생성" if set(FX_NEEDS) <= made else "있음") + " (--with-fx, [DG-final] 확인용)", flush=True)
 
 
-def check_gfs_needs(made: set) -> None:
-    """--with-gfs: G1 DG 단계가 고정 이름으로 읽는 폴더가 있거나 이번 실행에서 그 이름으로 만들어지는지 학습 전에 확인한다."""
+def check_gfs_needs(made: set, opt: str = "--with-gfs") -> None:
+    """--with-gfs·--with-g2: G1·G2 DG 단계가 고정 이름으로 읽는 폴더가 있거나 이번 실행에서 그 이름으로 만들어지는지 학습 전에 확인한다."""
     miss = [n for n in GFS_NEEDS if n not in made and not os.path.exists(os.path.join(SUB, n, "forecast.csv"))]
     if miss:
-        sys.exit(f"[중단] --with-gfs의 DG 단계가 읽는 폴더 없음: {miss} → --with-cs를 함께 주고 --name·--cs-name·--cs-dg-name은 기본값으로 둔다")
+        sys.exit(f"[중단] {opt}의 DG 단계가 읽는 폴더 없음: {miss} → --with-cs를 함께 주고 --name·--cs-name·--cs-dg-name은 기본값으로 둔다")
     for n, why in GFS_NEEDS.items():
-        print(f"  {n}: {'이번 실행에서 생성' if n in made else '있음'} (--with-gfs, {why}용)", flush=True)
+        print(f"  {n}: {'이번 실행에서 생성' if n in made else '있음'} ({opt}, {why}용)", flush=True)
 
 
 def check_manifest(dry: bool, times: list) -> None:
@@ -210,7 +229,7 @@ def check_steps(step: str, folders: list[str], dry: bool, times: list) -> None:
 
 
 def compare(names: dict) -> bool:
-    made = "2026-10-05·10-11" + ("·10-23" if "CS" in names else "") + ("·11-02" if "FX" in names else "") + ("·11-03" if "FXG" in names else "")
+    made = "2026-10-05·10-11" + ("·10-23" if "CS" in names else "") + ("·11-02" if "FX" in names else "") + ("·11-03" if "FXG" in names or "FXGR" in names else "")
     print(f"\n=== SHA256 비교 (기대값 = {made} {EXPECTED_OS}에서 생성한 제출 파일) ===")
     raw_mode = same_os()
     if raw_mode:
@@ -246,6 +265,9 @@ def main() -> int:
     ap.add_argument("--with-gfs", action="store_true", help="GFS 받기·점검 후 위 단계 뒤에 cs+F1+G1 제출 2종도 생성·비교. e4ens5_mirror·e4cs5_mirror·e4cs5_mirror_dg 필요")
     ap.add_argument("--gfs-name", default="e4csfxg5_mirror", help="cs+F1+G1 제출 폴더 이름 (--with-gfs)")
     ap.add_argument("--gfs-dg-name", default="e4csfxg5_mirror_dg", help="cs+F1+G1+DG 제출 폴더 이름 (--with-gfs)")
+    ap.add_argument("--with-g2", action="store_true", help="GFS 받기·점검 후 위 단계 뒤에 cs+F1+G2 제출 2종도 생성·비교. e4ens5_mirror·e4cs5_mirror·e4cs5_mirror_dg 필요")
+    ap.add_argument("--g2-name", default="e4csfxgr5_mirror", help="cs+F1+G2 제출 폴더 이름 (--with-g2)")
+    ap.add_argument("--g2-dg-name", default="e4csfxgr5_mirror_dg", help="cs+F1+G2+DG 제출 폴더 이름 (--with-g2)")
     a = ap.parse_args()
     names = {"E4": a.name, "DG": a.dg_name}
     extra = ""
@@ -258,19 +280,23 @@ def main() -> int:
     if a.with_gfs:
         names.update(FXG=a.gfs_name, FXGDG=a.gfs_dg_name)
         extra += f", cs+F1+G1 {a.gfs_name}, cs+F1+G1+DG {a.gfs_dg_name}"
+    if a.with_g2:
+        names.update(FXGR=a.g2_name, FXGRDG=a.g2_dg_name)
+        extra += f", cs+F1+G2 {a.g2_name}, cs+F1+G2+DG {a.g2_dg_name}"
     print(f"재현 실행: E4 {a.name}, DG {a.dg_name}{extra}, 시드 {SEEDS} | Python {sys.version.split()[0]}", flush=True)
     for n in names.values():
         if os.path.exists(os.path.join(SUB, n)) and not a.dry_run:
             sys.exit(f"[중단] 출력 폴더가 이미 있음 (덮어쓰지 않음): outputs/submissions/{n} → 다른 이름을 --name·--dg-name으로")
 
     print("\n== 0) 입력 확인 ==", flush=True)
-    check_inputs(a.dry_run, a.with_cs, a.with_fx, a.with_gfs)
+    check_inputs(a.dry_run, a.with_cs, a.with_fx, a.with_gfs, a.with_g2)
     if a.with_fx:
         check_fx_needs({a.cs_name, a.cs_dg_name} if a.with_cs else set())
-    if a.with_gfs:
-        check_gfs_needs({a.name, a.dg_name} | ({a.cs_name, a.cs_dg_name} if a.with_cs else set()))
+    if a.with_gfs or a.with_g2:
+        check_gfs_needs({a.name, a.dg_name} | ({a.cs_name, a.cs_dg_name} if a.with_cs else set()),
+                        "·".join(o for o, f in (("--with-gfs", a.with_gfs), ("--with-g2", a.with_g2)) if f))
     times: list = []
-    if a.with_gfs:                                   # 받기 실패·해시 불일치를 학습 전에 잡는다. 출력 폴더가 생기기 전이라 같은 명령으로 다시 시작할 수 있다
+    if a.with_gfs or a.with_g2:                      # 받기 실패·해시 불일치를 학습 전에 잡는다. 출력 폴더가 생기기 전이라 같은 명령으로 다시 시작할 수 있다. 둘 다 주면 한 번만
         run_step("0a) GFS 받기 fetch_gfs (이미 받은 실행은 건너뜀)", ["src/fetch_gfs.py"], a.dry_run, times)
         run_step("0b) GFS 저장본 점검 fetch_gfs --verify", ["src/fetch_gfs.py", "--verify"], a.dry_run, times)
         check_manifest(a.dry_run, times)
@@ -309,6 +335,15 @@ def main() -> int:
         run_step(f"{n + 1}) G1 [DG] 후처리 make_dg_submission", ["src/make_dg_submission.py", "--src", a.gfs_name,
                                                               "--name", a.gfs_dg_name], a.dry_run, times)
         check_steps(str(n + 2), [a.gfs_name, a.gfs_dg_name], a.dry_run, times)
+    if a.with_g2:
+        n = 5 + (3 if a.with_cs else 0) + (3 if a.with_fx else 0) + (3 if a.with_gfs else 0)
+        run_step(f"{n}) cs+F1+G2 전체 기간 재학습·평가 구간 예측 train_final",
+                 ["src/train_final.py", "--name", a.g2_name, "--cfg", "config/csfxg2_cfg.json",
+                  "--composition", "data/processed/composition_mirror.csv", "--seeds", SEEDS, "--local-s", "NA(run_all)"],
+                 a.dry_run, times)
+        run_step(f"{n + 1}) G2 [DG] 후처리 make_dg_submission", ["src/make_dg_submission.py", "--src", a.g2_name,
+                                                              "--name", a.g2_dg_name], a.dry_run, times)
+        check_steps(str(n + 2), [a.g2_name, a.g2_dg_name], a.dry_run, times)
     if a.dry_run:
         return 0
     summary(times)
