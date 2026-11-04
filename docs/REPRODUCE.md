@@ -21,6 +21,8 @@ G2 (`e4csfxgr5_*`, 2026-11-03 생성, 이 기록을 쓴 2026-11-04 기준 **미�
 | `e4csfxgr5_mirror` (`--with-g2`) | `e4csfxg5_mirror` 설정에 권역 청천 비율 피처 6개를 더한 모델(피처 163개, `config/csfxg2_cfg.json`, `"gfs": "G2"`). 시드 5개 중앙값, 구성 mirror (2026-11-03 생성) |
 | `e4csfxgr5_mirror_dg` (`--with-g2`) | `e4csfxgr5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 이 기록을 쓴 2026-11-04 기준 미제출 (→ 정정: 2026-11-04 04:52 리더보드 7회차 제출, S 6,457,043,299. 현재 최고점) |
 
+제출하지 않은 실험(G3)은 문서 끝 "부록: 제출하지 않은 실험 (재현 대상 아님)"에 있고, 이 표와 5절 해시 표에는 넣지 않았다.
+
 ## 1. 환경
 
 - Python **3.13.7** (64-bit). 패키지는 `requirements.txt`에 실제 설치 버전으로 고정했다 (pandas 3.0.6, numpy 2.5.3, pyarrow 25.0.1, lightgbm 4.7.0 등).
@@ -446,3 +448,148 @@ G2 2종의 원본·LF 해시는 2026-11-04 `outputs/submissions`의 실제 파�
 - 예측 시점은 대상일 전일 17:00 KST다. 모든 피처의 원천 시각과 원천 종류를 `train_predict`가 학습 전에 검사한다 (`src/leakcheck.py`).
 - 평가 구간 `data/raw/smp.csv`는 SMP 값을 쓰지 않는다. 검증기가 채점 시각 목록(`ts`)을 만들 때만 읽는다. 학습 가중치에는 `train/smp.csv`만 쓴다.
 - [DG]의 s·t̄는 학습 구간(ts ≤ 2025-06-01 00:00)의 실적과 A 실측 운량만으로 계산한 고정값이다. 평가 구간 실측·실적은 쓰지 않는다.
+
+## 부록: 제출하지 않은 실험 (재현 대상 아님)
+
+**G3 (`e4csfxgv5_*`): 미제출, 판정 차이 없음 (2026-11-04).** 근거(세션 1 보고): 2026-11-04 판정 v2 **차이 없음(유지)**, A +0.542M(백만 원), 4칸 모두 W 증가, fold 가드 위반 없음. [G3] 규칙(`CLAUDE.md`)에 따라 판정이 차이 없음(유지)이면 제출하지 않으므로 **제출 파일은 만들지 않았다.** 그래서 아래 "(제출 파일 생성 뒤 기록)" 칸은 제출 파일이 없어 **채우지 않은 채 비어 있다**(채울 값이 생기지 않는다). **이 부록은 재현 대상이 아니다.** `run_all.py`에도 G3 경로가 없고, 위 1~8절의 제출 폴더·해시 표에도 G3는 없다. 전운량 받기(`fetch_gfs_vars.py`)와 그 manifest 해시는 다운로드를 실제로 했으므로 기록으로 남긴다. 아래 글은 G3를 제출하려고 쓴 초안을 그대로 옮긴 것이고, "초안"·"이 기록을 쓴 시점" 같은 표현은 2026-11-04 학습 전 상태를 가리킨다. 아래 명령은 제출하지 않은 실험의 손 실행 예시일 뿐 재현 절차가 아니다.
+
+### G3 개요 (옮긴 머리 문단)
+
+G3 (`e4csfxgv5_*`, **초안**, 2026-11-04 20:47 규칙 고정, 이 기록을 쓴 시점 기준 다운로드·학습·제출 파일 없음 (→ 2026-11-04 전운량 다운로드·`--verify` 완료, 이 부록의 "G3 전운량 피처"의 파일 해시. 학습·제출 파일은 아직 없음)): G2 피처 163개 뒤에 GFS 전운량(TCDC) 7개를 더한 모델이다(피처 170개). G1·G2와 달리 **새 다운로드가 필요하다.** 같은 GFS 실행·같은 파일에서 다른 변수(전운량)의 메시지를 받는다(`src/fetch_gfs_vars.py`, 이 부록의 "G3 전운량 피처"). **`run_all.py`에 G3 경로는 없다.** 이 부록의 "G3 경로 (손 실행)"의 명령을 손으로 실행한다. 새 manifest·config·제출 파일 해시 칸은 비어 있고, 다운로드와 제출 파일 생성 뒤에 채운다. G3 제출 파일은 아직 만들지 않았으므로 다시 만들어 해시를 대조한 적도 없다.
+
+| 제출 폴더 (만들지 않음) | 내용 |
+|---|---|
+| `e4csfxgv5_mirror` (G3, 초안) | `e4csfxgr5_mirror` 설정에 GFS 전운량 7개를 더한 모델(피처 170개, `config/csfxg3_cfg.json`, `"gfs": "G3"`). 시드 5개 중앙값, 구성 mirror. 이 기록을 쓴 시점 기준 생성 전 |
+| `e4csfxgv5_mirror_dg` (G3, 초안) | `e4csfxgv5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 이 기록을 쓴 시점 기준 생성·제출 전 |
+
+### G3 전운량 피처 (같은 GFS 실행, 새 다운로드)
+
+**상태: 초안이다.** 규칙은 `CLAUDE.md` [G3]이고(2026-11-04 20:47 고정), 이 절은 그 규칙과 `docs/PLAN_gfs_g3_idx_20261104.md`(`.idx` 6,672개·메시지 5개 확인)를 재현 절차 형식으로 옮겼다. 다운로드·학습을 하기 전에 쓴 글이라 **실측 값은 없고, 해시 칸은 비워 두었다.**
+
+G3는 G2 피처 163개 뒤에 전운량 7개를 더한 모델이다(피처 170개). G1·G2는 DSWRF 한 변수만 받았고, G3는 **같은 실행(D−1 00 UTC)의 같은 grib 파일에서 `TCDC:entire atmosphere` 평균 메시지를 따로 받는다.** 새 외부 소스는 아니고(같은 AWS 버킷·같은 NODD 이용 조건, 위 "외부 데이터: NOAA GFS DSWRF"의 출처·라이선스 표 그대로), 새 변수와 새 저장본이 늘어난다.
+
+피처 7개: `gfs_tcdc`, `gfs_tcdc_sudo`, `gfs_tcdc_gangwon`, `gfs_tcdc_chungcheong`, `gfs_tcdc_honam`, `gfs_tcdc_yeongnam`, `gfs_tcdc_jeju`.
+
+**값의 정의** (코드는 `gfs_features.tcdc_hour_grid`·`hourly_tcdc`)
+
+- **재료:** 대상일 전날 00 UTC 실행 f020~f035 16개의 `TCDC:entire atmosphere:a-b hour ave fcst` 한 줄. GRIB 번호 0.6.1, 제품 템플릿 4.8, 층 코드 10, 통계 평균, 구간 a = 6·⌊(f−1)/6⌋, b = f. 단위 %이고 변환하지 않는다.
+- **시간 평균:** 격자점마다 H(f) = n·A(f) − (n−1)·A(f−1), n = f − a를 계산하고(n = 1이면 H = A), 0~100으로 자른다. 대상일 ts의 시 h는 f = 15 + h다(G1의 DSWRF와 같은 규칙).
+- **영역 평균:** `gfs_tcdc`는 사각형 33~39°N·125~130°E 525점 단순 평균이고, 권역 열은 아래 G2 권역 표의 격자점 단순 평균이다(면적 가중 없음). 청천 일사로 나누지 않는다.
+- **쓰는 방식:** 한 시각에 모든 발전소가 같은 값이고 권역마다 별도 열이다. 발전소 좌표를 쓰지 않고, 발전소별로 권역을 고르는 코드·피처는 없다.
+- **원천 시각·종류:** −665분(G1과 같은 실행·같은 파일), `external_gfs`(청천 일사 계산이 없어 `solar_calc` 없음). NaN 위치는 `gfs_kt`와 같다(늦은 4일의 대상일, 실행 2021-03-23 이전 대상일, ts 6~20 밖의 시각).
+- **만들지 않는 것:** LCDC·MCDC·HCDC·TMP·SNOD, 순간값 경로, ts+1, 일 요약.
+- **코드·설정:** `src/gfs_features.py`의 `G3_FEATS`·`G3_REGION`, `config/csfxg3_cfg.json`(`cfg`가 `csfxg2_cfg.json`에서 `"gfs"` 값만 `"G3"`으로 다름). `gfs_features.G3_MANIFEST_SHA256`이 아래 새 manifest 해시와 같을 때만 저장본을 읽고, 다르면 G3 피처를 만들지 않는다.
+
+**권역 표.** G2와 같고 바꾸지 않는다(`gfs_features.G2_REGIONS`, 규칙 커밋 `da79ea3`의 `docs/PLAN_gfs_20261103.md` 10-2). 범위는 양 끝을 포함하고, 여섯 권역은 525점 중 257점을 쓰며 서로 겹치지 않는다.
+
+| 권역 | 행정구역 | 위도 (°N) | 경도 (°E) | 격자점 | 열 |
+|---|---|---|---|---|---|
+| 수도권 | 서울·인천·경기 | 37.0~38.25 | 126.25~127.5 | 36 | `gfs_tcdc_sudo` |
+| 강원 | 강원 | 37.25~38.5 | 127.75~129.25 | 42 | `gfs_tcdc_gangwon` |
+| 충청 | 대전·세종·충남·충북 | 36.25~36.75 / 37.0 | 126.0~128.0 / 127.75~128.0 | 27 + 2 = 29 | `gfs_tcdc_chungcheong` |
+| 호남 | 광주·전북·전남 | 34.25~36.0 | 126.0~127.75 | 64 | `gfs_tcdc_honam` |
+| 영남 | 부산·대구·울산·경북·경남 | 34.75~36.0 / 36.25~37.0 | 128.0~129.5 / 128.25~129.5 | 42 + 24 = 66 | `gfs_tcdc_yeongnam` |
+| 제주 | 제주 | 33.0~33.75 | 126.0~127.0 | 20 | `gfs_tcdc_jeju` |
+
+- **허용 근거:** G2와 같다. [공식, 게시판 공개 질문 답변 11/03]과 [공식, 1:1 문의 답변 10/28] (`docs/INQUIRY_20261011.md`).
+- **점검:** `gfs_features.check_regions`(겹침 없음, 점 수 합 257, 시·도청 소재지 17곳 일치)는 G2와 같다.
+
+**받는 방법**
+
+```powershell
+python src/fetch_gfs_vars.py --plan      # 접속 없이 계획만 출력
+python src/fetch_gfs_vars.py --limit 2   # 남은 실행 중 앞에서 2회만 (형식·속도 확인, 인터넷 필요)
+python src/fetch_gfs_vars.py             # 전체 받기. 끊기면 같은 명령으로 이어받는다 (인터넷 필요)
+python src/fetch_gfs_vars.py --verify    # 접속 없이 저장본 점검, manifest.csv 작성, SHA256 출력
+```
+
+| 항목 | 값 |
+|---|---|
+| 대상 실행 | G1과 같다: 매일 00 UTC, 2021-03-23 ~ 2026-05-30, 늦은 4일(2021-06-14, 2022-11-30, 2023-01-20, 2023-05-01) 제외 = 1,891회. 그 4일의 대상일은 NaN |
+| 예보 시간 | f020~f035 16개 |
+| 받는 방식 | `.idx`에서 `:TCDC:entire atmosphere:a-b hour ave fcst:` 줄(정확히 1줄)의 바이트 범위를 찾아 그 메시지만 HTTP Range로 받는다. 원본 GRIB는 저장하지 않는다. 주소와 접속 방식은 `fetch_gfs.py`와 같다(`http_get`·`order_runs`를 그대로 씀, `fetch_gfs.py`는 고치지 않음) |
+| 영역 | 33~39°N·125~130°E, 25×21 = 525점 (G1과 같다) |
+| 저장 | `data/external/gfs_vars/runs/YYYYMMDD.npz`(값 float32 + 메시지별 주소·바이트 범위·SHA256·Last-Modified·ETag·머리·저장 정밀도), `data/external/gfs_vars/manifest.csv`, `fetch.log`, `failures.jsonl`. `data/external/gfs/`는 건드리지 않는다. `data/`는 git에 없어 새 PC에서는 받아야 한다 |
+| 규모 | 메시지 30,256개, 요청 60,512회(메시지마다 `.idx` 1회 + 범위 1회). **실측 (2026-11-04, 세션 1 보고):** `--limit 2`로 2회(0.027 GB, 0.5분) 뒤 나머지 1,889회(25.592 GB, 52.0분, 8.20 MB/s, 동시 16개). 합계 25.619 GB, 약 52.5분, 실패 0회. 크기는 메시지 본문만이고 `.idx`는 포함하지 않았다. (사전 추정 25.8 GB·33분 안팎 중 용량은 맞았고 시간은 더 걸렸다.) |
+| 순서 | 먼저 `fetch_gfs.py`로 G1 저장본(`data/external/gfs/manifest.csv`)을 받아 둔다. `fetch_gfs_vars.py --verify`가 새 manifest의 URL·Last-Modified·ETag를 그 파일과 대조한다. 대조는 전체 실행이 다 받아진 뒤에만 하고, 그 파일이 없으면 종료 코드 4가 아니라 예외로 끝난다 |
+| 종료 코드 | 0 완료, 1 일부 실패(다시 실행하면 이어받음), 2 연속 실패로 중단, 3 전원 끊김, 4 저장본 점검 실패 |
+| 전원 | `fetch_gfs.py`와 같은 규칙: 배터리로 확인되면 멈추고, 상태를 알 수 없으면 경고 후 계속한다 |
+| 패키지 | 새 패키지 없음 |
+
+**받기 점검** (`CLAUDE.md` [G3]의 "받기 점검", 하나라도 어긋나면 학습하지 않는다. 순간값이나 다른 변수로 자동으로 바꾸지 않는다)
+
+- 메시지마다: `.idx` 줄이 정확히 1개이고 구간이 일치, 머리가 0.6.1·제품 템플릿 4.8·층 코드 10·통계 평균·격자 템플릿 3.0, 비트맵 없음, 차분 잡음 상한 11·e ≤ 1%p, 525점 결측 0, 값 0~100. 어긋나면 그 실행을 저장하지 않는다.
+- `--verify`: 접속 없이 저장본에서 다시 볼 수 있는 항목만 본다: 구간(`a-b`), GRIB 번호 0.6.1, 층 코드, 통계, 구간 길이, 11·e ≤ 1%p, NaN, 값 범위 0~100, 메시지 수(30,256), 그리고 새 manifest의 URL·`last_modified`·`etag`가 기존 `data/external/gfs/manifest.csv`의 같은 (run, f) 행과 모두 같은지. `.idx` 줄 개수, 제품 템플릿, 격자 템플릿, 비트맵은 저장본에 남지 않아 **받을 때만** 확인한다.
+- 참고(메시지 하나, 2026-11-04): 2026-05-30 f024 TCDC 평균 메시지는 저장 단위 0.1%p(E 0, D 1, 비트 폭 12), 비트맵 없음, 11·e = 0.55%p였다. **전수 결과 (2026-11-04 다운로드, 세션 1 보고):** 받는 중 실패 0회. 받을 때만 보는 항목(`.idx` 줄 개수, 제품·격자 템플릿, 비트맵)도 30,256개 메시지 모두 통과했다. 저장 정밀도는 전수 (E 0, D 1)이고 11·e = 0.55%p다.
+
+**공개 시각 근거 (−665분):** G1과 같은 실행·같은 grib 파일이다(위 "공개 시각 근거 (−665분)"). 새 manifest의 URL·Last-Modified·ETag가 기존 manifest와 같은지가 이 근거의 확인 항목이다.
+
+**파일 해시**
+
+- `data/external/gfs_vars/manifest.csv` SHA256 `AC2E009C783E83EBA51877383BE0D5ACFB686E646D1A73D6C95C7D1803854E48`, 저장 실행 **1,891회**, 30,256행(메시지별 주소·바이트 범위·SHA256·Last-Modified·ETag·E·D·비트 폭). LF로 저장돼 원본·LF 해시가 같다(csv 줄 끝 `
+`).
+- `data/external/gfs/manifest.csv`(G1 저장본) SHA256은 위 `55449808E53C1A51…` 그대로여야 한다.
+- 저장본 점검 (`--verify`, 종료 코드 0, 2026-11-04, 세션 1 보고): 완료 1,891회·없음 0회·NaN 있는 실행 0회, 평가 구간 365회 없음 0·NaN 0, 값 범위 0.000~100.000 %, 게시까지 8시간 초과 메시지 0개, 저장 정밀도 전수 (E 0, D 1) 30,256개(11·e 0.55%p), 기존 `data/external/gfs/manifest.csv`와 다른 행(URL·Last-Modified·ETag) 0개.
+- G3 입력 점검(학습 전, 세션 1 보고): 피처 163 → 170, 기준 열의 값·순서·dtype 모두 같음, 평가 구간 가용성 검사 OK 170·실패 0·경고 0.
+
+**한계**
+
+- 다운로드 전에 쓴 초안이다(→ 2026-11-04 다운로드 결과를 위 표와 파일 해시에 반영했다). 다시 받기 대조(날짜를 두고 받아 SHA256 비교)는 하지 않았다.
+- AWS 안내에서 보관 기간을 약속하는 문구를 찾지 못했다(G1과 같다). GFS v16.4.0 시행 여부를 확인하지 못한 점도 같다.
+- 저장 정밀도·단위·GRIB 번호는 메시지 하나(2026-05-30 f024)로만 확인했고, 단위 문자열은 메시지에 없다(WMO 코드표 번호 기준 %).
+
+**출처 표기 문구 (G3를 쓸 때 위 문구에 덧붙인다)**
+
+> G3 전운량 피처는 GFS TCDC(entire atmosphere) 6시간 평균을 시간 평균·사각형 평균·권역 평균으로 가공한 값이며, 원본 그대로의 NOAA 자료가 아니다. NOAA GFS was accessed on 2026-11-04 from https://registry.opendata.aws/noaa-gfs-bdp-pds.
+
+### G3 설정 파일 (옮긴 2절 줄)
+
+- `config/csfxg3_cfg.json` (G3 손 실행만, `run_all.py` 경로 없음): cfg가 `csfxg2_cfg.json`의 cfg에서 `"gfs"` 값만 `"G3"`으로 다른 파일. `data/processed/`로 복사하지 않고 `train_final.py --cfg config/csfxg3_cfg.json`으로 바로 읽는다. 원본 SHA256 (제출 파일 생성 뒤 기록).
+
+### G3 경로 (옮긴 3절)
+
+G3 경로 (손 실행, **초안, 재현 대상 아님**. `run_all.py`에 `--with-g3`는 없다):
+
+```powershell
+# 재현 대상 아님: 제출하지 않은 실험(G3, 판정 차이 없음)의 손 실행 예시
+& $py src\fetch_gfs.py                                                   # 0a) G1 GFS 저장본, 이미 받은 실행은 건너뜀 (1절)
+& $py src\fetch_gfs.py --verify                                          # 0b) 저장본 점검, manifest.csv 작성
+(Get-FileHash data\external\gfs\manifest.csv -Algorithm SHA256).Hash     # 0c) 55449808E53C1A519128B6B0F99D3A8BF1580E6A40A60E10F426EEF14B779673 이어야 한다
+& $py src\fetch_gfs_vars.py                                              # 0d) 전운량 받기 (인터넷 필요, 이 부록의 "G3 전운량 피처")
+& $py src\fetch_gfs_vars.py --verify                                     # 0e) 전운량 저장본 점검, manifest.csv 작성
+(Get-FileHash data\external\gfs_vars\manifest.csv -Algorithm SHA256).Hash   # 0f) AC2E009C783E83EBA51877383BE0D5ACFB686E646D1A73D6C95C7D1803854E48 이어야 한다
+# 1)~7) 위 기본·cs 경로
+& $py src\train_final.py --name e4csfxgv5_mirror --cfg config\csfxg3_cfg.json `
+    --composition data\processed\composition_mirror.csv `
+    --seeds 7,42,123,2024,31337                                          # 8) cs+F1+G2+G3 전체 기간 재학습 → 평가 구간 예측
+& $py src\make_dg_submission.py --src e4csfxgv5_mirror --name e4csfxgv5_mirror_dg   # 9) [DG] 후처리
+# 10) e4csfxgv5_mirror, e4csfxgv5_mirror_dg 폴더에 4)와 같은 검증기 2종 (check_submission.py, tools/official_validator.py)
+```
+
+- **필요한 폴더:** G1·G2 경로와 같다. `e4ens5_mirror`(`make_dg_submission.py` 끝의 `selftest.py`가 읽음)와 `e4cs5_mirror`·`e4cs5_mirror_dg`(새로 계산한 s·t̄가 [DG-final]과 같은지 확인)이고 이름이 고정이다. G1·G2·F1 폴더는 읽지 않는다.
+- **새 manifest 해시 반영:** `gfs_features.G3_MANIFEST_SHA256`이 0f)의 값과 같아야 한다. 다르거나 `None`이면 `gfs_features.load_tcdc_tables`가 `ValueError`를 내고, 처리되지 않은 예외로 `train_final.py`가 멈춘다(G3 피처를 만들지 않는다).
+- **비교:** 이 부록의 해시 표(원본 해시)과 손으로 대조한다. Windows에서는 원본 해시가 같아야 통과한다. `run_all.py`는 비교하지 않는다.
+- **전원:** `train_final.py`와 `fetch_gfs_vars.py` 모두 배터리로 확인되면 멈춘다(위 G2 경로와 같은 규칙).
+- **기대 해시의 기준:** G3 기대 해시(이 부록의 해시 표)는 손 실행으로 만든 제출 파일 기준이 될 것이다. **`run_all`로 다시 만들어 해시를 확인하지 않았다.** 소요 시간도 미측정이다: (제출 파일 생성 뒤 기록).
+- **제출 전 점검은 재현과 별개다:** [G3-SUB] 조건은 제출 전 점검 스크립트가 본다. 제출 파일만 다시 만들 때는 필요 없다.
+
+### G3 소요 시간 (옮긴 4절 행)
+
+| 단계 | 시간 | 비고 |
+|---|---|---|
+| G3 0d) 전운량 다운로드 (`fetch_gfs_vars.py`) | 약 52.5분 | 2026-11-04 실측(세션 1 보고): 메시지 30,256개, 요청 60,512회, 25.619 GB(`--limit 2` 2회 0.5분 + 1,889회 52.0분, 8.20 MB/s). G1 실측 33분(13 MB/s)보다 느렸다 |
+| G3 0e) 전운량 저장본 점검 (`--verify`) | 미측정 | |
+| G3 train_final·make_dg_submission (시드 5개) | 미측정 | G2는 `run_all` 실측 29분 18초 + 1분 36초 |
+| G3 검증기 2종 × 2폴더 | 미측정 | |
+
+### G3 기대 SHA256 (옮긴 5절 행, 제출 파일을 만들지 않아 빈 칸)
+
+| 파일 | 원본 SHA256 (Windows) | LF로 맞춘 SHA256 |
+|---|---|---|
+| `e4csfxgv5_mirror/forecast.csv` (G3, 손 실행) | (제출 파일 생성 뒤 기록) | (제출 파일 생성 뒤 기록) |
+| `e4csfxgv5_mirror/composition.csv` (G3, 손 실행) | (제출 파일 생성 뒤 기록) (다른 폴더와 같은 `CE8A2F44…C90EE`가 될 것으로 예상, 아직 확인 전) | (제출 파일 생성 뒤 기록) |
+| `e4csfxgv5_mirror_dg/forecast.csv` (G3, 손 실행) | (제출 파일 생성 뒤 기록) | (제출 파일 생성 뒤 기록) |
+| `e4csfxgv5_mirror_dg/composition.csv` (G3, 손 실행) | (제출 파일 생성 뒤 기록) (위와 같음) | (제출 파일 생성 뒤 기록) |
+
+G3 2종의 원본·LF 해시는 (제출 파일 생성 뒤 기록). G3는 `run_all.py`가 비교하지 않고, 파일을 아직 만들지 않았으므로 다시 만들어 대조한 적도 없다. G3 새 manifest(`data/external/gfs_vars/manifest.csv`) SHA256: `AC2E009C783E83EBA51877383BE0D5ACFB686E646D1A73D6C95C7D1803854E48` (2026-11-04 다운로드).
+`e4csfxgv5_mirror` / `e4csfxgv5_mirror_dg` (G3): (제출 파일 생성 뒤 기록).
