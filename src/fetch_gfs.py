@@ -14,8 +14,9 @@
   manifest.csv       --verify가 만드는 전체 목록. 해시를 출력한다
   fetch.log, failures.jsonl
 이어받기: 실행 하나를 임시 파일에 다 쓴 뒤 이름을 바꾸므로 끊겨도 완성된 파일만 남는다. 시작할 때 저장본을 열어 보고 온전한 실행은 건너뛴다.
-전원: 시작할 때와 실행 중에 전원 연결을 확인하고, 배터리로 바뀌면 받던 실행을 버리고 종료 코드 3으로 멈춘다.
-      실행 중에만 시스템 절전 진입을 막는다 (프로세스가 끝나면 자동 해제, 설정은 바꾸지 않음).
+전원: 시작할 때와 실행 중에 전원을 확인하고, 배터리로 확인되면 (시작 때는 받지 않고, 실행 중이면 받던 실행을 버리고) 종료 코드 3으로 멈춘다.
+      전원 상태를 알 수 없으면(Windows 밖 등) 경고만 출력하고 계속한다. 판단은 train_final.power_gate·power_watch, 상태는 cv3_blend_seedsets.on_ac_power를 그대로 쓴다.
+      실행 중에만 시스템 절전 진입을 막는다 (Windows 전용 호출, 프로세스가 끝나면 자동 해제, 설정은 바꾸지 않음).
 종료 코드: 0 완료, 1 일부 실패(다시 실행하면 이어받음), 2 연속 실패로 중단, 3 전원 끊김, 4 저장본 점검 실패.
 """
 from __future__ import annotations
@@ -107,13 +108,6 @@ def is_complete(run: dt.date) -> bool:
         return False
 
 
-def on_ac() -> bool:
-    class S(ctypes.Structure):
-        _fields_ = [("ac", ctypes.c_byte), ("flag", ctypes.c_byte), ("pct", ctypes.c_byte), ("r", ctypes.c_byte), ("life", ctypes.c_ulong), ("full", ctypes.c_ulong)]
-    s = S()
-    return ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(s)) != 0 and s.ac == 1
-
-
 def say(msg: str) -> None:
     line = f"{dt.datetime.now():%m-%d %H:%M:%S} {msg}"
     print(line, flush=True)
@@ -150,9 +144,15 @@ def fetch_run(run: dt.date, stop: threading.Event) -> int | None:
 
 def download(limit: int | None, workers: int) -> int:
     os.makedirs(RUNS, exist_ok=True)
-    if not on_ac():
+    from cv3_blend_seedsets import on_ac_power              # 기존 전원 상태 함수 (True 연결 / False 배터리 / None 알 수 없음)
+    from train_final import power_gate, power_watch         # 기존 판단 규칙 (배터리 = 멈춤, 알 수 없음 = 경고 후 계속)
+    gate = power_gate(on_ac_power())
+    if gate == "멈춤":
         say("[중단] 배터리로 동작 중이다. 전원을 연결한 뒤 다시 실행한다")
         return 3
+    if gate == "경고":
+        say("[경고] 전원 상태를 알 수 없음 (Windows 밖 등) → 확인 없이 계속한다")
+    power_ok = power_watch(on_ac_power)                     # 실행 중 감시: 배터리로 확인될 때만 False
     order = order_runs()
     todo = [r for r in order if not is_complete(r)]
     say(f"시작: 전체 {len(order)}회 중 완료 {len(order) - len(todo)}회, 남은 {len(todo)}회, 동시 {workers}개")
@@ -161,7 +161,8 @@ def download(limit: int | None, workers: int) -> int:
     if not todo:
         say("받을 실행이 없다")
         return 0
-    ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)        # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+    if os.name == "nt":                                               # 절전 방지는 Windows에서만 (다른 OS는 건너뜀)
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)    # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
     stop = threading.Event()
     done, failed, bytes_, consecutive, t0, rc = 0, [], 0, 0, time.time(), 0
     last_power, last_say = time.time(), time.time()
@@ -195,7 +196,7 @@ def download(limit: int | None, workers: int) -> int:
             now = time.time()
             if now - last_power >= POWER_POLL_SEC:
                 last_power = now
-                if not on_ac() and not stop.is_set():
+                if not power_ok() and not stop.is_set():
                     say("[중단] 전원이 끊겼다. 받던 실행은 버리고 멈춘다. 전원 연결 후 같은 명령으로 이어받는다")
                     rc = 3
                     stop.set()
@@ -207,7 +208,8 @@ def download(limit: int | None, workers: int) -> int:
             if stop.is_set():
                 for fu in pending:
                     fu.cancel()
-    ctypes.windll.kernel32.SetThreadExecutionState(0x80000000)        # ES_CONTINUOUS (해제)
+    if os.name == "nt":
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000)    # ES_CONTINUOUS (해제)
     el = time.time() - t0
     say(f"끝: 이번에 {done}회, {bytes_ / 1e9:.3f} GB, {el / 60:.1f}분, {bytes_ / max(el, 1e-9) / 1e6:.2f} MB/s, 실행당 {el / max(done, 1):.2f}초, 실패 {len(failed)}회")
     if rc:
