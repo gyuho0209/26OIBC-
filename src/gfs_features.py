@@ -16,6 +16,11 @@ NaN: 실행 2021-03-23 전 대상일, 늦은 실행 4일(gfs_grib.LATE_RUNS)의 
   gfs_kt_<권역>   : min(H̄_r(ts) ÷ max(G_r(ts), 50), 3.0). H̄_r = 권역 안 격자점 단순 평균, G_r = 그 권역 고정 중심의 청천 일사 (수식)
 원천 종류: external_gfs, solar_calc. 권역 경계는 행정구역 지리로만 정했고 발전소 분포를 보고 바꾸지 않는다.
 값은 ts로만 정해지고 권역마다 별도 열이다. 발전소별로 권역을 고르지 않는다. NaN 위치는 gfs_kt와 같다.
+
+[G3] 전운량 7개 (규칙: CLAUDE.md [G3]). 재료는 D-1 00 UTC 실행의 TCDC entire atmosphere 평균 줄로, G1과 같은 실행·같은 파일이다 (−665분).
+  gfs_tcdc        : 그 ts의 시간 평균 전운량(%)의 사각형 525점 평균. 격자점마다 차분한 뒤 0~100으로 자른다
+  gfs_tcdc_<권역> : 같은 값의 G2 권역 격자점 단순 평균
+원천 종류: external_gfs (청천 일사로 나누지 않아 solar_calc 없음). 값은 ts로만 정해지고 권역마다 별도 열이다. 발전소별로 권역을 고르지 않는다. NaN 위치는 gfs_kt와 같다.
 """
 from __future__ import annotations
 import datetime as dt, hashlib, os, sys
@@ -24,7 +29,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pipeline as P
-from gfs_grib import F_FIRST, F_LAST, FIRST_RUN, LAST_RUN, LATE_RUNS, LAT_N, LAT_S, LON_E, LON_W, run_days, window_start
+from gfs_grib import F_FIRST, F_LAST, FIRST_RUN, LAST_RUN, LATE_RUNS, LAT_N, LAT_S, LON_E, LON_W, TCDC_MAX, run_days, window_start
 
 OUT = os.path.join(P.ROOT, "data", "external", "gfs")
 RUNS = os.path.join(OUT, "runs")
@@ -300,3 +305,104 @@ def add_g2_to_cfg(cfg: dict, TR: dict, PR: dict) -> dict:
     src = attach_g2(TR, tables, "학습 프레임")
     attach_g2(PR, tables, "예측 프레임")
     return {**cfg, "extra": list(cfg["extra"]) + G2_FEATS, "extra_src": {**cfg["extra_src"], **src}, "extra_kind": {**cfg["extra_kind"], **G2_KINDS}}
+
+
+# ---------------------------------------------------------------- [G3] 전운량
+G3_OUT = os.path.join(P.ROOT, "data", "external", "gfs_vars")
+G3_RUNS = os.path.join(G3_OUT, "runs")
+G3_MANIFEST_SHA256 = None            # 다운로드·--verify 뒤 [G3]에 정정 표시로 적은 값을 넣는다. None이면 저장본을 읽지 않는다
+G3_REGION = {k.replace("gfs_kt_", "gfs_tcdc_"): k for k in G2_FEATS}    # 전운량 권역 열 → G2 권역 표의 이름
+G3_FEATS = ["gfs_tcdc", *G3_REGION]
+G3_KINDS = {f: ("external_gfs",) for f in G3_FEATS}
+
+
+def tcdc_hour_grid(A: np.ndarray, h: int) -> np.ndarray:
+    """ts 시 h의 격자점별 시간 평균 전운량. hour_grid와 같은 차분이고 0~100으로 자른다."""
+    f = 15 + h
+    n, k = f - window_start(f), f - F_FIRST
+    return np.clip(A[k] if n == 1 else n * A[k] - (n - 1) * A[k - 1], 0.0, TCDC_MAX)
+
+
+def hourly_tcdc(A: np.ndarray, masks: dict | None = None) -> np.ndarray:
+    """A = (f020~f035, 위도, 경도) 구간 평균 → (ts 6~20, G3_FEATS 순서). 첫 열은 사각형 525점, 나머지는 권역 격자점의 단순 평균."""
+    A = np.asarray(A, dtype="float64")
+    masks = region_masks() if masks is None else masks
+    out = np.empty((len(HOURS), len(G3_FEATS)))
+    for i, h in enumerate(HOURS):
+        x = tcdc_hour_grid(A, h)
+        out[i, 0] = x.mean()
+        for j, k in enumerate(G3_FEATS[1:], start=1):
+            out[i, j] = x[masks[G3_REGION[k]]].mean()
+    return out
+
+
+def g3_manifest_sha() -> str:
+    with open(os.path.join(G3_OUT, "manifest.csv"), "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest().upper()
+
+
+def load_tcdc_tables() -> dict:
+    """저장본 → {열: 표 (색인 = 대상일 datetime.date, 열 = ts 시 6~20, 값 = %)}. 저장본이 어긋나거나 새 manifest 해시가 아직 없으면 ValueError."""
+    if G3_MANIFEST_SHA256 is None:
+        raise ValueError("새 manifest 해시가 아직 코드와 [G3] 정정 표시에 없음: python src/fetch_gfs_vars.py 후 --verify")
+    if not os.path.exists(os.path.join(G3_OUT, "manifest.csv")):
+        raise ValueError("전운량 저장본 없음: python src/fetch_gfs_vars.py 후 --verify")
+    got = g3_manifest_sha()
+    if got != G3_MANIFEST_SHA256:
+        raise ValueError(f"새 manifest.csv SHA256이 다름: {got}")
+    check_regions()
+    days = run_days()
+    if len(days) != N_RUNS:
+        raise ValueError(f"실행 수 {len(days)} ≠ {N_RUNS}")
+    masks = region_masks()
+    rows = np.empty((len(days), len(HOURS), len(G3_FEATS)))
+    for i, run in enumerate(days):
+        with np.load(os.path.join(G3_RUNS, f"{run:%Y%m%d}.npz")) as z:
+            rows[i] = hourly_tcdc(z["values"], masks)
+    if not np.isfinite(rows).all():
+        raise ValueError("저장본에 NaN이 있음")
+    index = [d + dt.timedelta(days=1) for d in days]
+    return {k: pd.DataFrame(rows[:, :, j], index=index, columns=HOURS) for j, k in enumerate(G3_FEATS)}
+
+
+def tcdc_columns(ts, tables: dict) -> dict:
+    """ts별 전운량 7개 (입력 행 순서). 유일한 ts마다 한 번만 계산하므로 같은 ts는 항상 같은 값이다."""
+    ts = pd.DatetimeIndex(ts)
+    u = ts.unique()
+    day, h, _ = time_index(u)
+    inv = u.get_indexer(ts)
+    out = {}
+    for k in G3_FEATS:
+        tab = tables[k]
+        pos = pd.DatetimeIndex(pd.to_datetime(list(tab.index))).get_indexer(day)
+        cur = (pos >= 0) & (h >= H_FIRST) & (h <= H_LAST)
+        x = np.full(len(u), np.nan)
+        x[cur] = tab.to_numpy(dtype="float64")[pos[cur], h[cur] - H_FIRST]
+        out[k] = x[inv].astype("float32")
+    return out
+
+
+def attach_g3(FR: dict, tables: dict, where: str) -> dict:
+    """G2 열 뒤에 전운량 7개를 붙이고(FR[17]만, 행 순서 유지) {열: 원천 시각}을 돌려준다. 결측 위치가 gfs_kt와 다르면 AssertionError."""
+    miss = [c for c in ["gfs_kt", *G2_FEATS] if c not in FR[17].columns]
+    if miss:
+        raise AssertionError(f"G1·G2 열을 먼저 붙여야 함: {miss}")
+    dup = sorted(set(G3_FEATS) & set(FR[17].columns))
+    if dup:
+        raise AssertionError(f"프레임에 이미 있는 열: {dup}")
+    add = pd.DataFrame(tcdc_columns(FR[17].ts, tables), index=FR[17].index)[G3_FEATS]
+    FR[17] = pd.concat([FR[17], add], axis=1)
+    want = FR[17].gfs_kt.isna().to_numpy()
+    for c in G3_FEATS:
+        got = FR[17][c].isna().to_numpy()
+        if not np.array_equal(got, want):
+            raise AssertionError(f"[G3 결측 위치 불일치] {where} {c}: gfs_kt와 다른 행 {int((got != want).sum()):,}개")
+    return {k: GFS_SRC_MIN for k in G3_FEATS}
+
+
+def add_g3_to_cfg(cfg: dict, TR: dict, PR: dict) -> dict:
+    """G2 cfg → G3 cfg. TR[17]·PR[17]에 전운량 열을 붙이고 원천 시각·종류를 등록한다 (cv3_g3·train_final 공용)."""
+    tables = load_tcdc_tables()
+    src = attach_g3(TR, tables, "학습 프레임")
+    attach_g3(PR, tables, "예측 프레임")
+    return {**cfg, "extra": list(cfg["extra"]) + G3_FEATS, "extra_src": {**cfg["extra_src"], **src}, "extra_kind": {**cfg["extra_kind"], **G3_KINDS}}

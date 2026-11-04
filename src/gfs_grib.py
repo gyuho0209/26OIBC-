@@ -7,6 +7,8 @@
 
 평균 구간: DSWRF는 6시간 구간 시작 b = 6·⌊(f−1)/6⌋부터 f까지의 평균 A(f)다. 시간 평균은
 H(f) = n·A(f) − (n−1)·A(f−1), n = f − b. ts의 시 h는 그 시각에 끝나는 1시간이고 대상일 ts h의 끝 시간은 f = 15 + h다.
+
+[G3] 전운량(TCDC entire atmosphere, 평균 줄)도 같은 실행·같은 파일의 다른 메시지다. 공개 시각, 실행 목록, 구간 규칙이 같다. 규칙: CLAUDE.md [G3].
 """
 from __future__ import annotations
 import datetime as dt
@@ -27,6 +29,10 @@ ROW0, ROW1 = int((90 - LAT_N) / 0.25), int((90 - LAT_S) / 0.25)     # 위도 내
 COL0, COL1 = int(LON_W / 0.25), int(LON_E / 0.25)                   # 경도 오름차순 열 (양 끝 포함)
 NI, NJ = 1440, 721
 IDX_RE = re.compile(r"^(\d+):(\d+):d=(\d{10}):DSWRF:surface:(\d+)-(\d+) hour ave fcst:", re.M)
+TCDC_IDX_RE = re.compile(r"^(\d+):(\d+):d=(\d{10}):TCDC:entire atmosphere:(\d+)-(\d+) hour ave fcst:", re.M)
+TCDC_MAX = 100.0                     # %
+TCDC_TOL = 1e-6                      # 값 범위 점검의 부동소수점 허용 오차
+TCDC_NOISE_MAX = 1.0                 # %p. 차분 잡음 상한 11·e의 기준 ([G3] 받기 점검)
 
 
 def run_days() -> list[dt.date]:
@@ -58,6 +64,21 @@ def parse_idx(text: str, run: dt.date, f: int) -> dict:
     if not nxt:
         raise ValueError(f"{run} f{f:03d}: DSWRF가 마지막 줄이라 끝 위치를 알 수 없음")
     return {"start": start, "end": int(nxt.group(1)) - 1, "lo": lo, "hi": hi}
+
+
+def parse_idx_tcdc(text: str, run: dt.date, f: int) -> dict:
+    """[G3] .idx에서 TCDC entire atmosphere 평균 메시지 하나의 바이트 범위. (변수, 층, 종류)가 정확히 한 줄이 아니거나 구간·실행이 다르면 ValueError."""
+    found = list(TCDC_IDX_RE.finditer(text))
+    if len(found) != 1:
+        raise ValueError(f"{run} f{f:03d}: TCDC entire atmosphere 평균 줄 {len(found)}개")
+    m = found[0]
+    lo, hi = int(m.group(4)), int(m.group(5))
+    if m.group(3) != f"{run:%Y%m%d}00" or hi != f or lo != window_start(f):
+        raise ValueError(f"{run} f{f:03d}: 평균 구간 {lo}-{hi}, 실행 {m.group(3)}")
+    nxt = re.compile(r"^\d+(?:\.\d+)?:(\d+):", re.M).search(text, m.end())
+    if not nxt:
+        raise ValueError(f"{run} f{f:03d}: TCDC가 마지막 줄이라 끝 위치를 알 수 없음")
+    return {"start": int(m.group(2)), "end": int(nxt.group(1)) - 1, "lo": lo, "hi": hi}
 
 
 def _sm(b: bytes) -> int:
@@ -144,7 +165,7 @@ def decode(msg: bytes) -> dict:
     y = (R + np.cumsum(x) * 2.0 ** E) / 10.0 ** D
     if npts != ni * nj:
         raise ValueError(f"점 수 {npts} ≠ {ni}×{nj}")
-    return {"y": y.reshape(nj, ni), "ni": ni, "nj": nj, "nbits": nbits, "order": order, "NG": NG,
+    return {"y": y.reshape(nj, ni), "ni": ni, "nj": nj, "nbits": nbits, "E": E, "D": D, "order": order, "NG": NG,
             "la1": _sm(s3[46:50]) / 1e6, "lo1": _sm(s3[50:54]) / 1e6, "la2": _sm(s3[55:59]) / 1e6, "lo2": _sm(s3[59:63]) / 1e6,
             "scan": s3[71], "ref": (struct.unpack(">H", s1[12:14])[0], s1[14], s1[15], s1[16]),
             "disc": msg[6], "cat": s4[9], "num": s4[10], "unit": s4[17], "lo": struct.unpack(">I", s4[18:22])[0],
@@ -159,6 +180,21 @@ def check_meta(o: dict, run: dt.date, f: int) -> None:
     bad = {k: (o[k], v) for k, v in want.items() if o[k] != v}
     if bad:
         raise ValueError(f"{run} f{f:03d}: 머리 불일치 {bad}")
+
+
+def check_meta_tcdc(o: dict, run: dt.date, f: int) -> None:
+    """[G3] 메시지 머리가 전운량 평균인지. GRIB 0.6.1, 층 코드 10, 통계 평균, 구간 일치. 제품 템플릿 4.8·격자 템플릿 3.0·비트맵 없음은 decode가 이미 강제한다."""
+    want = {"ni": NI, "nj": NJ, "la1": 90.0, "lo1": 0.0, "la2": -90.0, "lo2": 359.75, "scan": 0,
+            "ref": (run.year, run.month, run.day, 0), "disc": 0, "cat": 6, "num": 1, "unit": 1,
+            "lo": window_start(f), "surface": 10, "stat": 0, "len": f - window_start(f)}
+    bad = {k: (o[k], v) for k, v in want.items() if o[k] != v}
+    if bad:
+        raise ValueError(f"{run} f{f:03d}: 머리 불일치 {bad}")
+
+
+def tcdc_noise(E: int, D: int) -> float:
+    """[G3] 차분 잡음 상한 11·e (%p). e = 저장 단위 ÷ 2, 저장 단위 = 2^E ÷ 10^D. n = 6일 때 (2n − 1)·e가 가장 크다."""
+    return 11.0 * (2.0 ** E / 10.0 ** D) / 2.0
 
 
 def box_of(y: np.ndarray) -> np.ndarray:

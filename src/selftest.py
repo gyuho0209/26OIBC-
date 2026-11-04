@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -749,6 +749,202 @@ def gfs_tests() -> None:
         assert got == ["제출 대상", "제출 대상", "제출 예외", "제출 안 함", "제출 안 함"], f"{got}"
         return passed("채택·후보 제출 대상, 차이 없음+가드 없음 예외, 가드 위반·기각 제출 안 함")
     record("H: 제출 판단", "통과", h_gate)
+
+    # ---- [G3] 전운량 (합성 값, 저장본 없이)
+    import json as _json, struct
+    import gfs_grib as GG
+    import fetch_gfs_vars as FV
+
+    def g3_idx():
+        run = dt.date(2026, 3, 15)
+        idx = ("635:100:d=2026031500:HCDC:high cloud layer:27 hour fcst:\n"
+               "636:200:d=2026031500:TCDC:entire atmosphere:27 hour fcst:\n"
+               "637:300:d=2026031500:TCDC:entire atmosphere:24-27 hour ave fcst:\n"
+               "638:400:d=2026031500:TCDC:convective cloud layer:27 hour fcst:\n"
+               "639:500:d=2026031500:TCDC:500 mb:27 hour fcst:\n")
+        got = GG.parse_idx_tcdc(idx, run, 27)
+        assert got == {"start": 300, "end": 399, "lo": 24, "hi": 27}, f"{got}"
+        cut = "637:300:d=2026031500:TCDC:entire atmosphere:24-27 hour ave fcst:\n"
+        bad = {"0줄": idx.replace(cut, ""), "2줄": idx + cut + "640:600:d=2026031500:X:surface:27 hour fcst:\n", "구간": idx.replace("24-27", "18-27"),
+               "실행": idx.replace("d=2026031500:TCDC:entire atmosphere:24", "d=2026031400:TCDC:entire atmosphere:24"), "마지막 줄": idx.split(cut)[0] + cut}
+        for name, text in bad.items():
+            try:
+                GG.parse_idx_tcdc(text, run, 27)
+            except ValueError:
+                continue
+            return "다름", f"{name}: 통과함"
+        try:
+            GG.parse_idx(idx, run, 27)
+        except ValueError:
+            return passed("평균 줄 한 줄만 고름, 0줄·2줄·구간·실행·마지막 줄이면 실패, 기존 DSWRF 해석은 TCDC를 읽지 않음")
+        return "다름", "기존 parse_idx가 TCDC를 읽음"
+    record("G3: .idx 줄 고르기", "통과", g3_idx)
+
+    def g3_decode():
+        def sec(num, body):
+            return struct.pack(">IB", 5 + len(body), num) + body
+
+        def msg(pdt, bitmap=255):
+            s = (sec(1, bytes(16)) + sec(3, bytes(70)) + sec(4, b"\0\0" + struct.pack(">H", pdt) + bytes(60))
+                 + sec(5, struct.pack(">IH", 100, 3) + bytes(50)) + sec(6, bytes([bitmap])) + sec(7, b""))
+            n = 16 + len(s) + 4
+            return b"GRIB\0\0\0\x02" + n.to_bytes(8, "big") + s + b"7777"
+        for name, m in (("순간값 템플릿 4.0", msg(0)), ("비트맵 있음", msg(8, 0))):
+            try:
+                GG.decode(m)
+            except ValueError as e:
+                assert "처리 대상 아님" in str(e), f"{name}: {e}"
+                continue
+            return "다름", f"{name}: decode가 거부하지 않음"
+        run = dt.date(2026, 3, 15)
+        grid = {"ni": GG.NI, "nj": GG.NJ, "la1": 90.0, "lo1": 0.0, "la2": -90.0, "lo2": 359.75, "scan": 0, "ref": (2026, 3, 15, 0), "disc": 0, "unit": 1, "lo": 24, "stat": 0, "len": 3}
+        dswrf, tcdc = {**grid, "cat": 4, "num": 192, "surface": 1}, {**grid, "cat": 6, "num": 1, "surface": 10}
+        GG.check_meta(dswrf, run, 27)
+        GG.check_meta_tcdc(tcdc, run, 27)
+        for fn, o, name in ((GG.check_meta, tcdc, "기존 검사에 TCDC"), (GG.check_meta_tcdc, dswrf, "TCDC 검사에 DSWRF"), (GG.check_meta_tcdc, {**tcdc, "num": 3}, "LCDC"),
+                            (GG.check_meta_tcdc, {**tcdc, "surface": 214}, "다른 층"), (GG.check_meta_tcdc, {**tcdc, "stat": 1}, "통계 다름"), (GG.check_meta_tcdc, {**tcdc, "len": 6}, "구간 다름")):
+            try:
+                fn(o, run, 27)
+            except ValueError:
+                continue
+            return "다름", f"{name}: 통과함"
+        return passed("템플릿 4.0·비트맵은 decode가 거부, 기존 머리 검사 그대로, TCDC 머리는 0.6.1·층 10·평균·구간만 통과")
+    record("G3: 해독·머리 검사 (기존 불변)", "통과", g3_decode)
+
+    def g3_precision():
+        assert abs(GG.tcdc_noise(0, 1) - 0.55) < 1e-12, "D 1이면 0.55%p"
+        assert GG.tcdc_noise(0, 0) > GG.TCDC_NOISE_MAX, "정수 저장이면 기준 넘음"
+        run = dt.date(2026, 3, 15)
+        ok = {"ni": GG.NI, "nj": GG.NJ, "la1": 90.0, "lo1": 0.0, "la2": -90.0, "lo2": 359.75, "scan": 0, "ref": (2026, 3, 15, 0), "disc": 0, "cat": 6, "num": 1, "unit": 1,
+              "lo": 24, "surface": 10, "stat": 0, "len": 3, "E": 0, "D": 1, "y": np.full((GG.NJ, GG.NI), 50.0)}
+        assert FV.check_message(ok, run, 27).shape == (25, 21), "사각형 크기"
+        high, nan = ok["y"].copy(), ok["y"].copy()
+        high[GG.ROW0, GG.COL0], nan[GG.ROW1, GG.COL1] = 100.5, np.nan
+        for name, o in (("정수 저장", {**ok, "D": 0}), ("100 초과", {**ok, "y": high}), ("결측", {**ok, "y": nan})):
+            try:
+                FV.check_message(o, run, 27)
+            except ValueError:
+                continue
+            return "다름", f"{name}: 통과함"
+        return passed("11·e = 0.55%p 통과, 정수 저장·100 초과·525점 결측이면 그 실행을 저장하지 않음")
+    record("G3: 저장 정밀도·값 범위", "통과", g3_precision)
+
+    def g3_same_file():
+        row = {"url": "u", "last_modified": "t", "etag": "e"}
+        base = {("2026-03-15", 27): row, ("2026-03-15", 28): {**row, "url": "v"}}
+        assert FV.same_file_problems(dict(base), dict(base)) == [], "같은데 걸림"
+        changed = {**base, ("2026-03-15", 27): {**row, "etag": "x"}}
+        assert len(FV.same_file_problems(changed, base)) == 1, "ETag 다름을 놓침"
+        assert len(FV.same_file_problems({**base, ("2026-03-15", 27): {**row, "last_modified": "y"}}, base)) == 1, "시각 다름을 놓침"
+        assert len(FV.same_file_problems({("2026-03-15", 27): row}, base)) == 1, "빠진 행을 놓침"
+        good = {"f": 27, "lo": 24, "hi": 27, "disc": 0, "cat": 6, "num": 1, "surface": 10, "stat": 0, "len": 3, "E": 0, "D": 1}
+        assert FV.meta_problems(dt.date(2026, 3, 15), [good]) == [], "맞는 머리가 걸림"
+        for bad in ({"lo": 18}, {"cat": 4}, {"surface": 214}, {"D": 0}):
+            assert FV.meta_problems(dt.date(2026, 3, 15), [{**good, **bad}]), f"{bad}를 놓침"
+        return passed("URL·시각·ETag·빠진 행을 모두 잡음, 저장본 머리 점검도 어긋나면 잡음")
+    record("G3: 같은 파일 확인·저장본 머리 점검", "통과", g3_same_file)
+
+    def g3_hourly():
+        rng = np.random.default_rng(42)
+        truth = {f: rng.uniform(1, 99, (25, 21)) for f in range(19, 36)}
+        A = np.stack([np.mean([truth[x] for x in range(window_start(f) + 1, f + 1)], axis=0) for f in range(20, 36)])
+        got, masks = G.hourly_tcdc(A), G.region_masks()
+        assert got.shape == (len(G.HOURS), 7), f"{got.shape}"
+        for i, h in enumerate(G.HOURS):
+            x = truth[15 + h]
+            want = [x.mean()] + [x[masks[G.G3_REGION[k]]].mean() for k in G.G3_FEATS[1:]]
+            assert np.allclose(got[i], want, atol=1e-8), f"ts {h} 복원 차이"
+        low, high = np.zeros((16, 25, 21)), np.zeros((16, 25, 21))
+        low[0] = 10.0                                # ts 6: 3·0 − 2·10 < 0
+        high[1] = 100.0                              # ts 6: 3·100 − 2·0 > 100
+        assert G.hourly_tcdc(low)[0, 0] == 0.0 and G.hourly_tcdc(high)[0, 0] == 100.0, "0~100으로 자르지 않음"
+        return passed("f024→f025·f030→f031 경계 포함 복원, 격자점에서 0~100으로 자른 뒤 평균")
+    record("G3: 시간 평균 차분", "통과", g3_hourly)
+
+    def g3_direction():
+        lat, lon = G.grid_axes()
+        la = np.repeat(lat[None, :, None], 16, axis=0) * np.ones((16, 25, 21))
+        lo = np.repeat(lon[None, None, :], 16, axis=0) * np.ones((16, 25, 21)) - 100.0     # 0~100 안에 들도록 뺀다
+        want_la = [36.0, 37.625, 37.875, (27 * 36.5 + 2 * 37.0) / 29, 35.125, (42 * 35.375 + 24 * 36.625) / 66, 33.375]
+        want_lo = [27.5, 26.875, 28.5, (27 * 27.0 + 2 * 27.875) / 29, 26.875, (42 * 28.75 + 24 * 28.875) / 66, 26.5]
+        assert np.allclose(G.hourly_tcdc(la), np.tile(want_la, (len(G.HOURS), 1)), atol=1e-9), "위도 방향이 다름"
+        assert np.allclose(G.hourly_tcdc(lo), np.tile(want_lo, (len(G.HOURS), 1)), atol=1e-9), "경도 방향이 다름"
+        assert list(G.G3_REGION.values()) == G.G2_FEATS, "권역 순서가 G2와 다름"
+        return passed("위도·경도 값을 넣은 합성 A의 사각형·권역 평균이 손 계산과 같음, 권역 표는 G2와 같음")
+    record("G3: 격자 방향·권역 평균", "통과", g3_direction)
+
+    days3 = [dt.date(2025, 6, 1), dt.date(2025, 6, 2)]
+    tabs3 = {k: pd.DataFrame([[1.0 * (j + 1) + h for h in G.HOURS], [30.0 + j + h for h in G.HOURS]], index=days3, columns=G.HOURS) for j, k in enumerate(G.G3_FEATS)}
+
+    def g3_mapping():
+        ts = pd.DatetimeIndex(["2025-06-01 05:00", "2025-06-01 06:00", "2025-06-01 20:00", "2025-06-01 21:00", "2025-06-02 00:00", "2025-06-02 13:00", "2025-06-03 12:00"], tz="Asia/Seoul").as_unit("us")
+        c = G.tcdc_columns(ts, tabs3)
+        for j, k in enumerate(G.G3_FEATS):
+            x = c[k]
+            assert np.isnan(x[[0, 3, 4, 6]]).all(), f"{k}: 범위 밖이 NaN이 아님"
+            assert x[1] == 1.0 * (j + 1) + 6 and x[2] == 1.0 * (j + 1) + 20 and x[5] == 30.0 + j + 13, f"{k}: {x}"
+        return passed("ts 6~20만 값, 자정·ts 21·실행 없는 대상일은 NaN, 대상일을 넘지 않음")
+    record("G3: 시각 대응", "통과", g3_mapping)
+
+    def g3_frame():
+        ts = pd.DatetimeIndex(["2025-06-01 05:00", "2025-06-01 12:00", "2025-06-02 13:00"], tz="Asia/Seoul").as_unit("us").repeat(3)
+        base_fr = pd.DataFrame({"site_id": ["PV1", "PV2", "PV3"] * 3, "ts": ts, "gfs_kt": [np.nan] * 3 + [0.5] * 6, **{k: [np.nan] * 3 + [0.4] * 6 for k in G.G2_FEATS}})
+        FR = {17: base_fr.copy(), 10: base_fr.copy()}
+        src = G.attach_g3(FR, tabs3, "selftest")
+        assert list(FR[17].columns) == [*base_fr.columns, *G.G3_FEATS] and list(FR[10].columns) == list(base_fr.columns), "열 순서·round 10"
+        assert src == {k: -665 for k in G.G3_FEATS}, f"{src}"
+        assert FR[17][list(base_fr.columns)].equals(base_fr), "기존 열 값이 바뀜"
+        bad = check_external_uniform(FR[17], G.G3_FEATS)
+        assert not bad, f"F4에 걸림 {bad}"
+        for name, wrong in (("결측 위치", base_fr.assign(gfs_kt=0.5)), ("G2 열 없음", base_fr.drop(columns="gfs_kt_jeju"))):
+            try:
+                G.attach_g3({17: wrong, 10: base_fr.copy()}, tabs3, "selftest")
+            except AssertionError:
+                continue
+            return "다름", f"{name}: 통과함"
+        return passed("7개 F4 통과, G2 열 뒤에 붙음, 기존 열·round 10 그대로, 결측 위치가 다르거나 G2 열이 없으면 멈춤")
+    record("G3: 같은 시각 같은 값·결측 위치", "통과", g3_frame)
+
+    def g3_same():
+        from cv3_fx import FX_FEATS, make_cfg
+        cfg = make_cfg({f: -420 for f in FX_FEATS})
+        g2 = {**cfg, "extra": list(cfg["extra"]) + G.GFS_FEATS + G.G2_FEATS}
+        f2, f3 = P.feats_for(g2), P.feats_for({**g2, "extra": list(g2["extra"]) + G.G3_FEATS})
+        assert G.G3_FEATS == ["gfs_tcdc", "gfs_tcdc_sudo", "gfs_tcdc_gangwon", "gfs_tcdc_chungcheong", "gfs_tcdc_honam", "gfs_tcdc_yeongnam", "gfs_tcdc_jeju"], "열 목록"
+        assert len(f2) == 163 and len(f3) == 170 and f3[:163] == f2 and f3[163:] == G.G3_FEATS, f"{len(f2)}, {len(f3)}"
+        return passed("앞 163개 열 이름·순서가 G2와 같고 전운량 7개가 뒤에 붙어 170개")
+    record("G3: G1·G2 불변", "통과", g3_same)
+
+    def g3_kinds():
+        assert not LC.kind_problems(G.G3_FEATS, G.G3_KINDS), "G3 종류가 허용되지 않음"
+        assert all(v == ("external_gfs",) for v in G.G3_KINDS.values()), "solar_calc가 들어감"
+        P.check_no_leak(G.G3_FEATS, {**E4, "extra_src": {k: G.GFS_SRC_MIN for k in G.G3_FEATS}, "extra_kind": G.G3_KINDS}, base, where="selftest")
+        return passed("external_gfs만, 원천 시각 −665 누출 검사 통과")
+    record("G3: 원천 종류·시각", "통과", g3_kinds)
+
+    def g3_cfg():
+        import train_final as TF
+        with open(os.path.join(P.ROOT, "config", "csfxg2_cfg.json"), encoding="utf-8") as fh:
+            g2 = _json.load(fh)["cfg"]
+        with open(os.path.join(P.ROOT, "config", "csfxg3_cfg.json"), encoding="utf-8") as fh:
+            g3 = _json.load(fh)["cfg"]
+        assert g3 == {**g2, "gfs": "G3"}, f"{g3}"
+        for name, c in (("없는 값", {**g2, "gfs": "G4"}), ("H와 함께", {**g3, "lowdemand": "H"})):
+            try:
+                TF.fx_cfg(c, None, None, None)
+            except SystemExit:
+                continue
+            return "다름", f"{name}: 통과함"
+        keep = G.G3_MANIFEST_SHA256
+        G.G3_MANIFEST_SHA256 = None
+        try:
+            G.load_tcdc_tables()
+        except ValueError:
+            return passed("G2와 gfs 값만 다름, 없는 값·H 조합은 거부, 새 manifest 해시가 없으면 저장본을 읽지 않음")
+        finally:
+            G.G3_MANIFEST_SHA256 = keep
+        return "다름", "해시 없이 저장본을 읽음"
+    record("G3: cfg와 저장본 해시 잠금", "통과", g3_cfg)
 
 
 # ---------------------------------------------------------------- 학습 가중치

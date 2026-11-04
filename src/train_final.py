@@ -21,6 +21,7 @@
   키가 없으면 기존 경로와 같다 (src/diag_frame_hash.py로 확인).
 - cfg에 "gfs": "G1"도 있을 때만 (config/csfxg_cfg.json): [GFS] GFS 피처 6개를 더 붙인다. 생성 시각은 src/gfs_features.py 머리말. 받아 둔 저장본만 읽는다.
 - cfg "gfs": "G2"이면 (config/csfxg2_cfg.json): G1 6개 뒤에 [G2] 권역 청천 비율 6개를 더 붙인다. 생성 시각은 같은 머리말.
+- cfg "gfs": "G3"이면 (config/csfxg3_cfg.json): G1·G2 12개 뒤에 [G3] 전운량 7개를 더 붙인다. 생성 시각은 같은 머리말. 받아 둔 저장본(data/external/gfs_vars/)만 읽는다.
 - cfg에 "lowdemand": "H"도 있으면 (config/csfxg2h_cfg.json): G2 뒤에 [H] 저수요일 열 2개를 더 붙인다. 생성 시각은 src/lowdemand_features.py 머리말. "gfs": "G2"와 함께일 때만 받는다.
 - 전원 (cfg "fx"가 있는 경로, 2026-11-03 사용자 지시): 배터리로 확인되면 학습 전·학습 중 모두 멈춘다. 전원 상태를 알 수 없으면(Windows 밖 등) 경고만 출력하고 계속한다.
 출력: outputs/submissions/<이름>/{composition.csv, forecast.csv} (검사 통과 시만),
@@ -53,21 +54,24 @@ def fx_cfg(cfg: dict, TR: dict, PR: dict, sites: pd.DataFrame) -> dict:
     새 열 생성 시각: 전일 17시 이전 발행 예보만 (src/cv3_fx.py 문서). 원천 시각은 학습·평가 구간 칸에서 계산한 최댓값.
     cfg에 "gfs": "G1"도 있으면 [GFS] 검증과 같은 함수로 GFS 열을 더 붙인다 (원천 시각 −665분, src/gfs_features.py 문서).
     "gfs": "G2"이면 그 뒤에 [G2] 검증과 같은 함수로 권역 열을 더 붙인다 (같은 원천 시각).
+    "gfs": "G3"이면 G2 열 뒤에 [G3] 검증과 같은 함수로 전운량 열을 더 붙인다 (같은 원천 시각).
     "lowdemand": "H"이면 그 뒤에 [H] 검증과 같은 함수로 저수요일 열을 더 붙인다 (src/lowdemand_features.py 문서)."""
     import leakcheck as LC
     from cv3_fx import attach_fx, make_cfg, FX_FEATS
     base = {k: v for k, v in make_cfg({}).items() if k not in ("extra", "extra_src", "extra_kind")}
     gfs, low = cfg.get("gfs"), cfg.get("lowdemand")
-    if (gfs not in (None, "G1", "G2") or low not in (None, "H") or (low and gfs != "G2")
+    if (gfs not in (None, "G1", "G2", "G3") or low not in (None, "H") or (low and gfs != "G2")
             or cfg != {**base, "fx": "F1", **({"gfs": gfs} if gfs else {}), **({"lowdemand": low} if low else {})}):
-        sys.exit(f"[중단] F1 cfg가 [FX]·[GFS]·[G2]·[H]와 다름: {cfg}")
+        sys.exit(f"[중단] F1 cfg가 [FX]·[GFS]·[G2]·[G3]·[H]와 다름: {cfg}")
     tr, te = attach_fx(TR, "train", sites), attach_fx(PR, "test", sites)
     out = make_cfg({k: LC.mx(tr[k], te[k]) for k in FX_FEATS})
     if gfs:
-        from gfs_features import add_to_cfg, add_g2_to_cfg
+        from gfs_features import add_to_cfg, add_g2_to_cfg, add_g3_to_cfg
         out = add_to_cfg(out, TR, PR)
-        if gfs == "G2":
+        if gfs in ("G2", "G3"):
             out = add_g2_to_cfg(out, TR, PR)
+        if gfs == "G3":
+            out = add_g3_to_cfg(out, TR, PR)
     if low:
         from lowdemand_features import add_h_to_cfg
         out = add_h_to_cfg(out, TR, PR)
