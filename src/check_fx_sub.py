@@ -1,20 +1,21 @@
-"""[FX-SUB]·[GFS-SUB]·[G2-SUB]·[H-SUB]·[G3-SUB] 제출 조건 검사 (읽기 전용, 파일을 쓰지 않는다). 규칙: CLAUDE.md [FX-SUB] (2026-11-02 19:53 고정), [GFS-SUB] (2026-11-03 13:55 고정), [G2-SUB] (2026-11-03 19:34 고정), [H-SUB] (2026-11-04 05:32 고정), [G3-SUB] (2026-11-04 20:47 고정).
+"""[FX-SUB]·[GFS-SUB]·[G2-SUB]·[H-SUB]·[G3-SUB] 제출 조건 검사 (읽기 전용, 파일을 쓰지 않는다). 규칙: CLAUDE.md [FX-SUB] (2026-11-02 19:53 고정), [GFS-SUB] (2026-11-03 13:55 고정), [G2-SUB] (2026-11-03 19:34 고정), [H-SUB] (2026-11-04 05:32 고정), [G3-SUB] (2026-11-04 20:47 고정), [G4-SUB] (2026-11-05 01:13 고정).
 
     python src/check_fx_sub.py e4csfx5_mirror_dg                  # outputs/submissions/<이름>, F1 조건
     python src/check_fx_sub.py e4csfxg5_mirror_dg --preset G1     # G1 조건
     python src/check_fx_sub.py e4csfxgr5_mirror_dg --preset G2    # G2 조건
     python src/check_fx_sub.py e4csfxgrh5_mirror_dg --preset H    # H 조건
     python src/check_fx_sub.py e4csfxgv5_mirror_dg --preset G3    # G3 조건
+    python src/check_fx_sub.py e4csfxgs5_mirror_dg --preset G4    # G4 조건
     python src/check_fx_sub.py <폴더 경로> [--preset G1]           # 시험용
 
 조건 (모두 만족해야 제출한다. 하나라도 어긋나면 제출하지 않고 원인을 찾는다):
   1) check_submission 종료 코드 0
   2) official_validator 종료 코드 0
-  3) 연간 예측 합계가 비교 대상 대비 ±3% 이내 (F1: e4cs5_mirror_dg 60,578.6 MWh, G1: e4csfx5_mirror_dg 60,540.4 MWh, G2: e4csfxg5_mirror_dg 60,245.9 MWh, H·G3: e4csfxgr5_mirror_dg 60,133.6 MWh)
+  3) 연간 예측 합계가 비교 대상 대비 ±3% 이내 (F1: e4cs5_mirror_dg 60,578.6 MWh, G1: e4csfx5_mirror_dg 60,540.4 MWh, G2: e4csfxg5_mirror_dg 60,245.9 MWh, H·G3·G4: e4csfxgr5_mirror_dg 60,133.6 MWh)
   4) 묶음별 시간대(ts의 시) 합계의 최댓값 시각이 ts 11~14시
   5) ts 21~5시 예측 합계 0
-  6) (G1·G2·H·G3) 차이 크기 점검 통과: src/diag_fx_gap.py --preset <G1|G2|H|G3> 종료 코드 0 (평가 구간 ÷ fold3 = 0.5~2배)
-  7) (G2·H·G3) REPRODUCE 커밋: HEAD의 docs/REPRODUCE.md에 이 forecast.csv의 SHA256과 새 열 이름(G2 권역 열, H lowdemand_kt, G3 gfs_tcdc_yeongnam)이 있다. G3은 새 manifest.csv SHA256도 있어야 한다 (git show로 읽음, 작업 트리 파일은 보지 않음)
+  6) (G1·G2·H·G3·G4) 차이 크기 점검 통과: src/diag_fx_gap.py --preset <G1|G2|H|G3|G4> 종료 코드 0 (평가 구간 ÷ fold3 = 0.5~2배)
+  7) (G2·H·G3·G4) REPRODUCE 커밋: HEAD의 docs/REPRODUCE.md에 이 forecast.csv의 SHA256과 새 열 이름(G2 권역 열, H lowdemand_kt, G3 gfs_tcdc_yeongnam, G4 gefs_tcdc_spr)이 있다. G3·G4는 새 manifest.csv SHA256도 있어야 한다 (git show로 읽음, 작업 트리 파일은 보지 않음)
 종료 코드: 0 = 모두 통과, 1 = 하나라도 실패, 2 = 입력 오류.
 """
 from __future__ import annotations
@@ -25,9 +26,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SUB = os.path.join(ROOT, "outputs", "submissions")
 PRESETS = {"F1": ("[FX-SUB]", "e4cs5_mirror_dg", 60578.6, False), "G1": ("[GFS-SUB]", "e4csfx5_mirror_dg", 60540.4, True),
            "G2": ("[G2-SUB]", "e4csfxg5_mirror_dg", 60245.9, True), "H": ("[H-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True),
-           "G3": ("[G3-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True)}
-REPRO_KEY = {"G2": ("gfs_kt_yeongnam", "권역 열 이름"), "H": ("lowdemand_kt", "저수요일 열 이름"), "G3": ("gfs_tcdc_yeongnam", "권역 전운량 열 이름")}     # 7번: HEAD의 REPRODUCE에 있어야 하는 문자열
-REPRO_MANIFEST = {"G3": os.path.join(ROOT, "data", "external", "gfs_vars", "manifest.csv")}     # 7번: 이 파일의 SHA256도 HEAD의 REPRODUCE에 있어야 한다
+           "G3": ("[G3-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True), "G4": ("[G4-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True)}
+REPRO_KEY = {"G2": ("gfs_kt_yeongnam", "권역 열 이름"), "H": ("lowdemand_kt", "저수요일 열 이름"), "G3": ("gfs_tcdc_yeongnam", "권역 전운량 열 이름"), "G4": ("gefs_tcdc_spr", "퍼짐 열 이름")}     # 7번: HEAD의 REPRODUCE에 있어야 하는 문자열
+REPRO_MANIFEST = {"G3": os.path.join(ROOT, "data", "external", "gfs_vars", "manifest.csv"), "G4": os.path.join(ROOT, "data", "external", "gefs_spr", "manifest.csv")}     # 7번: 이 파일의 SHA256도 HEAD의 REPRODUCE에 있어야 한다
 TOL = 0.03
 PEAK_HOURS = (11, 12, 13, 14)
 NIGHT_HOURS = (21, 22, 23, 0, 1, 2, 3, 4, 5)

@@ -9,6 +9,9 @@
 H(f) = n·A(f) − (n−1)·A(f−1), n = f − b. ts의 시 h는 그 시각에 끝나는 1시간이고 대상일 ts h의 끝 시간은 f = 15 + h다.
 
 [G3] 전운량(TCDC entire atmosphere, 평균 줄)도 같은 실행·같은 파일의 다른 메시지다. 공개 시각, 실행 목록, 구간 규칙이 같다. 규칙: CLAUDE.md [G3].
+
+[G4] GEFS 퍼짐(gespr, pgrb2sp25, 0.25°)은 다른 파일이다. 자료 생성 시각은 대상일 전날 00 UTC 실행이고, 공개는 늦은 실행을 빼면 전날 15:58 KST 이전이라 −481분을 쓴다 (2026-11-05 전수).
+출처: https://registry.opendata.aws/noaa-gefs/ (로그인 없음). 제품 템플릿은 4.12(파생 종류 2 = 표준편차, 회원 30)이고 나머지 형식은 GFS와 같다. 규칙: CLAUDE.md [G4].
 """
 from __future__ import annotations
 import datetime as dt
@@ -33,6 +36,13 @@ TCDC_IDX_RE = re.compile(r"^(\d+):(\d+):d=(\d{10}):TCDC:entire atmosphere:(\d+)-
 TCDC_MAX = 100.0                     # %
 TCDC_TOL = 1e-6                      # 값 범위 점검의 부동소수점 허용 오차
 TCDC_NOISE_MAX = 1.0                 # %p. 차분 잡음 상한 11·e의 기준 ([G3] 받기 점검)
+AWS_GEFS = "https://noaa-gefs-pds.s3.amazonaws.com"
+GEFS_FS = (24, 30, 36)               # [G4] 6시간 평균 구간 18-24, 24-30, 30-36의 끝
+# [G4] 받지 않고 NaN으로 두는 GEFS 실행: f024·f030·f036의 grib 또는 .idx 게시가 00 UTC + 8시간을 넘는다 (2026-11-05 전수, HEAD). 2024-04-16·17은 .idx만 늦다.
+# Last-Modified는 다시 올리면 바뀌므로 날짜를 고정한다. 뒤의 4일은 평가 구간 실행이다.
+GEFS_LATE_RUNS = frozenset({dt.date(2022, 1, 6), dt.date(2022, 9, 21), dt.date(2022, 10, 19), dt.date(2023, 1, 20), dt.date(2024, 4, 16), dt.date(2024, 4, 17),
+                            dt.date(2025, 6, 28), dt.date(2025, 12, 18), dt.date(2025, 12, 19), dt.date(2026, 1, 25)})
+GESPR_IDX_RE = re.compile(r"^(\d+):(\d+):d=(\d{10}):TCDC:entire atmosphere:(\d+)-(\d+) hour ave fcst:ens std dev:?[ \t\r]*$", re.M)
 
 
 def run_days() -> list[dt.date]:
@@ -43,6 +53,15 @@ def run_days() -> list[dt.date]:
 
 def grib_url(run: dt.date, f: int, base: str = AWS) -> str:
     return f"{base}/gfs.{run:%Y%m%d}/00/atmos/gfs.t00z.pgrb2.0p25.f{f:03d}"
+
+
+def gefs_run_days() -> list[dt.date]:
+    """[G4] 받을 GEFS 실행 날짜. G1 실행 목록에서 GEFS 늦은 실행을 더 뺀다."""
+    return [d for d in run_days() if d not in GEFS_LATE_RUNS]
+
+
+def gefs_url(run: dt.date, f: int, base: str = AWS_GEFS) -> str:
+    return f"{base}/gefs.{run:%Y%m%d}/00/atmos/pgrb2sp25/gespr.t00z.pgrb2s.0p25.f{f:03d}"
 
 
 def window_start(f: int) -> int:
@@ -81,6 +100,21 @@ def parse_idx_tcdc(text: str, run: dt.date, f: int) -> dict:
     return {"start": int(m.group(2)), "end": int(nxt.group(1)) - 1, "lo": lo, "hi": hi}
 
 
+def parse_idx_gespr(text: str, run: dt.date, f: int) -> dict:
+    """[G4] gespr .idx에서 TCDC entire atmosphere 평균·표준편차 메시지 하나의 바이트 범위. 정확히 한 줄이 아니거나 구간(f−6~f)·실행이 다르면 ValueError."""
+    found = list(GESPR_IDX_RE.finditer(text))
+    if len(found) != 1:
+        raise ValueError(f"{run} f{f:03d}: gespr TCDC 평균 줄 {len(found)}개")
+    m = found[0]
+    lo, hi = int(m.group(4)), int(m.group(5))
+    if m.group(3) != f"{run:%Y%m%d}00" or hi != f or lo != f - 6:
+        raise ValueError(f"{run} f{f:03d}: 평균 구간 {lo}-{hi}, 실행 {m.group(3)}")
+    nxt = re.compile(r"^\d+(?:\.\d+)?:(\d+):", re.M).search(text, m.end())
+    if not nxt:
+        raise ValueError(f"{run} f{f:03d}: TCDC가 마지막 줄이라 끝 위치를 알 수 없음")
+    return {"start": int(m.group(2)), "end": int(nxt.group(1)) - 1, "lo": lo, "hi": hi}
+
+
 def _sm(b: bytes) -> int:
     """부호-크기 정수 (최상위 비트가 부호)."""
     v = int.from_bytes(b, "big")
@@ -112,8 +146,14 @@ def _varied(a: np.ndarray, width: np.ndarray, bitpos: int) -> tuple[np.ndarray, 
     return out, end
 
 
-def decode(msg: bytes) -> dict:
-    """GRIB2 메시지 하나 (격자 템플릿 0, 제품 템플릿 8, 자료 표현 템플릿 3, 비트맵 없음).
+def stat_fields(s4: bytes, pdt: int) -> dict:
+    """제품 정의 절의 통계 항목 위치. 템플릿 4.12는 파생 종류·회원 수 2옥텟이 앞에 있어 통계·구간이 4.8보다 2옥텟 뒤다."""
+    off = 2 if pdt == 12 else 0
+    return {"stat": s4[46 + off], "len": struct.unpack(">I", s4[49 + off:53 + off])[0], "derived": s4[34] if pdt == 12 else None, "members": s4[35] if pdt == 12 else None}
+
+
+def decode(msg: bytes, pdt12: bool = False) -> dict:
+    """GRIB2 메시지 하나 (격자 템플릿 0, 제품 템플릿 8, 자료 표현 템플릿 3, 비트맵 없음). pdt12=True면 제품 템플릿 12도 받는다 ([G4]).
     그 밖의 형식이나 길이 불일치는 ValueError. 반환 y는 (위도 내림차순, 경도 오름차순) 배열."""
     if msg[:4] != b"GRIB" or msg[7] != 2 or msg[-4:] != b"7777":
         raise ValueError("GRIB2 메시지 시작·끝이 아님")
@@ -129,7 +169,7 @@ def decode(msg: bytes) -> dict:
     pdt = struct.unpack(">H", s4[7:9])[0]
     npts, drt = struct.unpack(">IH", s5[5:11])
     ni, nj = struct.unpack(">II", s3[30:38])
-    if gdt != 0 or pdt != 8 or drt != 3 or s6[5] != 255:
+    if gdt != 0 or pdt not in ((8, 12) if pdt12 else (8,)) or drt != 3 or s6[5] != 255:
         raise ValueError(f"처리 대상 아님: 격자 {gdt}, 제품 {pdt}, 자료 표현 {drt}, 비트맵 {s6[5]}")
     if s5[21] != 1 or s5[22] != 0:
         raise ValueError(f"그룹 분할 {s5[21]}, 결측 관리 {s5[22]}")
@@ -169,7 +209,7 @@ def decode(msg: bytes) -> dict:
             "la1": _sm(s3[46:50]) / 1e6, "lo1": _sm(s3[50:54]) / 1e6, "la2": _sm(s3[55:59]) / 1e6, "lo2": _sm(s3[59:63]) / 1e6,
             "scan": s3[71], "ref": (struct.unpack(">H", s1[12:14])[0], s1[14], s1[15], s1[16]),
             "disc": msg[6], "cat": s4[9], "num": s4[10], "unit": s4[17], "lo": struct.unpack(">I", s4[18:22])[0],
-            "surface": s4[22], "stat": s4[46], "len": struct.unpack(">I", s4[49:53])[0]}
+            "surface": s4[22], "pdt": pdt, **stat_fields(s4, pdt)}
 
 
 def check_meta(o: dict, run: dt.date, f: int) -> None:
@@ -187,6 +227,16 @@ def check_meta_tcdc(o: dict, run: dt.date, f: int) -> None:
     want = {"ni": NI, "nj": NJ, "la1": 90.0, "lo1": 0.0, "la2": -90.0, "lo2": 359.75, "scan": 0,
             "ref": (run.year, run.month, run.day, 0), "disc": 0, "cat": 6, "num": 1, "unit": 1,
             "lo": window_start(f), "surface": 10, "stat": 0, "len": f - window_start(f)}
+    bad = {k: (o[k], v) for k, v in want.items() if o[k] != v}
+    if bad:
+        raise ValueError(f"{run} f{f:03d}: 머리 불일치 {bad}")
+
+
+def check_meta_gespr(o: dict, run: dt.date, f: int) -> None:
+    """[G4] 메시지 머리가 전운량 퍼짐인지. 0.6.1, 제품 템플릿 4.12, 파생 종류 2, 회원 30, 층 코드 10, 통계 평균, 구간 6시간, 저장 단위 1%p. 격자 템플릿 3.0·자료 표현 5.3·비트맵 없음은 decode가 강제한다."""
+    want = {"ni": NI, "nj": NJ, "la1": 90.0, "lo1": 0.0, "la2": -90.0, "lo2": 359.75, "scan": 0,
+            "ref": (run.year, run.month, run.day, 0), "disc": 0, "cat": 6, "num": 1, "unit": 1, "lo": f - 6, "surface": 10,
+            "pdt": 12, "derived": 2, "members": 30, "stat": 0, "len": 6, "E": 0, "D": 0}
     bad = {k: (o[k], v) for k, v in want.items() if o[k] != v}
     if bad:
         raise ValueError(f"{run} f{f:03d}: 머리 불일치 {bad}")

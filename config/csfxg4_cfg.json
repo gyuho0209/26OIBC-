@@ -1,0 +1,13 @@
+{
+ "name": "E4 E3, round10·17 한 모델 + cs + F1 + G2 + G4",
+ "cfg": {
+  "mode": "both",
+  "m2": true,
+  "cs": true,
+  "ctx": true,
+  "weight": "smpkcap",
+  "target": "cs",
+  "fx": "F1",
+  "gfs": "G4"
+ }
+}

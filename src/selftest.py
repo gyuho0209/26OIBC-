@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -929,7 +929,7 @@ def gfs_tests() -> None:
         with open(os.path.join(P.ROOT, "config", "csfxg3_cfg.json"), encoding="utf-8") as fh:
             g3 = _json.load(fh)["cfg"]
         assert g3 == {**g2, "gfs": "G3"}, f"{g3}"
-        for name, c in (("없는 값", {**g2, "gfs": "G4"}), ("H와 함께", {**g3, "lowdemand": "H"})):
+        for name, c in (("없는 값", {**g2, "gfs": "G9"}), ("H와 함께", {**g3, "lowdemand": "H"})):
             try:
                 TF.fx_cfg(c, None, None, None)
             except SystemExit:
@@ -945,6 +945,219 @@ def gfs_tests() -> None:
             G.G3_MANIFEST_SHA256 = keep
         return "다름", "해시 없이 저장본을 읽음"
     record("G3: cfg와 저장본 해시 잠금", "통과", g3_cfg)
+
+    # ---- [G4] GEFS 전운량 퍼짐 (합성 값, 저장본 없이)
+    import gefs_features as H4
+    import fetch_gefs_spr as FG
+
+    def g4_idx():
+        run = dt.date(2026, 3, 15)
+        cut = "20:300:d=2026031500:TCDC:entire atmosphere:24-30 hour ave fcst:ens std dev\n"
+        idx = ("19:200:d=2026031500:HGT:cloud ceiling:30 hour fcst:ens std dev\n" + cut + "21:400:d=2026031500:DSWRF:surface:24-30 hour ave fcst:ens std dev\n")
+        got = GG.parse_idx_gespr(idx, run, 30)
+        assert got == {"start": 300, "end": 399, "lo": 24, "hi": 30}, f"{got}"
+        assert GG.parse_idx_gespr(idx.replace("ens std dev\n21", "ens std dev:\n21"), run, 30)["start"] == 300, "끝 콜론이 있으면 못 읽음"
+        bad = {"0줄": idx.replace(cut, ""), "2줄": idx + cut + "23:600:d=2026031500:X:surface:30 hour fcst:ens std dev\n", "구간": idx.replace("24-30", "18-30"),
+               "표시": idx.replace("hour ave fcst:ens std dev\n21", "hour ave fcst:ens mean\n21"), "실행": idx.replace("d=2026031500:TCDC", "d=2026031400:TCDC"), "마지막 줄": idx.split(cut)[0] + cut}
+        for name, text in bad.items():
+            try:
+                GG.parse_idx_gespr(text, run, 30)
+            except ValueError:
+                continue
+            return "다름", f"{name}: 통과함"
+        return passed("표준편차 평균 줄 한 줄만 고름, 0줄·2줄·구간·표시·실행·마지막 줄이면 실패")
+    record("G4: .idx 줄 고르기", "통과", g4_idx)
+
+    def g4_decode():
+        s12, s8 = bytearray(60), bytearray(58)
+        s12[34], s12[35], s12[48] = 2, 30, 0
+        s12[51:55] = (6).to_bytes(4, "big")
+        s8[46] = 0
+        s8[49:53] = (3).to_bytes(4, "big")
+        assert GG.stat_fields(bytes(s12), 12) == {"stat": 0, "len": 6, "derived": 2, "members": 30}, "4.12 위치"
+        assert GG.stat_fields(bytes(s8), 8) == {"stat": 0, "len": 3, "derived": None, "members": None}, "4.8 위치"
+
+        def sec(num, body):
+            return struct.pack(">IB", 5 + len(body), num) + body
+        s = (sec(1, bytes(16)) + sec(3, bytes(70)) + sec(4, b"\0\0" + struct.pack(">H", 12) + bytes(60)) + sec(5, struct.pack(">IH", 100, 3) + bytes(50)) + sec(6, bytes([255])) + sec(7, b""))
+        m = b"GRIB\0\0\0\x02" + (16 + len(s) + 4).to_bytes(8, "big") + s + b"7777"
+        try:
+            GG.decode(m)
+        except ValueError as e:
+            assert "처리 대상 아님" in str(e), f"{e}"
+        else:
+            return "다름", "기본 decode가 4.12를 받음"
+        try:
+            GG.decode(m, pdt12=True)
+        except ValueError as e:
+            assert "처리 대상 아님" not in str(e), "pdt12에도 4.12를 거부"
+        except Exception:
+            pass                                     # 합성 메시지라 뒤 단계에서 끝나는 것은 정상
+        return passed("기본 decode는 4.12 거부, pdt12=True만 통과, 통계·구간 위치는 템플릿별로 다름")
+    record("G4: 제품 템플릿 4.12 (기존 불변)", "통과", g4_decode)
+
+    grid4 = {"ni": GG.NI, "nj": GG.NJ, "la1": 90.0, "lo1": 0.0, "la2": -90.0, "lo2": 359.75, "scan": 0, "ref": (2026, 3, 15, 0), "disc": 0, "cat": 6, "num": 1, "unit": 1,
+             "lo": 24, "surface": 10, "pdt": 12, "derived": 2, "members": 30, "stat": 0, "len": 6, "E": 0, "D": 0}
+
+    def g4_meta():
+        run = dt.date(2026, 3, 15)
+        GG.check_meta_gespr(grid4, run, 30)
+        for k, v in (("cat", 4), ("num", 3), ("surface", 214), ("pdt", 8), ("derived", 0), ("members", 31), ("stat", 1), ("len", 3), ("lo", 18), ("E", 1), ("D", -1), ("D", 1)):
+            try:
+                GG.check_meta_gespr({**grid4, k: v}, run, 30)
+            except ValueError:
+                continue
+            return "다름", f"{k}={v}: 통과함"
+        return passed("0.6.1·4.12·파생 2·회원 30·층 10·평균·6시간·E 0·D 0만 통과")
+    record("G4: 머리 검사", "통과", g4_meta)
+
+    def g4_check():
+        run = dt.date(2026, 3, 15)
+        ok = {**grid4, "y": np.full((GG.NJ, GG.NI), 12.0)}
+        assert FG.check_message(ok, run, 30).shape == (25, 21), "사각형 크기"
+        high, nan = ok["y"].copy(), ok["y"].copy()
+        high[GG.ROW0, GG.COL0], nan[GG.ROW1, GG.COL1] = 100.5, np.nan
+        for name, o in (("100 초과", {**ok, "y": high}), ("결측", {**ok, "y": nan})):
+            try:
+                FG.check_message(o, run, 30)
+            except ValueError:
+                continue
+            return "다름", f"{name}: 통과함"
+        assert FG.source_minutes("Sun, 15 Mar 2026 00:00:00 GMT", run) == -900.0, "실행 시각"
+        assert FG.source_minutes("Sun, 15 Mar 2026 06:59:00 GMT", run) == -481.0, "기준 시각"
+        FG.check_times("Sun, 15 Mar 2026 06:59:00 GMT", "Sun, 15 Mar 2026 04:00:00 GMT", run, 30)
+        for g, i in (("Sun, 15 Mar 2026 06:59:01 GMT", "Sun, 15 Mar 2026 04:00:00 GMT"), ("Sun, 15 Mar 2026 04:00:00 GMT", "Sun, 15 Mar 2026 08:00:00 GMT")):
+            try:
+                FG.check_times(g, i, run, 30)
+            except ValueError:
+                continue
+            return "다름", f"{g}, {i}: 통과함"
+        good = {"f": 30, "lo": 24, "hi": 30, "disc": 0, "cat": 6, "num": 1, "surface": 10, "stat": 0, "len": 6, "pdt": 12, "derived": 2, "members": 30, "E": 0, "D": 0,
+                "last_modified": "Sun, 15 Mar 2026 04:00:00 GMT", "idx_last_modified": "Sun, 15 Mar 2026 04:00:10 GMT"}
+        assert FG.meta_problems(run, [good]) == [], "맞는 머리가 걸림"
+        for b in ({"lo": 18}, {"D": -1}, {"members": 31}, {"idx_last_modified": "Sun, 15 Mar 2026 09:00:00 GMT"}):
+            assert FG.meta_problems(run, [{**good, **b}]), f"{b}를 놓침"
+        return passed("값 범위·525점 결측·grib와 .idx 게시 시각 −481분·저장본 머리 점검이 어긋나면 잡음")
+    record("G4: 받기 점검", "통과", g4_check)
+
+    def g4_box():
+        A = np.zeros((3, 25, 21))
+        A[0], A[1], A[2] = 10.0, 25.0, 40.0
+        A[1, 0, 0] = 25.0 + 525.0                    # 평균이 정확히 1 오른다
+        got = H4.box_means(A)
+        assert np.allclose(got, [10.0, 26.0, 40.0]), f"{got}"
+        lat, lon = G.grid_axes()
+        la = np.repeat(lat[None, :, None], 3, axis=0) * np.ones((3, 25, 21))
+        lo = np.repeat(lon[None, None, :], 3, axis=0) * np.ones((3, 25, 21))
+        assert np.allclose(H4.box_means(la), [36.0] * 3) and np.allclose(H4.box_means(lo), [127.5] * 3), "사각형 평균"
+        return passed("파일마다 525점 단순 평균이고 앞 파일과 차분하지 않음")
+    record("G4: 사각형 평균·차분 없음", "통과", g4_box)
+
+    tab4 = pd.DataFrame([[10.0, 20.0, 30.0], [40.0, 50.0, 60.0]], index=[dt.date(2025, 6, 1), dt.date(2025, 6, 2)], columns=list(GG.GEFS_FS))
+
+    def g4_mapping():
+        ts = pd.DatetimeIndex(["2025-06-01 05:00", "2025-06-01 06:00", "2025-06-01 09:00", "2025-06-01 10:00", "2025-06-01 15:00", "2025-06-01 16:00", "2025-06-01 20:00",
+                               "2025-06-01 21:00", "2025-06-02 00:00", "2025-06-02 12:00", "2025-06-03 12:00"], tz="Asia/Seoul").as_unit("us")
+        x = H4.spr_columns(ts, tab4)["gefs_tcdc_spr"]
+        assert np.isnan(x[[0, 7, 8, 10]]).all(), f"범위 밖 {x}"
+        assert x[[1, 2, 3, 4, 5, 6, 9]].tolist() == [10.0, 10.0, 20.0, 20.0, 30.0, 30.0, 50.0], f"{x}"
+        return passed("ts 6~9 f024, 10~15 f030, 16~20 f036, 그 밖과 실행 없는 대상일은 NaN")
+    record("G4: ts 대응", "통과", g4_mapping)
+
+    def g4_late():
+        days = GG.gefs_run_days()
+        assert len(days) == H4.N_RUNS_G4 == 1882, f"{len(days)}"
+        assert len(GG.GEFS_LATE_RUNS) == 10, "늦은 실행 수"
+        assert not set(days) & GG.GEFS_LATE_RUNS, "늦은 실행이 목록에 있음"
+        assert FG.N_MESSAGES == len(days) * len(GG.GEFS_FS) == 5646, "메시지 수"
+        ev = ["2025-06-29 12:00", "2025-12-19 12:00", "2025-12-20 12:00", "2026-01-26 12:00"]
+        near = ["2025-06-28 12:00", "2025-06-30 12:00", "2025-12-21 12:00", "2026-01-25 12:00"]
+        tr = ["2022-01-07 12:00", "2024-04-17 12:00", "2024-04-18 12:00", "2023-01-21 12:00"]
+        gfs = ["2021-06-15 12:00", "2023-05-02 12:00"]
+        n = lambda v: H4.expected_nan(pd.DatetimeIndex(v, tz="Asia/Seoul").as_unit("us"))
+        assert n(ev).all() and n(tr).all() and n(gfs).all(), "늦은 실행 대상일이 NaN이 아님"
+        assert not n(near).any(), "이웃 대상일이 NaN임"
+        assert n(["2025-07-01 05:00"]).all() and n(["2025-07-01 21:00"]).all() and not n(["2025-07-01 06:00"]).any(), "ts 범위"
+        return passed("1,882회·5,646개, 평가 4일·학습 6일·GFS 늦은 날 NaN, 이웃 날은 값 있음")
+    record("G4: 늦은 실행과 결측 위치", "통과", g4_late)
+
+    def g4_frame():
+        ts = pd.DatetimeIndex(["2025-06-01 05:00", "2025-06-01 12:00", "2025-06-02 13:00"], tz="Asia/Seoul").as_unit("us").repeat(3)
+        base_fr = pd.DataFrame({"site_id": ["PV1", "PV2", "PV3"] * 3, "ts": ts, "gfs_kt": [np.nan] * 3 + [0.5] * 6, **{k: [np.nan] * 3 + [0.4] * 6 for k in G.G2_FEATS}})
+        FR = {17: base_fr.copy(), 10: base_fr.copy()}
+        src = H4.attach_g4(FR, tab4, "selftest")
+        assert list(FR[17].columns) == [*base_fr.columns, "gefs_tcdc_spr"] and list(FR[10].columns) == list(base_fr.columns), "열 순서·round 10"
+        assert src == {"gefs_tcdc_spr": -481}, f"{src}"
+        assert FR[17][list(base_fr.columns)].equals(base_fr), "기존 열 값이 바뀜"
+        assert not check_external_uniform(FR[17], H4.G4_FEATS), "F4에 걸림"
+        late = pd.DatetimeIndex(["2025-06-29 12:00"], tz="Asia/Seoul").as_unit("us")
+        t2 = pd.DataFrame([[1.0, 2.0, 3.0]], index=[dt.date(2025, 6, 29)], columns=list(GG.GEFS_FS))
+        wrong = {17: pd.DataFrame({"site_id": ["PV1"], "ts": late, "gfs_kt": [0.5], **{k: [0.4] for k in G.G2_FEATS}}), 10: None}
+        for name, fr, tab in (("늦은 실행에 값이 있음", wrong, t2), ("G2 열 없음", {17: base_fr.drop(columns="gfs_kt_jeju"), 10: base_fr.copy()}, tab4)):
+            try:
+                H4.attach_g4(fr, tab, "selftest")
+            except AssertionError:
+                continue
+            return "다름", f"{name}: 통과함"
+        return passed("F4 통과, G2 열 뒤에 붙음, 기존 열·round 10 그대로, 결측 위치가 다르거나 G2 열이 없으면 멈춤")
+    record("G4: 같은 시각 같은 값·결측 위치", "통과", g4_frame)
+
+    def g4_same():
+        from cv3_fx import FX_FEATS, make_cfg
+        cfg = make_cfg({f: -420 for f in FX_FEATS})
+        g2 = {**cfg, "extra": list(cfg["extra"]) + G.GFS_FEATS + G.G2_FEATS}
+        f2, f4 = P.feats_for(g2), P.feats_for({**g2, "extra": list(g2["extra"]) + H4.G4_FEATS})
+        assert len(f2) == 163 and len(f4) == 164 and f4[:163] == f2 and f4[163:] == ["gefs_tcdc_spr"], f"{len(f2)}, {len(f4)}"
+        return passed("앞 163개 열 이름·순서가 G2와 같고 퍼짐 1개가 뒤에 붙어 164개")
+    record("G4: G2 불변", "통과", g4_same)
+
+    def g4_kinds():
+        assert not LC.kind_problems(H4.G4_FEATS, H4.G4_KINDS), "external_gefs가 허용되지 않음"
+        assert "external_gefs" in LC.EXTERNAL_KINDS and "external_gfs" in LC.EXTERNAL_KINDS, "F4 대상"
+        assert H4.G4_SRC_MIN == -481, "원천 시각"
+        P.check_no_leak(H4.G4_FEATS, {**E4, "extra_src": {"gefs_tcdc_spr": -481}, "extra_kind": H4.G4_KINDS}, base, where="selftest")
+        try:
+            P.check_no_leak(H4.G4_FEATS, {**E4, "extra_src": {"gefs_tcdc_spr": -419}, "extra_kind": H4.G4_KINDS}, base, where="selftest")
+        except AssertionError:
+            return passed("external_gefs 허용·F4 대상, −481 통과, −419는 누출 검사 실패")
+        return "다름", "−419가 통과함"
+    record("G4: 원천 종류·시각", "통과", g4_kinds)
+
+    def g4_cfg():
+        import train_final as TF
+        with open(os.path.join(P.ROOT, "config", "csfxg2_cfg.json"), encoding="utf-8") as fh:
+            g2 = _json.load(fh)["cfg"]
+        with open(os.path.join(P.ROOT, "config", "csfxg4_cfg.json"), encoding="utf-8") as fh:
+            g4 = _json.load(fh)["cfg"]
+        assert g4 == {**g2, "gfs": "G4"}, f"{g4}"
+        try:
+            TF.fx_cfg({**g4, "lowdemand": "H"}, None, None, None)
+        except SystemExit:
+            pass
+        else:
+            return "다름", "H 조합이 통과함"
+        keep = H4.G4_MANIFEST_SHA256
+        H4.G4_MANIFEST_SHA256 = None
+        try:
+            H4.load_spr_table()
+        except ValueError:
+            return passed("G2와 gfs 값만 다름, H 조합은 거부, 새 manifest 해시가 없으면 저장본을 읽지 않음")
+        finally:
+            H4.G4_MANIFEST_SHA256 = keep
+        return "다름", "해시 없이 저장본을 읽음"
+    record("G4: cfg와 저장본 해시 잠금", "통과", g4_cfg)
+
+    def g4_path():
+        bad = []
+        with open(os.path.join(P.ROOT, "src", "gefs_features.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        for n in ast.walk(tree):
+            mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+            bad += [m for m in mods if m.split(".")[0] in ("http", "urllib", "socket", "requests", "ssl", "ftplib", "aiohttp")]
+            if isinstance(n, ast.Attribute) and n.attr == "read_csv":
+                bad.append("read_csv")
+        return ("다름", str(bad)) if bad else passed("네트워크 import 없음, 표 파일(sites.csv 등) 읽기 없음")
+    record("G4: 피처 경로에 네트워크·발전소 자료 읽기 없음", "통과", g4_path)
 
 
 # ---------------------------------------------------------------- 학습 가중치

@@ -18,7 +18,7 @@
       그 줄의 원본 모델 이름·판정·local_S(fold3 검증 S)는 --src 폴더의 생성 기록(submission_log의 "생성만(미제출)" 줄)
       cfg로 정한다: E4 → cv3dg 행, E4 + "target": "cs" → cv3csdg 행, 여기에 "fx": "F1" → cv3fx 행. 기록이 없거나 그 밖의 cfg면 계산 전에 멈춤.
       F1은 새로 계산한 s·t̄가 [DG-final]과 같은지 기존 e4cs5_mirror·e4cs5_mirror_dg 파일로 확인하고, 다르면 만들지 않는다.
-      여기에 "gfs": "G1"도 있으면 cv3gfs 행, "gfs": "G2"면 cv3g2 행, "gfs": "G3"면 cv3g3 행. s·t̄ 확인은 F1과 같다.
+      여기에 "gfs": "G1"도 있으면 cv3gfs 행, "gfs": "G2"면 cv3g2 행, "gfs": "G3"면 cv3g3 행, "gfs": "G4"면 cv3g4 행. s·t̄ 확인은 F1과 같다.
       "gfs": "G2"에 "lowdemand": "H"도 있으면 cv3h 행. s·t̄ 확인은 F1과 같다.
 """
 from __future__ import annotations
@@ -53,7 +53,9 @@ DG_SRC_GFS = {("cs", "F1", "G1"): {"label": "cs+F1+G1", "tier": "G1+DG 리더보
               ("cs", "F1", "G2"): {"label": "cs+F1+G2", "tier": "G2+DG 리더보드 후보(판정 v2, fold2·3, G1+DG 대비)",
                                    "s_log": "cv3g2", "s_row": "cv3g2:G2:{}:fold3", "check_dg": True},
               ("cs", "F1", "G3"): {"label": "cs+F1+G3", "tier": "G3+DG 리더보드 후보(판정 v2, fold2·3, G2+DG 대비)",
-                                   "s_log": "cv3g3", "s_row": "cv3g3:G3:{}:fold3", "check_dg": True}}
+                                   "s_log": "cv3g3", "s_row": "cv3g3:G3:{}:fold3", "check_dg": True},
+              ("cs", "F1", "G4"): {"label": "cs+F1+G4", "tier": "G4+DG 리더보드 후보(판정 v2, fold2·3, G2+DG 대비)",
+                                   "s_log": "cv3g4", "s_row": "cv3g4:G4:{}:fold3", "check_dg": True}}
 # cfg "lowdemand"도 있는 원본 ([H]). s·t̄ 확인은 F1과 같다. 판정 문구는 cv3h 기록을 따른다 (차이 없음일 때의 제출 예외 포함)
 DG_SRC_LOW = {("cs", "F1", "G2", "H"): {"label": "cs+F1+G2+H", "tier": "H+DG ([H] 판정 v2, fold2·3, G2+DG 대비, experiment_log memo:저수요일 H 판정)",
                                         "s_log": "cv3h", "s_row": "cv3h:H:{}:fold3", "check_dg": True}}
