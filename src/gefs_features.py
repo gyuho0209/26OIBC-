@@ -23,7 +23,7 @@ from gfs_features import G2_FEATS, H_FIRST, H_LAST, has_run, time_index
 
 OUT = os.path.join(P.ROOT, "data", "external", "gefs_spr")
 RUNS = os.path.join(OUT, "runs")
-G4_MANIFEST_SHA256 = None            # 다운로드·--verify 뒤 [G4]에 정정 표시로 적은 값을 넣는다. None이면 저장본을 읽지 않는다
+G4_MANIFEST_SHA256 = "CBE253615494B62941FF32D874B98EEB631A95800E44DE8D6E8016B65E1C336A"     # 2026-11-05 --verify 값, [G4] 정정 표시와 같다. None이면 저장본을 읽지 않는다
 N_RUNS_G4 = 1882
 G4_SRC_MIN = -481                    # D-1 15:59 KST
 G4_FEATS = ["gefs_tcdc_spr"]
