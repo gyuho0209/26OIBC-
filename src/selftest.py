@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -680,6 +680,75 @@ def gfs_tests() -> None:
         assert [TF.power_watch(lambda v=x: v)() for x in (True, None, False)] == [True, True, False], "학습 중 감시"
         return passed("연결 진행, 배터리 멈춤, 모름 경고만. 감시는 배터리에서만 False")
     record("전원: 알 수 없음은 경고만, 배터리는 멈춤 (train_final)", "통과", power)
+
+    # ---- [H] 저수요일 피처 (합성 값, 저장본 없이)
+    import lowdemand_features as L
+
+    def h_boundary():
+        ts = pd.DatetimeIndex(["2025-05-31 00:00", "2025-05-31 01:00", "2025-06-02 00:00", "2025-06-02 01:00",     # 금→토, 일→월 경계
+                               "2025-06-03 01:00", "2025-06-04 00:00", "2025-06-04 01:00"], tz="Asia/Seoul").as_unit("us")   # 2025-06-03 평일 휴일
+        got = L.low_flag(ts).tolist()
+        assert got == [0, 1, 1, 0, 1, 1, 0], f"{got}"
+        return passed("토 00:00→0, 토 01:00→1, 월 00:00→1, 월 01:00→0, 평일 휴일 당일 01:00→1, 다음 날 00:00→1, 01:00→0")
+    record("H: 대상일 경계", "통과", h_boundary)
+
+    def h_calendar():
+        ts = pd.DatetimeIndex(["2025-05-05 12:00", "2025-05-06 12:00", "2025-03-01 12:00", "2025-03-03 12:00",     # 평일 공휴일, 대체공휴일, 토 공휴일, 대체공휴일
+                               "2025-10-10 12:00", "2026-05-01 12:00", "2025-05-01 12:00", "2024-05-01 12:00", "2025-04-30 12:00"], tz="Asia/Seoul").as_unit("us")
+        got = L.low_flag(ts).tolist()
+        assert got == [1, 1, 1, 1, 0, 1, 0, 0, 0], f"{got}"
+        return passed("평일·대체 공휴일 1, 토 공휴일 중복 없이 1, 2025-10-10은 0, 2026-05-01은 1, 이전 해 5/1은 0")
+    record("H: 휴일 목록 (사용자 확인 2일 포함)", "통과", h_calendar)
+
+    def h_combo():
+        flag = np.array([0, 1, 1, 0], dtype="int8")
+        kt = np.array([0.8, 0.5, np.nan, np.nan], dtype="float32")
+        got = L.low_kt(flag, kt)
+        assert got[0] == 0.0 and got[1] == 0.5 and np.isnan(got[2]) and np.isnan(got[3]), f"{got}"
+        assert got.dtype == np.float32, f"{got.dtype}"
+        return passed("평일 0, 저수요일 gfs_kt, gfs_kt 결측이면 평일도 결측")
+    record("H: 조합 열 값과 결측", "통과", h_combo)
+
+    def h_kinds():
+        assert not LC.kind_problems(L.H_FEATS, L.H_KINDS), "H 종류가 허용되지 않음"
+        for k in ("actual_energy", "observed_weather", "smp"):
+            probs = LC.kind_problems(["z"], {"z": (k,)})
+            assert probs and "금지" in probs[0][1], f"{k}가 금지되지 않음"
+        assert L.H_SRC["is_lowdemand"] is LC.STATIC and L.H_SRC["lowdemand_kt"] == -665, "원천 시각"
+        P.check_no_leak(L.H_FEATS, {**E4, "extra_src": L.H_SRC, "extra_kind": L.H_KINDS}, base, where="selftest")
+        return passed("holiday·calendar 허용, 금지 종류는 계속 금지, 원천 시각 고정값·−665 누출 검사 통과")
+    record("H: 원천 종류·시각", "통과", h_kinds)
+
+    def h_frame():
+        ts = pd.DatetimeIndex(["2025-05-31 12:00", "2025-06-02 05:00", "2025-06-02 12:00"], tz="Asia/Seoul").as_unit("us").repeat(3)
+        fr = pd.DataFrame({"site_id": ["PV1", "PV2", "PV3"] * 3, "ts": ts, "gfs_kt": [0.7] * 3 + [np.nan] * 3 + [0.5] * 3, "gfs_kt_jeju": [0.6] * 9})
+        FR = {17: fr.copy(), 10: fr.copy()}
+        src = L.attach_h(FR, "selftest")
+        assert list(FR[17].columns) == [*fr.columns, *L.H_FEATS] and list(FR[10].columns) == list(fr.columns), "열 순서·round 10"
+        assert src == L.H_SRC, f"{src}"
+        assert not check_external_uniform(FR[17], L.H_FEATS), "F4에 걸림"
+        assert FR[17].is_lowdemand.tolist() == [1] * 3 + [0] * 6, "저수요일 값"
+        try:
+            L.attach_h({17: fr.drop(columns="gfs_kt_jeju"), 10: fr.copy()}, "selftest")
+        except AssertionError:
+            return passed("2개 열 F4 통과, G2 열 뒤에 붙음, round 10 그대로, G2 열이 없으면 멈춤")
+        return "다름", "G2 열이 없어도 통과함"
+    record("H: 같은 시각 같은 값·열 순서", "통과", h_frame)
+
+    def h_g2_same():
+        from cv3_fx import FX_FEATS, make_cfg
+        cfg = make_cfg({f: -420 for f in FX_FEATS})
+        g2 = {**cfg, "extra": list(cfg["extra"]) + G.GFS_FEATS + G.G2_FEATS}
+        f2, f3 = P.feats_for(g2), P.feats_for({**g2, "extra": list(g2["extra"]) + L.H_FEATS})
+        assert len(f2) == 163 and len(f3) == 165 and f3[:163] == f2 and f3[163:] == L.H_FEATS, f"{len(f2)}, {len(f3)}"
+        return passed("앞 163개 열 이름·순서가 G2와 같고 2개가 뒤에 붙음")
+    record("H: G2 불변", "통과", h_g2_same)
+
+    def h_gate():
+        got = [L.submit_gate(r, g) for r, g in (("채택", False), ("리더보드 후보", False), ("차이 없음(유지)", False), ("차이 없음(유지)", True), ("기각", False))]
+        assert got == ["제출 대상", "제출 대상", "제출 예외", "제출 안 함", "제출 안 함"], f"{got}"
+        return passed("채택·후보 제출 대상, 차이 없음+가드 없음 예외, 가드 위반·기각 제출 안 함")
+    record("H: 제출 판단", "통과", h_gate)
 
 
 # ---------------------------------------------------------------- 학습 가중치

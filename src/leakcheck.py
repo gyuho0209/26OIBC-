@@ -28,10 +28,11 @@ ALLOWED_KINDS = ("forecast_A", "forecast_B",
                  "calendar",             # ts로 계산 (시각, 연중일)
                  "solar_calc",           # 태양 위치·청천일사 수식 → 허용하되 [규정 확인 필요]로 따로 집계
                  "train_stat",           # 학습 기간 고정 통계 (예: 관측소별 학습 구간 기압 분위)
-                 "external_gfs")         # 받아 둔 NOAA GFS의 넓은 영역 요약값 (모든 발전소에 같은 값)
+                 "external_gfs",         # 받아 둔 NOAA GFS의 넓은 영역 요약값 (모든 발전소에 같은 값)
+                 "holiday")              # 코드에 적은 휴일 달력 (src/holidays_kr.py). [공식, 운영 공지 10/27] 허용, [H]에서 처음 사용
 EXTERNAL_KINDS = ("external_gfs",)       # 외부 자료 종류 → 같은 시각에 모든 행이 같은 값이어야 함 (F4)
-# 금지: 평가 구간에 없음 (발전 실적, 실측 기상, SMP) 또는 제공 데이터 밖 (공휴일 달력)
-FORBIDDEN_KINDS = ("actual_energy", "observed_weather", "smp", "holiday")
+# 금지: 평가 구간에 없음 (발전 실적, 실측 기상, SMP) (→ 2026-11-04 공휴일 달력은 10/27 공지에 맞춰 허용 종류로 옮겼다)
+FORBIDDEN_KINDS = ("actual_energy", "observed_weather", "smp")
 REVIEW_KINDS = ("solar_calc",)
 
 

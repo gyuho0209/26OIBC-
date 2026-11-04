@@ -5,7 +5,7 @@
 원천 시각 검사(leakcheck.assert_no_leak)는 "전날 같은 시각 실적"처럼 시각은 이르지만 평가 구간에 없는 데이터
 (발전 실적·실측 기상·SMP)로 만든 피처를 통과시킬 수 있다. 이 구멍을 두 단계로 막는다.
 A. 정적 검사: 피처별 원천 종류 (pipeline.kind_map_for = site_kind/kind_maps + cfg["extra_kind"]).
-   등록 없음·금지 종류(actual_energy, observed_weather, smp, holiday)·알 수 없는 종류면 실패.
+   등록 없음·금지 종류(actual_energy, observed_weather, smp)·알 수 없는 종류면 실패. (→ 2026-11-04 holiday는 10/27 공지에 맞춰 허용 종류로 옮겼다, [H])
    solar_calc(태양 위치·청천일사)는 허용하되 [규정 확인 필요]로 따로 집계.
 B. 동적 검사: validators.check_eval_availability(학습 피처 행렬, 평가 구간 피처 행렬). 실패 F1~F3, 경고 W1~W4.
    원천 종류에 외부 자료(leakcheck.EXTERNAL_KINDS)가 있는 열이 있을 때만 validators.check_external_uniform도 돌린다.
