@@ -224,7 +224,7 @@ data/raw/  data/processed/  src/  notebooks/  outputs/submissions/
 
 
 
-\- [G3] GFS 전운량 피처 판정 (2026-11-04 20:47 실행 전 고정, 결과 확인 전): 후보는 G3 하나뿐이다. 피처 정의와 계산 순서는 이 규칙을 추가한 커밋의 docs/PLAN_gfs_20261103.md 11-2·11-5의 전운량 부분과 docs/PLAN_gfs_g3_idx_20261104.md 그대로이며 결과를 본 뒤 바꾸지 않는다. G3 = G2 + 전운량 7개(gfs_tcdc, gfs_tcdc_sudo, gfs_tcdc_gangwon, gfs_tcdc_chungcheong, gfs_tcdc_honam, gfs_tcdc_yeongnam, gfs_tcdc_jeju), 피처 170개. 11장의 LCDC·MCDC·HCDC·TMP·SNOD와 순간값 경로는 쓰지 않고, ts+1과 일 요약도 만들지 않는다.
+\- [G3] GFS 전운량 피처 판정 (2026-11-04 20:47 실행 전 고정, 결과 확인 전): 후보는 G3 하나뿐이다. 피처 정의와 계산 순서는 이 규칙을 추가한 커밋의 docs/PLAN_gfs_20261103.md 11-2·11-5의 전운량 부분과 docs/PLAN_gfs_g3_idx_20261104.md 그대로이며 결과를 본 뒤 바꾸지 않는다. G3 = G2 + 전운량 7개(gfs_tcdc, gfs_tcdc_sudo, gfs_tcdc_gangwon, gfs_tcdc_chungcheong, gfs_tcdc_honam, gfs_tcdc_yeongnam, gfs_tcdc_jeju), 피처 170개. 11장의 LCDC·MCDC·HCDC·TMP·SNOD와 순간값 경로는 쓰지 않고, ts+1과 일 요약도 만들지 않는다. (→ 2026-11-04 23:10 결과: 차이 없음(유지), A +0.542M, 4칸 모두 W 증가, 가드 위반 없음, 제출 안 함. gfs_tcdc와 wa_cloud_fleet 상관 0.908로 기존 정보와 겹침)
 
 &#x20; 값: D−1 00 UTC 실행 f020~f035의 `TCDC:entire atmosphere:a-b hour ave fcst` 한 줄(GRIB 0.6.1, 제품 템플릿 4.8, 층 코드 10, 통계 평균, a = 6·⌊(f−1)/6⌋, b = f). 격자점마다 H(f) = n·A(f) − (n−1)·A(f−1), n = f − a를 계산해 0~100으로 자른 뒤, gfs_tcdc는 사각형 525점, 권역 열은 G2_REGIONS 격자점의 단순 평균으로 만든다(면적 가중 없음). 대상일 ts 시 h는 f = 15 + h이고, 단위는 %로 변환하지 않는다. 모든 값은 한 시각에 모든 발전소가 같고(권역마다 별도 열), 발전소 좌표를 쓰지 않으며, 발전소별로 권역을 고르는 코드·피처를 만들지 않는다. 권역 표는 G2와 같고 바꾸지 않는다. 원천 시각 −665분(G1과 같은 실행·같은 파일), 원천 종류 external_gfs(청천 일사로 나누지 않아 solar_calc 없음). NaN 위치는 gfs_kt와 같다. 실행은 사용자 승인 뒤에 한다.
 
