@@ -14,7 +14,7 @@
   manifest.csv       --verify가 만드는 전체 목록. 해시를 출력한다
   fetch.log, failures.jsonl
 받기 점검: [G3]의 "받기 점검" 그대로다. 메시지를 받을 때 .idx 줄 1개·구간, 머리, 비트맵 없음, 11·e ≤ 1%p, 525점 결측 0, 값 0~100을 보고 어긋나면 그 실행을 저장하지 않는다.
-  --verify는 저장본 전체에서 같은 항목을 다시 보고, 새 manifest의 last_modified·etag가 기존 manifest.csv의 같은 (run, f) 행과 같은지 본다.
+  --verify는 저장본에 남는 항목(구간, 0.6.1, 층 코드, 통계, 구간 길이, 11·e, NaN, 값 범위, 메시지 수)을 다시 보고, 새 manifest의 URL·last_modified·etag가 기존 manifest.csv의 같은 (run, f) 행과 같은지 본다. .idx 줄 개수, 제품·격자 템플릿, 비트맵은 받을 때만 확인한다.
   어긋나면 순간값이나 다른 변수로 바꾸지 않고 종료 코드로 알린다.
 전원·이어받기·중단 규칙은 fetch_gfs.py와 같다 (http_get·order_runs를 그대로 쓰고 fetch_gfs.py는 고치지 않는다).
 종료 코드: 0 완료, 1 일부 실패(다시 실행하면 이어받음), 2 연속 실패로 중단, 3 전원 끊김, 4 저장본 점검 실패.

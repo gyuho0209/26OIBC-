@@ -310,7 +310,7 @@ def add_g2_to_cfg(cfg: dict, TR: dict, PR: dict) -> dict:
 # ---------------------------------------------------------------- [G3] 전운량
 G3_OUT = os.path.join(P.ROOT, "data", "external", "gfs_vars")
 G3_RUNS = os.path.join(G3_OUT, "runs")
-G3_MANIFEST_SHA256 = None            # 다운로드·--verify 뒤 [G3]에 정정 표시로 적은 값을 넣는다. None이면 저장본을 읽지 않는다
+G3_MANIFEST_SHA256 = "AC2E009C783E83EBA51877383BE0D5ACFB686E646D1A73D6C95C7D1803854E48"     # 2026-11-04 --verify 값, [G3] 정정 표시와 같다. None이면 저장본을 읽지 않는다
 G3_REGION = {k.replace("gfs_kt_", "gfs_tcdc_"): k for k in G2_FEATS}    # 전운량 권역 열 → G2 권역 표의 이름
 G3_FEATS = ["gfs_tcdc", *G3_REGION]
 G3_KINDS = {f: ("external_gfs",) for f in G3_FEATS}
