@@ -200,7 +200,7 @@ data/raw/  data/processed/  src/  notebooks/  outputs/submissions/
 
 
 
-\- [H] 저수요일 피처 판정 (2026-11-04 05:32 실행 전 고정, 결과 확인 전): 후보는 H 하나뿐이다. 피처 정의와 계산 순서는 이 규칙을 추가한 커밋의 docs/PLAN_lowdemand_20261104.md 4·5장 그대로이며 결과를 본 뒤 바꾸지 않는다. 저수요일 = 대상일(ts − 1시간의 날짜)이 토·일 또는 src/holidays_kr.py의 평일 휴일(2025-10-10은 휴일 아님, 2026-05-01은 휴일, 이전 해 5월 1일은 0, 출처는 그 파일 주석). H = G2 + is_lowdemand, lowdemand_kt(is_lowdemand × gfs_kt), 피처 165개. 모든 값은 한 시각에 모든 발전소가 같고, 발전소 좌표를 쓰지 않는다. 원천 시각: is_lowdemand 고정값, lowdemand_kt −665분. 원천 종류: calendar·holiday, lowdemand_kt는 external_gfs·solar_calc 추가. lowdemand_kt의 NaN 위치는 gfs_kt와 같다. 실행은 사용자 승인을 받았다.
+\- [H] 저수요일 피처 판정 (2026-11-04 05:32 실행 전 고정, 결과 확인 전): 후보는 H 하나뿐이다. 피처 정의와 계산 순서는 이 규칙을 추가한 커밋의 docs/PLAN_lowdemand_20261104.md 4·5장 그대로이며 결과를 본 뒤 바꾸지 않는다. 저수요일 = 대상일(ts − 1시간의 날짜)이 토·일 또는 src/holidays_kr.py의 평일 휴일(2025-10-10은 휴일 아님, 2026-05-01은 휴일, 이전 해 5월 1일은 0, 출처는 그 파일 주석). H = G2 + is_lowdemand, lowdemand_kt(is_lowdemand × gfs_kt), 피처 165개. 모든 값은 한 시각에 모든 발전소가 같고, 발전소 좌표를 쓰지 않는다. 원천 시각: is_lowdemand 고정값, lowdemand_kt −665분. 원천 종류: calendar·holiday, lowdemand_kt는 external_gfs·solar_calc 추가. lowdemand_kt의 NaN 위치는 gfs_kt와 같다. 실행은 사용자 승인을 받았다. (→ 2026-11-04 06:25 결과: 차이 없음(유지), fold2 가드 위반(하한 +0.011M), [H 제출 예외] 불충족 → 제출 안 함)
 
 &#x20; 허용 근거: [공식, 운영 공지 10/27] 요일·주말·공휴일·대체공휴일·임시공휴일·선거일 피처 허용.
 
