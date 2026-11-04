@@ -1,5 +1,5 @@
 """제출 전 차이 크기 점검 (학습 없음, 읽기 전용. --log일 때만 experiment_log에 memo 한 줄 추가).
-규칙: F1 = 사용자 지시 (2026-11-03 00:00 고정, 결과 보기 전). G1 = CLAUDE.md [GFS-SUB] (2026-11-03 13:55 고정). G2 = CLAUDE.md [G2-SUB] (2026-11-03 19:34 고정). H = CLAUDE.md [H-SUB] (2026-11-04 05:32 고정). G3 = CLAUDE.md [G3-SUB] (2026-11-04 20:47 고정). G4 = CLAUDE.md [G4-SUB] (2026-11-05 01:13 고정).
+규칙: F1 = 사용자 지시 (2026-11-03 00:00 고정, 결과 보기 전). G1 = CLAUDE.md [GFS-SUB] (2026-11-03 13:55 고정). G2 = CLAUDE.md [G2-SUB] (2026-11-03 19:34 고정). H = CLAUDE.md [H-SUB] (2026-11-04 05:32 고정). G3 = CLAUDE.md [G3-SUB] (2026-11-04 20:47 고정). G4 = CLAUDE.md [G4-SUB] (2026-11-05 01:13 고정). P2 = CLAUDE.md [P2-SUB] (2026-11-05 04:06 고정).
 
     python src/diag_fx_gap.py                    # F1+DG vs cs+DG, 표 출력만
     python src/diag_fx_gap.py --log              # 표 출력 + experiment_log memo (이미 있으면 추가 안 함)
@@ -8,6 +8,7 @@
     python src/diag_fx_gap.py --preset H [--log] [--cand-sub <폴더>]    # H+DG vs G2+DG. 참고로 평가 구간 봄 저수요일 11~15시 예측 합계 변화도 낸다
     python src/diag_fx_gap.py --preset G3 [--log] [--cand-sub <폴더>]   # G3+DG vs G2+DG
     python src/diag_fx_gap.py --preset G4 [--log] [--cand-sub <폴더>]   # G4+DG vs G2+DG
+    python src/diag_fx_gap.py --preset P2 [--log] [--cand-sub <폴더>]   # P2+DG vs G2+DG. fold3 후보는 cv3_p2.bundle_w_p2로 계산한다
 
 값 = 묶음·시각별 |후보 예측 − 기준 예측|의 평균 ÷ 예측 평균.
   (1) fold3 검증 예측, 시드 세트 S1·S2 (세트 안 시드 3개의 발전소별 중앙값, mirror, fold3 학습 구간의 s·t̄)
@@ -60,6 +61,9 @@ PRESETS = {
     "G4": {"cand_tag": "E4csF1G4", "base_tag": "E4csF1G2", "cand_sub": "e4csfxgs5_mirror_dg", "base_sub": "e4csfxgr5_mirror_dg",
            "cand_log": "cv3g4:G4:{}:" + FOLD, "base_log": "cv3g2:G2:{}:" + FOLD, "cand_label": "G4+DG", "base_label": "G2+DG",
            "memo": "memo:G4 제출 전 점검", "rule": "규칙: [G4-SUB] 2026-11-05 01:13 고정, 결과 확인 전", "next": "G4"},
+    "P2": {"cand_tag": "E4csF1G2", "base_tag": "E4csF1G2", "cand_sub": "e4csfxgrb5_mirror_dg", "base_sub": "e4csfxgr5_mirror_dg", "blend": True,
+           "cand_log": "cv3p2:P2:{}:" + FOLD, "base_log": "cv3g2:G2:{}:" + FOLD, "cand_label": "P2+DG", "base_label": "G2+DG",
+           "memo": "memo:P2 제출 전 점검", "rule": "규칙: [P2-SUB] 2026-11-05 04:06 고정, 결과 확인 전", "next": "P2"},
 }
 
 
@@ -104,7 +108,7 @@ def main() -> int:
         sys.exit(f"[중단] {f1_name} 해시가 생성 기록과 다름: {sha[f1_name][:16]}")
     if a.preset == "G2" and not sha[base_sub].startswith(G1_SHA_PREFIX):
         sys.exit(f"[중단] {base_sub} 해시가 생성 기록과 다름: {sha[base_sub][:16]}")
-    if a.preset in ("H", "G3", "G4") and not sha[base_sub].startswith(G2_SHA_PREFIX):
+    if a.preset in ("H", "G3", "G4", "P2") and not sha[base_sub].startswith(G2_SHA_PREFIX):
         sys.exit(f"[중단] {base_sub} 해시가 생성 기록과 다름: {sha[base_sub][:16]}")
     c1, c2 = (pd.read_csv(os.path.join(SUB, n, "composition.csv")) for n in (cand_sub, base_sub))
     if not c1.equals(c2):
@@ -135,7 +139,11 @@ def main() -> int:
     par = dg_params(sites, cap)
     T1, REF, W_c, W_b = {}, {}, {}, {}
     for st in RUN_SETS:
-        gf, ff, rf, _ = bundle_w(st, FOLD, c["cand_tag"], par, mirror, cap, smp, smp_df)
+        if c.get("blend"):                            # [P2] 후보는 저장 예측에 묶음 모델을 결합한 값이다
+            from cv3_p2 import bundle_w_p2
+            gf, ff, rf, _ = bundle_w_p2(st, FOLD, c["cand_tag"], par, mirror, cap, smp, smp_df)
+        else:
+            gf, ff, rf, _ = bundle_w(st, FOLD, c["cand_tag"], par, mirror, cap, smp, smp_df)
         gb, fb, rb, _ = bundle_w(st, FOLD, c["base_tag"], par, mirror, cap, smp, smp_df)
         if not gf[["group", "ts"]].equals(gb[["group", "ts"]]):
             sys.exit(f"[중단] {st} fold3 묶음 행이 다름")

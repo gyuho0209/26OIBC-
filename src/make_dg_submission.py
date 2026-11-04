@@ -20,6 +20,7 @@
       F1은 새로 계산한 s·t̄가 [DG-final]과 같은지 기존 e4cs5_mirror·e4cs5_mirror_dg 파일로 확인하고, 다르면 만들지 않는다.
       여기에 "gfs": "G1"도 있으면 cv3gfs 행, "gfs": "G2"면 cv3g2 행, "gfs": "G3"면 cv3g3 행, "gfs": "G4"면 cv3g4 행. s·t̄ 확인은 F1과 같다.
       "gfs": "G2"에 "lowdemand": "H"도 있으면 cv3h 행. s·t̄ 확인은 F1과 같다.
+      "gfs": "G2"에 "blend": "P2"도 있으면 cv3p2 행 (make_p2_submission이 만든 결합 파일). s·t̄ 확인은 F1과 같다.
 """
 from __future__ import annotations
 import argparse, csv, datetime, hashlib, json, os, subprocess, sys
@@ -59,6 +60,9 @@ DG_SRC_GFS = {("cs", "F1", "G1"): {"label": "cs+F1+G1", "tier": "G1+DG 리더보
 # cfg "lowdemand"도 있는 원본 ([H]). s·t̄ 확인은 F1과 같다. 판정 문구는 cv3h 기록을 따른다 (차이 없음일 때의 제출 예외 포함)
 DG_SRC_LOW = {("cs", "F1", "G2", "H"): {"label": "cs+F1+G2+H", "tier": "H+DG ([H] 판정 v2, fold2·3, G2+DG 대비, experiment_log memo:저수요일 H 판정)",
                                         "s_log": "cv3h", "s_row": "cv3h:H:{}:fold3", "check_dg": True}}
+# cfg "blend"도 있는 원본 ([P2]). s·t̄ 확인은 F1과 같다
+DG_SRC_BLEND = {("cs", "F1", "G2", "P2"): {"label": "cs+F1+G2 묶음 결합", "tier": "P2+DG 리더보드 후보(판정 v2, fold2·3, G2+DG 대비)",
+                                           "s_log": "cv3p2", "s_row": "cv3p2:P2:{}:fold3", "check_dg": True}}
 DG_CHECK_TOL = 1e-6                                   # kWh. 기존 cs+DG 파일을 다시 만들었을 때 허용하는 최대 절대 차이
 
 
@@ -78,8 +82,10 @@ def src_info(src_name: str) -> dict | None:
         return None
     m = made.method.iloc[-1]
     cfg, end = json.JSONDecoder().raw_decode(m, m.index(" | cfg=") + 7)
-    if not m.startswith(" | ", end) or {k: v for k, v in cfg.items() if k not in ("target", "fx", "gfs", "lowdemand")} != E4:
+    if not m.startswith(" | ", end) or {k: v for k, v in cfg.items() if k not in ("target", "fx", "gfs", "lowdemand", "blend")} != E4:
         return None
+    if cfg.get("blend"):
+        return DG_SRC_BLEND.get((cfg.get("target"), cfg.get("fx"), cfg.get("gfs"), cfg["blend"]))
     if cfg.get("lowdemand"):
         return DG_SRC_LOW.get((cfg.get("target"), cfg.get("fx"), cfg.get("gfs"), cfg["lowdemand"]))
     if cfg.get("gfs"):

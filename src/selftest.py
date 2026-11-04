@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -1158,6 +1158,110 @@ def gfs_tests() -> None:
                 bad.append("read_csv")
         return ("다름", str(bad)) if bad else passed("네트워크 import 없음, 표 파일(sites.csv 등) 읽기 없음")
     record("G4: 피처 경로에 네트워크·발전소 자료 읽기 없음", "통과", g4_path)
+
+    # ---- [P2] 묶음 모델 50:50 결합 (합성 값, 학습 없음)
+    import cv3_p2 as CP
+    import make_p2_submission as MP
+    import make_dg_submission as MD
+    import check_fx_sub as CF
+    import diag_fx_gap as DF
+    import cv3_site_group as SG
+    from cv3_seedsets import SETS
+
+    def p2_blend():
+        S, Mo = np.array([10.0, 0.0, 4.0, 8.0]), np.array([20.0, np.nan, 0.0, 8.0])
+        got = CP.blend(S, Mo)
+        assert np.array_equal(got, [15.0, 0.0, 2.0, 8.0]), f"{got}"
+        s_, t, tb = -0.01, np.array([3.0, 3.0, 5.0, 0.5]), 1.0
+        a = CP.dg_apply(got, s_, t, tb)
+        b = CP.blend(CP.dg_apply(S, s_, t, tb), CP.dg_apply(np.where(np.isnan(Mo), S, Mo), s_, t, tb))
+        assert np.allclose(a, b, atol=1e-12), f"순서에 따라 값이 다름 {a} {b}"
+        assert np.array_equal(CP.dg_apply(S, 0.0, t, tb), S), "s = 0이면 그대로"
+        assert CP.dg_apply(np.array([1.0]), -2.0, np.array([3.0]), 1.0)[0] == 0.0, "0 미만을 자르지 않음"
+        return passed("0.5·S + 0.5·M, 모델 없는 시각은 S, 결합 뒤 DG와 DG 뒤 결합의 값이 같고 0 미만은 0")
+    record("P2: 결합과 DG 순서", "통과", p2_blend)
+
+    def p2_ratio():
+        assert CP.BLEND_WEIGHT == 0.5, f"{CP.BLEND_WEIGHT}"
+        for name in ("cv3_p2.py", "make_p2_submission.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+            assert not [a for a in args if "weight" in a or "ratio" in a or "blend" in a], f"{name}: 비율 인자 {args}"
+        return passed("비율 0.5 고정, 비율을 바꾸는 인자 없음")
+    record("P2: 비율 고정", "통과", p2_ratio)
+
+    def p2_model():
+        from cv3_fx import FX_FEATS, make_cfg
+        cfg = make_cfg({f: -420 for f in FX_FEATS})
+        g2 = {**cfg, "extra": list(cfg["extra"]) + G.GFS_FEATS + G.G2_FEATS}
+        e4_in, g2_in = CP.group_inputs(E4), CP.group_inputs(g2)
+        assert len(e4_in) == 78 and len(g2_in) == 157, f"{len(e4_in)}, {len(g2_in)}"
+        assert set(e4_in) <= set(g2_in) and not set(CP.DROP) & set(g2_in), "입력 구성"
+        assert len(CP.group_feats(e4_in)) == 82 and len(CP.group_feats(g2_in)) == 161, "묶음 피처 수"
+        assert SG.G_PARAMS == dict(num_leaves=31, min_data_in_leaf=50, learning_rate=0.05) and SG.G_ROUNDS == 500, "묶음 모델 설정"
+        assert SETS["S1"] == [2024, 31337, 1234] and SETS["S2"] == [11, 99, 777], "시드"
+        return passed("입력 E4 78개 → G2 157개, 묶음 피처 82개 → 161개, 설정·시드는 E4 때와 같음")
+    record("P2: 묶음 모델 입력과 설정", "통과", p2_model)
+
+    def p2_eval():
+        ts = pd.DatetimeIndex(["2025-06-01 05:00", "2025-06-01 12:00"], tz="Asia/Seoul").as_unit("us").repeat(3)
+        fr = pd.DataFrame({"site_id": ["PV1", "PV2", "PV3"] * 2, "ts": ts, "cap": [10.0, 30.0, 20.0] * 2, "elev": [-1.0] * 3 + [40.0] * 3, "x": [9.0] * 3 + [1.0, 2.0, np.nan]})
+        comp = pd.Series({"PV1": "G1", "PV2": "G1", "PV3": "G2"})
+        g = CP.eval_group_frame({17: fr, 10: fr}, comp, ["x"], both=lambda a, b: a)
+        assert len(g) == 2 and (g.ts == ts[3]).all(), f"야간 행이 들어감 {len(g)}"
+        a = g.set_index("group")
+        assert abs(a.x_g["G1"] - 1.75) < 1e-9 and np.isnan(a.x_g["G2"]), f"가중 평균 {a.x_g.to_dict()}"
+        assert a.cap_active.to_dict() == {"G1": 40.0, "G2": 20.0}, f"{a.cap_active.to_dict()}"
+        CP.check_eval_frame(g.assign(hour=1, doy_sin=0.0, doy_cos=0.0), ["x"], pd.Series({"G1": 40.0, "G2": 20.0}))
+        for name, kw in (("설비용량 다름", {"group_cap": pd.Series({"G1": 41.0, "G2": 20.0})}), ("열 없음", {"group_cap": pd.Series({"G1": 40.0, "G2": 20.0}), "feats": ["y"]})):
+            try:
+                CP.check_eval_frame(g, kw.get("feats", ["x"]), kw["group_cap"])
+            except AssertionError:
+                continue
+            return "다름", f"{name}: 통과함"
+        return passed("태양고도 > 0 행만, 실적 없이 만들고 설비용량 가중 평균, cap_active = 구성 합, 어긋나면 멈춤")
+    record("P2: 평가 구간 묶음 프레임", "통과", p2_eval)
+
+    def p2_merge():
+        ts = pd.DatetimeIndex(["2025-06-01 05:00", "2025-06-01 12:00"], tz="Asia/Seoul").as_unit("us")
+        g = pd.DataFrame({"group": ["G2", "G2", "G1"], "ts": [ts[1], ts[0], ts[1]]})
+        gp = pd.DataFrame({"group": ["G1", "G2"], "ts": [ts[1], ts[1]], "fc_group": [7.0, 9.0]})
+        got = CP.attach_group(g, gp)
+        assert got[0] == 9.0 and np.isnan(got[1]) and got[2] == 7.0, f"{got}"
+        try:
+            CP.attach_group(g, pd.concat([gp, gp]))
+        except Exception:
+            pass
+        else:
+            return "다름", "키가 겹쳐도 통과함"
+        fc = pd.DataFrame({"group": ["G1", "G1"], "ts": ["a", "b"], "forecast_kwh": [0.0, 10.0]})
+        out = MP.blend_forecast(fc, pd.DataFrame({"group": ["G1"], "ts": ["b"], "fc_group": [20.0]}))
+        assert out.forecast_kwh.tolist() == [0.0, 15.0] and out.ts.tolist() == ["a", "b"], f"{out.to_dict()}"
+        return passed("행 순서 유지, 없는 시각은 S, 키가 겹치면 멈춤, 제출 파일 결합도 같은 계산")
+    record("P2: 묶음 예측 붙이기", "통과", p2_merge)
+
+    def p2_links():
+        assert MD.DG_SRC_BLEND[("cs", "F1", "G2", "P2")]["s_row"] == "cv3p2:P2:{}:fold3", "DG 원본"
+        assert CF.PRESETS["P2"] == ("[P2-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True) and CF.REPRO_KEY["P2"][0] == "make_p2_submission", "제출 조건"
+        d = DF.PRESETS["P2"]
+        assert d["blend"] and d["cand_sub"] == "e4csfxgrb5_mirror_dg" and d["base_sub"] == "e4csfxgr5_mirror_dg" and d["base_tag"] == "E4csF1G2", "차이 크기 점검"
+        assert not DF.PRESETS["G4"].get("blend"), "기존 항목에 결합 표시가 들어감"
+        assert MP.SRC_SHA256 == "6D58DBACF8D0F6D907FE8A18158678E783D20377539BF79368259B999CFACC0D" and MP.SEEDS == [7, 42, 123, 2024, 31337] and MP.DST == "e4csfxgrb5_mirror", "제출 파일 고정값"
+        return passed("DG 원본·제출 조건·차이 크기 점검이 P2로 연결됨, 입력 해시와 시드 5개 고정")
+    record("P2: 제출 경로 연결", "통과", p2_links)
+
+    def p2_path():
+        bad = []
+        with open(os.path.join(P.ROOT, "src", "cv3_p2.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        for n in ast.walk(tree):
+            mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+            bad += [m for m in mods if m.split(".")[0] in ("http", "urllib", "socket", "requests", "ssl", "ftplib", "aiohttp")]
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and "smp.csv" in n.value:
+                bad.append(n.value)
+        return ("다름", str(bad)) if bad else passed("네트워크 import 없음, 평가 구간 smp.csv 경로 없음")
+    record("P2: 네트워크·평가 구간 SMP 읽기 없음", "통과", p2_path)
 
 
 # ---------------------------------------------------------------- 학습 가중치
