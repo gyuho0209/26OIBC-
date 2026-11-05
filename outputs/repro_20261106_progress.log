@@ -1,0 +1,11 @@
+[2026-11-06 진행 로그] P3 스레드 점검 + 새 폴더 재현. 사용자 지시 6항목 기준. 중간 보고는 이 파일에만 남긴다.
+03:47 1) 전원 BatteryStatus=2(AC), 충전 46%. 디스크 C: 여유 816.20 GB (필요 약 30 GB대) → 통과. 지운 폴더 없음.
+03:47 세션 목록: obic-44 idle, 다른 학습 없음(사용자 확인). HEAD 0947d19, origin과 같음, 작업 트리 깨끗함.
+03:53 2) [P3-THREAD] 종료 코드 0: thread_count 8 저장본 vs 4, S1 fold2 시드 2024, 1,256,595행, 값 배열 바이트 같음, 다른 행 0, 최대 차이 0 kWh, 시드 하나+mirror+DG fold2 W 96,012,684원 양쪽 같음(차이 0원), 학습+예측 4분 19초. 설정·제출 파일 변경 없음. 출력 outputs/p3_thread_check.json·.log
+03:55 3) selftest 파일 열기 기록(기존 저장소): 163/163, 연 파일은 설정·문서·data/raw·전처리 출력·e4ens5_mirror뿐 → 새 폴더 3단계 시점에 모두 있음. git clone → C:/Users/Administrator/Desktop/OBIC_repro_20261106 (0947d19, 미커밋 0개)
+03:56 3) data/raw 13개 0.29 GB 파일별 SHA256 일치, data/external/gfs 1,893개 0.05 GB 크기 일치(저장본은 영역 평균만 담아 받은 양 25.82 GB보다 작음), 복사한 manifest.csv SHA256 55449808…9673 일치. 원본은 읽기만 함. 새 .venv Python 3.13.7 (pip 25.2)
+03:58 3) pip --dry-run 설치 예정 20개 = requirements.txt 20개(더 있음·빠짐·버전 다름 없음) → 설치 종료 코드 0, pip list 20개 일치(pip 25.2 제외), pip check 이상 없음. 전원 BatteryStatus=2(03:58). run_all --dry-run 단계 0a~13 확인
+03:58:12 4) run_all.py --with-cs --with-g2 --with-p3 시작 (새 폴더, 로그 outputs/repro_20261106_run_all.log)
+06:28:03 4) run_all 종료 코드 0, 벽시계 149분
+06:28 4) 결과: 16개 파일 해시 모두 일치(전체 SHA256을 기존 저장소 파일과도 따로 대조, 모두 같음), 0c manifest 일치, 단계 합계 149분 50초(P3 57분 31초, 시드 10분 32초~11분 50초), 모든 단계 종료 코드 0. 전원 내내 연결. 결과 기록·커밋 시작
+06:31 5) 기록: REPRODUCE(재현 실행 기록·4절 실측 행·P3 해시 근거·예측 합계), RUNBOOK 2곳, CLAUDE.md 1곳 표시. 커밋(푸시 안 함)

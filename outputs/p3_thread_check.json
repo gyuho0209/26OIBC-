@@ -1,0 +1,18 @@
+{
+ "same": true,
+ "n_diff": 0,
+ "max_abs": 0.0,
+ "rows": 1256595,
+ "sha_saved": "63b3abb92bd2ecf1d40965ba6d0164bba4c0ddd8326e33013f69dccc2a7db2ec",
+ "sha_new": "63b3abb92bd2ecf1d40965ba6d0164bba4c0ddd8326e33013f69dccc2a7db2ec",
+ "thread_count_saved": 8,
+ "thread_count_new": 4,
+ "set": "S1",
+ "fold": "fold2",
+ "seed": 2024,
+ "train_rows": 478344,
+ "t_sec": 259.4,
+ "W_saved": 96012683.74197005,
+ "W_new": 96012683.74197005,
+ "dW": 0.0
+}

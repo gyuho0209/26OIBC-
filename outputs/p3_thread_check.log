@@ -1,0 +1,22 @@
+전원: 전원 연결 | 버전: catboost 1.2.10, numpy 2.5.3, pandas 3.0.6, lightgbm 4.7.0
+[단계 완료] 저장본: GFS manifest SHA256 일치
+프레임 준비 1분 20초, 입력 163열이 P3와 같음
+학습 시작: S1 fold2 시드 2024, thread_count 4 | 03:49:17
+0:	learn: 0.2804967	total: 359ms	remaining: 7m 10s
+100:	learn: 0.1473800	total: 20.7s	remaining: 3m 44s
+200:	learn: 0.1399190	total: 41.4s	remaining: 3m 25s
+300:	learn: 0.1288421	total: 1m 2s	remaining: 3m 7s
+400:	learn: 0.1151497	total: 1m 24s	remaining: 2m 49s
+500:	learn: 0.1077374	total: 1m 46s	remaining: 2m 29s
+600:	learn: 0.1027099	total: 2m 8s	remaining: 2m 7s
+700:	learn: 0.0981575	total: 2m 30s	remaining: 1m 46s
+800:	learn: 0.0944656	total: 2m 52s	remaining: 1m 25s
+900:	learn: 0.0917154	total: 3m 14s	remaining: 1m 4s
+1000:	learn: 0.0893309	total: 3m 35s	remaining: 42.9s
+1100:	learn: 0.0871028	total: 3m 57s	remaining: 21.3s
+1199:	learn: 0.0850896	total: 4m 19s	remaining: 0us
+
+[P3-THREAD] thread_count 8 저장본 vs thread_count 4 (S1 fold2 시드 2024, 1,256,595행, 학습+예측 4분 19초)
+값 배열 바이트: 같음, 다른 행 0개, 최대 절대 차이 0 kWh
+시드 하나 + mirror + DG 뒤 fold2 W: 저장본 96,012,684원, 이번 96,012,684원, 차이 +0원
+처리: 설정과 제출 파일은 바꾸지 않는다. REPRODUCE 한계에 적는다 ([P3-THREAD])
