@@ -1,0 +1,21 @@
+2026-11-05 17:34:25 | 시작 (새로) | 마지막으로 끝난 단계: 시작 전
+2026-11-05 18:12:03 | 완료 | 마지막으로 끝난 단계: 보고
+2026-11-05 19:13:20 | 시작 (보고만) | 마지막으로 끝난 단계: 시작 전
+2026-11-05 19:13:30 | 오류로 중단: UnicodeEncodeError: 'cp949' codec can't encode character '\u0304' in position 3: illegal multibyte sequence | 마지막으로 끝난 단계: 시작 전
+Traceback (most recent call last):
+  File "C:\Users\Administrator\Desktop\OBIC 경진대회\src\cv3_g5.py", line 499, in main
+    run(a)
+    ~~~^^^
+  File "C:\Users\Administrator\Desktop\OBIC 경진대회\src\cv3_g5.py", line 475, in run
+    report(par, mirror, cap, smp, smp_df, log, a.cand_tag, a.log)
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\Desktop\OBIC 경진대회\src\cv3_g5.py", line 316, in report
+    print("s·t̄: " + ", ".join(f"{f} {v[0] * 100:+.3f}%/년, {v[1]:.3f}년 ({v[2]}곳)" for f, v in par.items()))
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\Desktop\OBIC 경진대회\src\cv3_fx.py", line 108, in write
+    x.write(s)
+    ~~~~~~~^^^
+UnicodeEncodeError: 'cp949' codec can't encode character '\u0304' in position 3: illegal multibyte sequence
+
+2026-11-05 19:13:36 | 시작 (보고만) | 마지막으로 끝난 단계: 시작 전
+2026-11-05 19:13:48 | 완료 | 마지막으로 끝난 단계: 보고
