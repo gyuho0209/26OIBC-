@@ -50,7 +50,7 @@ $env:PYTHONIOENCODING = "utf-8"          # 한글 출력 인코딩 오류 방지
 
 ### 외부 소스 (10/28 공지 기준)
 
-운영 공지 10/28(외부 소스 이용 안내)은 코드 패키지도 외부 소스로 본다. 우리 코드의 외부 소스는 아래 PyPI 패키지 9개뿐이다 (`requirements.txt`). (→ 2026-11-03 정정: G1부터 외부 데이터 NOAA GFS도 쓴다. 아래 "외부 데이터" 절. 패키지는 이 9개 그대로다) (→ 2026-11-05 추가: P3 실험용 CatBoost와 의존 패키지 10개. 아래 둘째 표. 제출 경로에는 쓰지 않는다) (→ 2026-11-06 CatBoost와 의존 패키지 10개를 `requirements.txt`에 넣어 20개가 됐다. 8회차 재현 경로 `--with-p3`에 쓴다)
+운영 공지 10/28(외부 소스 이용 안내)은 코드 패키지도 외부 소스로 본다. 우리 코드의 외부 소스는 아래 PyPI 패키지 9개뿐이다 (`requirements.txt`). (→ 2026-11-03 정정: G1부터 외부 데이터 NOAA GFS도 쓴다. 아래 "외부 데이터" 절. 패키지는 이 9개 그대로다) (→ 2026-11-05 추가: P3 실험용 CatBoost와 의존 패키지 10개. 아래 둘째 표. 제출 경로에는 쓰지 않는다) (→ 2026-11-06 CatBoost와 의존 패키지 10개를 `requirements.txt`에 넣어 20개가 됐다. 8회차 재현 경로 `--with-p3`에 쓴다) (→ 2026-11-06 추가: P4 실험용 XGBoost 3.4.1 하나. 아래 셋째 표. 제출 경로에는 쓰지 않아 `requirements.txt`는 20개 그대로다)
 라이선스 칸은 2026-10-28 `.venv` 파이썬의 `importlib.metadata.metadata(<패키지>)`에서 `License`, `License-Expression`, `License ::`로 시작하는 classifier 값을 그대로 옮겼다. 설치 버전은 9개 모두 `requirements.txt`와 같았다.
 
 | 패키지 | 버전 | 출처 | 받는 방법 | License | License-Expression | 라이선스 classifier |
@@ -95,6 +95,21 @@ $env:PYTHONIOENCODING = "utf-8"          # 한글 출력 인코딩 오류 방지
 - 설치 기록: 직전 dry-run이 설계안 4장 표와 일치(11개 버전, catboost 휠 SHA256)해 설치했다. 첫 설치 시도는 DNS 오류(`getaddrinfo failed`)로 아무것도 깔리지 않았고, 같은 명령을 dry-run부터 다시 해 설치했다. `outputs/p3_piplist_diff.txt`는 추가 11줄뿐이고 기존 패키지 변경은 없다. `pip check` 이상 없음. 설치 뒤 numpy 2.5.3, pandas 3.0.6, lightgbm 4.7.0 그대로다.
 - 비상업(NC) 라이선스 표기는 없다. 11개의 메타데이터 `License`와 dist-info 라이선스 파일, matplotlib 글꼴 라이선스에서 `noncommercial`·`commercial use`·`personal use only`·`research use only`를 찾은 결과 pillow `LICENSE` 424줄 1곳이다. 함께 들어간 구성요소의 GPL v2 본문 3조 c항으로, 소스 제공 방식에 관한 조항이고 사용을 제한하지 않는다.
 - 이 검색은 라이선스 파일에 한정된다. catboost 휠은 dist-info에 라이선스 파일이 없어 메타데이터 값(`Apache License, Version 2.0`)만 확인했다.
+
+**P4 실험용 패키지 1개 (2026-11-06 설치, 규칙 [P4-SCREEN]):** 제출 경로(`run_all.py`)는 XGBoost를 쓰지 않으므로 `requirements.txt`에는 넣지 않았다(20개 그대로). 사전학습 가중치는 쓰지 않는다. 의존 패키지 numpy·scipy는 이미 설치된 버전(2.5.3·1.18.1)으로 충족돼 새로 깔린 패키지는 xgboost 하나다. 설치 조건과 확인 과정은 `docs/PLAN_p4_20261106.md` 4장, 기록은 `outputs/p4_install/`(dry-run 보고서, 설치 출력, `pip list` 전후, `pip check`)에 있다. 접근 날짜 2026-11-06.
+
+받는 방법 (프로젝트 폴더, `.venv`, 해시 고정):
+
+```powershell
+.venv\Scripts\python.exe -m pip install --no-deps --require-hashes -r outputs\p4_install\req_xgboost.txt   # xgboost==3.4.1 --hash=sha256:2d30fa51…
+```
+
+| 패키지 | 버전 | 출처 | 용도 | License | License-Expression | 라이선스 classifier | 파일 확인 | 휠 | 휠 SHA256 |
+|---|---|---|---|---|---|---|---|---|---|
+| xgboost | 3.4.1 | PyPI | P4 학습기 | 메타데이터 없음 | `Apache-2.0` | 메타데이터 없음 | dist-info에 `licenses/LICENSE` 있음 | `xgboost-3.4.1-py3-none-win_amd64.whl` (48,942,686바이트, 압축 전 57.8 MB) | `2d30fa513673101f542fdcbd18f30c8f96c064046f798635ac08663e9969f81b` |
+
+- 설치 기록: 사용자가 정한 조건 (a) 기존 20개 패키지 변경 없음, (b) 라이선스 Apache-2.0, (c) 새 패키지 합계 300 MB 이하를 dry-run으로 모두 확인한 뒤 설치했다. `pip list` 차이는 `xgboost==3.4.1` 한 줄뿐이고 `pip check` 이상 없음. 휠 주소 `https://files.pythonhosted.org/packages/2f/3c/925394671f6a1668e2a71886de66e80be694eaf37f615cec74eefaf43107/xgboost-3.4.1-py3-none-win_amd64.whl`.
+- 결정성 메모: 같은 시드·같은 `nthread`면 예측이 바이트까지 같고, `nthread` 4와 8은 합성 데이터에서 값이 달랐다(설계 2장). 그래서 `nthread` 8로 고정한다.
 
 - 외부 데이터·외부 API·사전학습 모델은 쓰지 않는다. 인터넷 연결이 필요 없다. (→ 10/28 공지 기준 외부 소스는 위 표의 PyPI 공개 패키지뿐) (→ 2026-11-03 정정: G1(`e4csfxg5_*`)부터 외부 데이터 NOAA GFS DSWRF를 쓴다(아래 절). GFS를 받을 때만 인터넷이 필요하고, 학습·추론은 받아 둔 저장본만 읽어 외부 API를 호출하지 않는다. `run_all.py`의 기본·`--with-cs`·`--with-fx` 경로는 GFS를 쓰지 않아 원래 문장이 그대로 맞다. 사전학습 모델은 G1에서도 쓰지 않는다)
 
@@ -751,3 +766,13 @@ G3 2종의 원본·LF 해시는 (제출 파일 생성 뒤 기록). G3는 `run_al
 - **입력 해시·검사:** 수정 전후 기존 설정 8개(E4·cs·F1·G1·G2·H·G3·G4)의 입력 해시 같음, G2 → G5 prefix 비교 통과(163개 열 값·순서·dtype 같음), 피처 163 → 164. selftest 137/137, 가용성 검사 OK 164, 실패 0, 경고 0, E4 시드 42 fold1 재현 차이 0원. 학습 시간 30분 27초(전원 연결).
 - **참고(판정에 안 씀):** `gefs_kt`와 `gfs_kt` 상관 0.850(ts 11~15 0.974), gain 5.72%(3위). G5+DG와 G2+DG의 한낮 오차 상관 0.985, 예측 차이 크기 1.715%. 개선은 한낮(−0.922M)에 몰리고 2025-01~05는 +0.295M이다. f030 저장 단위별 ΔW는 1 W/m² 날 −1.044M, 10 W/m² 날 +0.070M이나 10 W/m² 날은 대부분 겨울이라 정밀도와 계절을 구분하지 못했다. 산출물: `outputs/g5_*.csv`, `outputs/g5_run.log`, `outputs/g5_status.txt`.
 - **한계:** 제출 파일이 없어 파일 해시는 없고, 이 받기를 새 폴더에서 다시 해 본 적도 없다. GEFS v12.2, v12.3.2~.17, v12.3.19의 공지는 찾지 못했다.
+
+### P4 (`e4csfxgrcx5_*`): 미제출, 1단계 선별 불통과 (2026-11-06)
+
+**P4는 1단계에서 닫았다. 2단계 판정과 제출 파일이 없으므로 해시 칸·소요 시간 칸·제출 폴더 표는 만들지 않았다. 이 절은 재현 대상이 아니다.** `run_all.py`에 P4 경로는 없다. 아래는 실행 기록이다.
+
+- **선별:** 2026-11-06 [P4-SCREEN] **불통과**. fold3·S1 시드 3개에서 XGBoost 단독+DG W 175,959,061원, P3+DG W 166,840,580원(로그와 1원 이내), x 1.0547, 한낮 오차 상관 ρ 0.9707, 예상 감소율 −1.145%, 예상 ΔW +1.488M(문턱 −1.2M). 규칙대로 2단계는 실행하지 않았다. 설계는 `docs/PLAN_p4_20261106.md`(12장 결과), 규칙 고정 커밋은 df3c9ab, 코드 커밋은 d3eb46b다.
+- **학습기:** XGBoost 3.4.1(외부 소스 표는 1장 셋째 표). 설정 reg:absoluteerror, hist, max_depth 8, eta 0.06, 600회, subsample 0.8, colsample_bytree 0.8, nthread 8, 나머지 기본값. 입력 163열·목표 cs·가중치·학습 행·구성 mirror·시드는 G2와 같다.
+- **재현성:** 시드 2024를 2회 학습한 예측 파일의 SHA256과 값 배열이 같았다. 합성 데이터에서 `nthread` 4와 8의 값은 달랐다(설계 2장).
+- **코드:** `src/cv3_p4.py`(사전 확인·1단계·2단계·보고). 새 피처·새 외부 자료·다운로드는 없다. 2단계·보고 경로는 CatBoost 저장 예측을 시험 후보로 넣어 실행만 확인했다(파일·로그 기록 없음).
+- **참고:** XGBoost 단독은 같은 칸 G2+DG보다 5.229M 나빴고, 한낮 오차 상관은 G2와 0.971, CatBoost와 0.953이다. 학습 NaN 없고 예측 NaN 있는 열은 0개였다. 산출물: `outputs/p4_screen.json`, `outputs/p4_run.log`, `outputs/p4_fold_times.csv`, `outputs/p4_gain.csv`, `outputs/p4_status.txt`, `outputs/p4_progress.log`, `outputs/p4_availability_report.csv`.
