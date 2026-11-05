@@ -14,7 +14,7 @@
 피처 생성 시각·원천 종류: 입력은 G2와 같다. 예보 열은 D-1 10·17시 발행, 태양 계산은 수식, 달력은 ts, G1·G2 열은 src/gfs_features.py(−665분), F1 열은 src/cv3_fx.py 머리말. 새 피처·새 외부 자료·다운로드는 없다.
 학습은 pipeline.train_predict를 그대로 호출하고 그 안의 fit만 잠시 CatBoost로 바꾼다. 목표·가중치·학습 행·클립·야간 0은 같은 코드를 지난다. pipeline.py는 고치지 않는다.
 설정: CB_PARAMS. 결과를 본 뒤 바꾸지 않는다. verbose는 진행 출력 간격일 뿐 값에 영향이 없다 (selftest로 확인).
-catboost는 함수 안에서 불러온다. 제출 경로(requirements.txt)에는 catboost가 없어야 하기 때문이다.
+catboost는 함수 안에서 불러온다. P3를 쓰지 않는 경로와 selftest가 catboost 없이도 돌아가게 하기 위해서다 (requirements.txt에는 2026-11-06부터 들어 있다).
 --no-other-training: 다른 세션의 학습이 없음을 세션 목록과 사용자 확인으로 확인했다는 표시. 없으면 학습하지 않는다.
 
 사전 확인 (하나라도 실패하면 학습하지 않는다, 기준 완화·우회 없음):
@@ -62,6 +62,7 @@ T1_MAX_SEC = 40 * 60                 # [P3-SCREEN] 3시드 모드 상한. 40분 
 MODE3, MODE1 = "3시드", "1시드"
 SCREEN_SET, SCREEN_FOLD, SCREEN_SEED = "S1", "fold3", 2024
 N_G2 = 163
+FEATS_SHA = "1223ec346516e30d495e4638a78602f9ebae3293f02e983460e8a9c06012684b"     # 입력 163열의 이름·순서 (P3 판정 저장본과 같음). 재현 경로가 저장본 대신 이 값과 비교한다
 MID_HOURS = list(range(11, 16))
 G2_LOGS = [f"cv3g2:G2:{s}:{f}" for s in RUN_SETS for f in JUDGE]
 G2_MEAN_M = 131.899                  # 규칙의 "G2 4칸 평균 W 131.899M" (로그에서 다시 계산해 확인한다)
@@ -262,10 +263,11 @@ def check_settings() -> str:
     return ", ".join(f"{k}={v}" for k, v in CB_RESOLVED.items())
 
 
-def cb_fit(X, y, w, seed: int, iterations: int | None = None):
-    """CatBoost 학습. iterations는 selftest 전용 (실제 경로에서는 넘기지 않는다)."""
+def cb_fit(X, y, w, seed: int, iterations: int | None = None, thread_count: int | None = None):
+    """CatBoost 학습. iterations는 selftest 전용, thread_count는 [P3-THREAD] 점검 전용이다 (실제 경로에서는 넘기지 않는다)."""
     cb = load_catboost()
-    m = cb.CatBoostRegressor(**{**CB_PARAMS, **({} if iterations is None else {"iterations": iterations}), "random_seed": seed, "verbose": CB_VERBOSE})
+    over = {k: v for k, v in (("iterations", iterations), ("thread_count", thread_count)) if v is not None}
+    m = cb.CatBoostRegressor(**{**CB_PARAMS, **over, "random_seed": seed, "verbose": CB_VERBOSE})
     m.fit(X, np.asarray(y, dtype="float64"), sample_weight=w)
     return m
 
@@ -406,9 +408,14 @@ def check_rule() -> None:
     plan = plan_regions()
     if plan != G2_REGIONS or list(plan) != G2_FEATS:
         sys.exit(f"[사전 확인 실패] 권역 표가 G2 규칙 커밋과 다름: {plan} vs {G2_REGIONS}")
+    check_core()
+
+
+def check_core() -> None:
+    """git·CLAUDE.md·저장본 없이 되는 확인. run_all 재현 경로(make_p3_submission --repro)도 이것을 쓴다."""
     done(f"권역 표: {check_regions()}")
     f = P.feats_for(g2_cfg_plan())
-    if len(f) != N_G2 or BLEND_WEIGHT != 0.5 or SETS["S1"] != [2024, 31337, 1234] or SETS["S2"] != [11, 99, 777]:
+    if len(f) != N_G2 or feats_sha(f) != FEATS_SHA or BLEND_WEIGHT != 0.5 or SETS["S1"] != [2024, 31337, 1234] or SETS["S2"] != [11, 99, 777]:
         sys.exit(f"[사전 확인 실패] 구성이 규칙과 다름: 피처 {len(f)}개, 비율 {BLEND_WEIGHT}, 시드 {SETS}")
     done(f"규칙·권역 표 확인: 피처 {len(f)}개, 비율 {BLEND_WEIGHT}, 시드 S1 {SETS['S1']}·S2 {SETS['S2']}, CatBoost 설정이 규칙 문구와 같음")
     done(f"버전: {check_versions()}")

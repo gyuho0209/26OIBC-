@@ -7,7 +7,7 @@
 `--with-fx` (2026-11-03 추가): 코드와 이 문서만 더했고 `--dry-run`까지만 확인했다. **이 경로의 재현 실행은 아직 하지 않았다.** 아래 F1 기대 해시는 2026-11-02에 `train_final.py`·`make_dg_submission.py`를 직접 실행해 만든 파일(리더보드 5회차 제출)의 값이다.
 G1 (`e4csfxg5_*`, 2026-11-03 생성): **`run_all.py`에 G1 경로와 GFS 다운로드 단계는 아직 없다.** 지금은 3절 "G1 경로"의 명령을 손으로 실행해야 한다. G1은 외부 데이터 NOAA GFS를 쓴다 (1절). G1 제출 파일은 한 번 만들었고, 다시 만들어 해시를 대조하지는 않았다. (→ 2026-11-03 G1이 리더보드 최고점이 되어 11/23 전에 `run_all` 경로 추가와 재현 확인이 필요하다) (→ 2026-11-03 `--with-gfs`를 추가했다. 코드와 이 문서만 더했고 `--dry-run`과 읽기 전용 시험까지만 확인했다. **이 경로의 재현 실행은 아직 하지 않았다.** 아래 G1 기대 해시는 2026-11-03에 `train_final.py`·`make_dg_submission.py`를 직접 실행해 만든 파일(리더보드 6회차 제출)의 값이다)
 G2 (`e4csfxgr5_*`, 2026-11-03 생성, 이 기록을 쓴 2026-11-04 기준 **미제출** (→ 정정: 2026-11-04 04:52 리더보드 7회차 제출, S 6,457,043,299. 이 줄과 아래 표의 "미제출"은 이 기록을 쓴 시점의 상태다)): **`run_all.py`에 G2 경로는 아직 없다.** `--with-gfs`는 G1까지만 만들고, G2 폴더를 만들거나 G2 해시를 비교하는 인자는 없다. 지금은 3절 "G2 경로 (손 실행)"의 명령을 손으로 실행하고 5절 기대 해시와 손으로 대조해야 한다. G2 제출 파일은 한 번 만들었고, 다시 만들어 해시를 대조하지는 않았다. `run_all` 경로는 [G2-LB] 결과를 본 뒤에 추가한다. (→ 2026-11-04 `--with-g2`를 추가했다. 코드와 이 문서만 더했고 `--dry-run`과 읽기 전용 시험까지만 확인했다. **이 경로의 재현 실행은 아직 하지 않았다.** 아래 G2 기대 해시는 2026-11-03에 `train_final.py`·`make_dg_submission.py`를 직접 실행해 만든 파일(리더보드 7회차 제출)의 값이다) (→ 정정: 2026-11-04 재현 완료: 커밋 `abfdc91`, 새 폴더 clone, GFS 새로 받기, 12개 파일 해시 일치, manifest SHA256 일치, 실측 약 2시간 1분. 이 단락의 "경로는 아직 없다", "다시 만들어 해시를 대조하지는 않았다", "재현 실행은 아직 하지 않았다"는 이 기록을 쓴 시점의 상태다. 재현 기록은 3절 G2 경로의 "재현 실행 기록 (2026-11-04)")
-P3 (`e4csfxgrc5_*`, 2026-11-05 생성, 이 기록을 쓴 시점 기준 **미제출**): **`run_all.py`에 P3 경로는 없다.** 3절 "P3 경로"의 명령을 손으로 실행한다. 외부 소스로 CatBoost와 의존 패키지 10개를 더 쓴다(1절 둘째 표). 제출 파일은 한 번 만들었고, 다시 만들어 해시를 대조한 적이 없다.
+P3 (`e4csfxgrc5_*`, 2026-11-05 생성, 이 기록을 쓴 시점 기준 **미제출**): **`run_all.py`에 P3 경로는 없다.** 3절 "P3 경로"의 명령을 손으로 실행한다. 외부 소스로 CatBoost와 의존 패키지 10개를 더 쓴다(1절 둘째 표). 제출 파일은 한 번 만들었고, 다시 만들어 해시를 대조한 적이 없다. (→ 2026-11-06 01:21 리더보드 8회차 제출, S 6,459,975,945. 현재 최고점이자 운영 모델이다. 2026-11-06 `run_all.py --with-p3`를 추가했고 **새 폴더 재현은 아직 실행하지 않았다.** 이 줄의 앞부분은 기록을 쓴 시점의 상태다)
 
 | 제출 폴더 | 내용 |
 |---|---|
@@ -21,10 +21,10 @@ P3 (`e4csfxgrc5_*`, 2026-11-05 생성, 이 기록을 쓴 시점 기준 **미제�
 | `e4csfxg5_mirror_dg` (`--with-gfs`) | `e4csfxg5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 이 기록을 쓴 2026-11-03 기준 미제출 (→ 2026-11-03 19:03 리더보드 6회차 제출, S 6,454,669,672. 현재 최고점·운영 모델) (→ 2026-11-04 7회차 `e4csfxgr5_mirror_dg`가 6,457,043,299로 최고점이 되어 이 파일은 더 이상 최고점이 아니다) |
 | `e4csfxgr5_mirror` (`--with-g2`) | `e4csfxg5_mirror` 설정에 권역 청천 비율 피처 6개를 더한 모델(피처 163개, `config/csfxg2_cfg.json`, `"gfs": "G2"`). 시드 5개 중앙값, 구성 mirror (2026-11-03 생성) |
 | `e4csfxgr5_mirror_dg` (`--with-g2`) | `e4csfxgr5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 이 기록을 쓴 2026-11-04 기준 미제출 (→ 정정: 2026-11-04 04:52 리더보드 7회차 제출, S 6,457,043,299. 현재 최고점) |
-| `e4csfxgrc5_mirror` (P3, 손 실행) | 0.5 × `e4csfxgr5_mirror` + 0.5 × CatBoost(G2와 같은 피처 163개, 시드 5개 중앙값). 구성 mirror (2026-11-05 생성) |
-| `e4csfxgrc5_mirror_dg` (P3, 손 실행) | `e4csfxgrc5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 이 기록을 쓴 2026-11-05 기준 미제출 |
+| `e4csfxgrc5_mirror` (`--with-p3`) | 0.5 × `e4csfxgr5_mirror` + 0.5 × CatBoost(G2와 같은 피처 163개, 시드 5개 중앙값). 구성 mirror (2026-11-05 생성) |
+| `e4csfxgrc5_mirror_dg` (`--with-p3`) | `e4csfxgrc5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 이 기록을 쓴 2026-11-05 기준 미제출 (→ 2026-11-06 01:21 리더보드 8회차 제출, S 6,459,975,945. 현재 최고점·운영 모델) |
 
-제출하지 않은 실험(G3, G4, P2, P1, G5)은 문서 끝 "부록: 제출하지 않은 실험 (재현 대상 아님)"에 있고, 이 표와 5절 해시 표에는 넣지 않았다. P3(`e4csfxgrc5_*`)는 생성 기준을 넘어 [P3-SUB]대로 본문에 적었고, 이 기록을 쓴 2026-11-05 기준 리더보드에는 내지 않았다.
+제출하지 않은 실험(G3, G4, P2, P1, G5)은 문서 끝 "부록: 제출하지 않은 실험 (재현 대상 아님)"에 있고, 이 표와 5절 해시 표에는 넣지 않았다. P3(`e4csfxgrc5_*`)는 생성 기준을 넘어 [P3-SUB]대로 본문에 적었고, 이 기록을 쓴 2026-11-05 기준 리더보드에는 내지 않았다. (→ 2026-11-06 8회차로 제출했다)
 
 ## 1. 환경
 
@@ -50,7 +50,7 @@ $env:PYTHONIOENCODING = "utf-8"          # 한글 출력 인코딩 오류 방지
 
 ### 외부 소스 (10/28 공지 기준)
 
-운영 공지 10/28(외부 소스 이용 안내)은 코드 패키지도 외부 소스로 본다. 우리 코드의 외부 소스는 아래 PyPI 패키지 9개뿐이다 (`requirements.txt`). (→ 2026-11-03 정정: G1부터 외부 데이터 NOAA GFS도 쓴다. 아래 "외부 데이터" 절. 패키지는 이 9개 그대로다) (→ 2026-11-05 추가: P3 실험용 CatBoost와 의존 패키지 10개. 아래 둘째 표. 제출 경로에는 쓰지 않는다)
+운영 공지 10/28(외부 소스 이용 안내)은 코드 패키지도 외부 소스로 본다. 우리 코드의 외부 소스는 아래 PyPI 패키지 9개뿐이다 (`requirements.txt`). (→ 2026-11-03 정정: G1부터 외부 데이터 NOAA GFS도 쓴다. 아래 "외부 데이터" 절. 패키지는 이 9개 그대로다) (→ 2026-11-05 추가: P3 실험용 CatBoost와 의존 패키지 10개. 아래 둘째 표. 제출 경로에는 쓰지 않는다) (→ 2026-11-06 CatBoost와 의존 패키지 10개를 `requirements.txt`에 넣어 20개가 됐다. 8회차 재현 경로 `--with-p3`에 쓴다)
 라이선스 칸은 2026-10-28 `.venv` 파이썬의 `importlib.metadata.metadata(<패키지>)`에서 `License`, `License-Expression`, `License ::`로 시작하는 classifier 값을 그대로 옮겼다. 설치 버전은 9개 모두 `requirements.txt`와 같았다.
 
 | 패키지 | 버전 | 출처 | 받는 방법 | License | License-Expression | 라이선스 classifier |
@@ -68,7 +68,7 @@ $env:PYTHONIOENCODING = "utf-8"          # 한글 출력 인코딩 오류 방지
 - pandas·scipy의 `License`는 라이선스 전문이라 첫 줄과 줄 수만 적었다. scipy 전문에는 Windows 바이너리에 함께 들어가는 구성요소가 적혀 있다: OpenBLAS `BSD-3-Clause`, LAPACK `BSD-3-Clause-Open-MPI`, GCC runtime library `GPL-3.0-or-later WITH GCC-exception-3.1`.
 - 비상업(NC) 라이선스 표기는 없다. 9개 `License` 값에서 commercial 관련 단어가 나온 곳은 scipy 전문 속 GPL-3.0 본문 두 곳뿐이다 (6조 c항 목적 코드 전달 방식의 "noncommercially", "User Product" 정의의 "commercial").
 
-**P3 실험용 패키지 11개 (2026-11-05 설치, 규칙 [P3-SCREEN]):** 제출 경로(`run_all.py`)는 CatBoost를 쓰지 않으므로 `requirements.txt`에는 넣지 않았고, 아래 표의 버전을 명시해 따로 설치했다. CatBoost가 제출 파일에 쓰이면 `requirements.txt`와 `run_all.py`에 함께 넣어야 한다. 사전학습 가중치는 쓰지 않는다. 우리 코드가 직접 쓰는 것은 catboost뿐이다. 나머지 10개는 catboost 휠의 필수 의존 패키지다. (→ 2026-11-05 추가: P3 제출 파일을 만들었다. 절차는 3절 "P3 경로". 리더보드 제출 전이라 `requirements.txt`·`run_all.py`에는 아직 넣지 않았다)
+**P3 실험용 패키지 11개 (2026-11-05 설치, 규칙 [P3-SCREEN]):** 제출 경로(`run_all.py`)는 CatBoost를 쓰지 않으므로 `requirements.txt`에는 넣지 않았고, 아래 표의 버전을 명시해 따로 설치했다. CatBoost가 제출 파일에 쓰이면 `requirements.txt`와 `run_all.py`에 함께 넣어야 한다. 사전학습 가중치는 쓰지 않는다. 우리 코드가 직접 쓰는 것은 catboost뿐이다. 나머지 10개는 catboost 휠의 필수 의존 패키지다. (→ 2026-11-05 추가: P3 제출 파일을 만들었다. 절차는 3절 "P3 경로". 리더보드 제출 전이라 `requirements.txt`·`run_all.py`에는 아직 넣지 않았다) (→ 2026-11-06 `requirements.txt`에 넣었다. 새 `.venv`는 `pip install -r requirements.txt`만 하면 된다. 아래 명령은 기존 `.venv`에 더할 때만 쓴다)
 
 받는 방법 (프로젝트 폴더, PowerShell, `.venv`):
 
@@ -245,6 +245,7 @@ data/raw/
 .venv\Scripts\python.exe src\run_all.py --with-cs --with-gfs  # 기본·cs 4종 + GFS 받기 + cs+F1+G1 2종(e4csfxg5_mirror, e4csfxg5_mirror_dg), 약 2시간 (예상). 받을 것이 있을 때만 인터넷 필요
 .venv\Scripts\python.exe src\run_all.py --with-cs --with-fx --with-gfs   # 8종 전부, 약 2시간 30분 (예상)
 .venv\Scripts\python.exe src\run_all.py --with-cs --with-g2    # 기본·cs 4종 + GFS 받기 + cs+F1+G2 2종(e4csfxgr5_mirror, e4csfxgr5_mirror_dg), 약 2시간 10분 (예상, → 정정: 2026-11-04 실측 약 2시간 1분, 4절). 받을 것이 있을 때만 인터넷 필요
+.venv\Scripts\python.exe src\run_all.py --with-cs --with-g2 --with-p3   # 위 + G2와 CatBoost 50:50 결합 2종(e4csfxgrc5_mirror, e4csfxgrc5_mirror_dg, 리더보드 8회차). 약 2시간 30분(GFS 복사) 또는 약 3시간 5분(새로 받기) (예상, 재현 실행 전. 3절 "P3 경로")
 .venv\Scripts\python.exe src\run_all.py --with-cs --with-fx --with-gfs --with-g2   # 10종 전부, 약 3시간 10분 (예상)
 ```
 
@@ -364,7 +365,7 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
 - `make_dg_submission.py`는 `--src` 폴더의 생성 기록(`outputs/submission_log.csv`에 `train_final.py`가 쓴 줄)의 cfg로 원본(E4, cs, cs+F1, cs+F1+G1 또는 cs+F1+G2)을 정하고, 기록이 없으면 만들지 않고 멈춘다. 그래서 `--src` 폴더는 `train_final.py`로 만들어야 한다.
 - 이 경로에서는 기상 지점 간 거리를 계산하지 않는다 (`load_forecasts(..., nbr=False)` 기본값). 위경도는 태양 위치 계산과 피처(`lat`, `lon`)에만 쓴다.
 
-### P3 경로 (손 실행, `run_all.py`에 없음)
+### P3 경로 (`--with-p3`, 새 폴더 재현 실행 전)
 
 `e4csfxgrc5_mirror`는 G2 파일과 CatBoost 예측의 50:50 결합이고, `e4csfxgrc5_mirror_dg`는 그 뒤 [DG]를 적용한 파일이다. 규칙은 CLAUDE.md [P3]·[P3-SUB]다.
 
@@ -379,7 +380,19 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
 
 **CatBoost 설정:** CatBoost 1.2.10 설정: loss_function MAE, leaf_estimation_method Exact, grow_policy SymmetricTree(기본), depth 8, iterations 1200, learning_rate 0.06, bootstrap_type Bernoulli·subsample 0.8, rsm 0.8, nan_mode Min(기본, LightGBM과 결측 처리가 다름), thread_count 8, random_seed는 시드 값, allow_writing_files False, 나머지 기본값. 사전학습 가중치는 쓰지 않는다. `verbose=100`은 진행 출력 간격이고 값에 영향이 없다(selftest로 확인).
 
-**패키지:** 1절 둘째 표의 11개를 `requirements.txt` 설치 뒤 추가로 설치한다(`catboost==1.2.10`과 의존 패키지 10개, 출처·버전·라이선스·휠 해시는 그 표).
+**패키지:** `requirements.txt`에 20개로 고정돼 있다. 그중 `catboost==1.2.10`과 의존 패키지 10개의 출처·버전·라이선스·휠 해시는 1절 둘째 표에 있다.
+
+한 번에 (새 PC):
+
+```powershell
+.venv\Scripts\python.exe src\run_all.py --with-cs --with-g2 --with-p3
+```
+
+- `--with-p3`만의 단계는 11) `make_p3_submission.py --name e4csfxgrc5_mirror --repro`, 12) `make_dg_submission.py`, 13) 검증기 2종이다. 11)은 입력 `e4csfxgr5_mirror/forecast.csv` 해시가 다르면 학습 전에 멈춘다.
+- `--repro`는 새 폴더에 없을 수 있는 것에 기대는 확인을 건너뛴다: 생성 기준(experiment_log), 규칙 문구·권역 표 커밋 대조(CLAUDE.md, git), selftest(DG 단계가 대신함), E4 재현(run_all 해시 비교가 대신함), cv3_p3 저장본 비교(입력 열 해시로 대체). 입력 해시, 권역 표 점검, 버전·CatBoost 설정, GFS manifest, 전원, 결측 위치, 누출 검사, 가용성 검사는 그대로 한다.
+- `make_p3_submission.py --repro --check-only --name <새 이름>`은 학습 없이 사전 확인까지만 하고 파일을 만들지 않는다.
+
+손으로 실행할 때 (기존 `.venv`에 패키지를 더하는 경우):
 
 ```powershell
 & $py -m pip install catboost==1.2.10 matplotlib==3.11.2 plotly==7.1.0 pillow==13.0.0 fonttools==4.68.0 contourpy==1.4.0 pyparsing==3.3.3 packaging==26.3 kiwisolver==1.5.1 graphviz==0.21 cycler==0.12.1
@@ -393,8 +406,15 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
 - **[P3-SUB] 결과:** check_submission·official_validator 종료 코드 0, 연간 합계 60,094.2 MWh(`e4csfxgr5_mirror_dg` 대비 −0.065%), 묶음별 최댓값 시각 G1·G2 모두 ts 13시, ts 21~5시 합계 0, 차이 크기 (1) 1.524%, (2) 1.260%, (2)÷(1) = 0.827배.
 - **판정:** 2026-11-05 판정 v2 리더보드 후보, A −1.985M, 생성 기준 A ≤ −1.2M 충족(`outputs/experiment_log.csv`의 `memo:CatBoost P3 판정`).
 - **파일 해시:** `e4csfxgrc5_mirror/forecast.csv` `1C29DD94E19D5A382E26B4241854152EFA9F92B72A7E91586875D27CA0BEB554`, `e4csfxgrc5_mirror_dg/forecast.csv` `7D26B6B13153EAC7E97E7E7CF77E775E7B3764995AB3C45D94EB5F688770FB5F`. 나머지는 5절 표에 있다.
-- **재현 한계:** 이 파일은 한 번 만들었고 다시 만들어 해시를 대조하지 않았다. 같은 설정 2회 학습의 일치는 fold3·S1·시드 2024에서만 확인했다(파일·값 SHA256 일치). `thread_count`를 바꾼 경우는 합성 데이터에서 4와 8의 값이 같았을 뿐이고, 다른 CPU에서는 확인하지 않았다.
-- **`run_all.py`·`requirements.txt`:** 넣지 않았다. 이 파일이 코드 제출 대상(리더보드 최고점)이 되면 둘 다 추가하고 처음부터 다시 실행해 해시를 대조해야 한다. catboost가 없는 환경에서도 selftest는 통과한다(실제 CatBoost 시험 3개만 건너뜀, 158/158).
+- **재현 한계:** 이 파일은 한 번 만들었고 다시 만들어 해시를 대조하지 않았다. 같은 설정 2회 학습의 일치는 fold3·S1·시드 2024에서만 확인했다(파일·값 SHA256 일치). `thread_count`를 바꾼 경우는 합성 데이터에서 4와 8의 값이 같았을 뿐이고, 다른 CPU에서는 확인하지 않았다. (→ 스레드 수 점검은 RUNBOOK [P3-THREAD]에 처리 방식을 고정했고 실행 전이다. 결과는 저장본과 달라도 설정·제출 파일을 바꾸지 않고 이 항목에 적는다)
+- **`run_all.py`·`requirements.txt`:** 넣지 않았다. 이 파일이 코드 제출 대상(리더보드 최고점)이 되면 둘 다 추가하고 처음부터 다시 실행해 해시를 대조해야 한다. catboost가 없는 환경에서도 selftest는 통과한다(실제 CatBoost 시험 3개만 건너뜀, 158/158). (→ 2026-11-06 둘 다 넣었다. `--with-p3` 없는 인자 조합 12가지의 `--dry-run` 출력은 수정 전과 바이트까지 같다. 학습 경로는 바꾸지 않았다. **처음부터 다시 실행해 해시를 대조하는 일은 아직 하지 않았다**)
+- **새 폴더 재현 절차 (실행 전, 사용자가 충전기 연결과 3시간 이상 비는 시간을 알린 뒤 시작):**
+  1. 커밋된 저장소를 새 폴더로 `git clone`한다(미커밋 항목 0개).
+  2. 기존 프로젝트의 `data/raw/`를 새 폴더에 복사한다. 배포 파일 10개의 존재는 `run_all`이 확인한다.
+  3. 새 `.venv`(Python 3.13.7)에 `pip install -r requirements.txt`를 하고, `pip list`가 고정 버전 20개와 같은지와 `pip check`를 확인한다. PyPI 접속이 있다.
+  4. `data/external/gfs/`를 새 폴더에 복사한다. 2026-11-04 새로 받기 재현(`959d283`)에서 manifest가 일치했으므로 다시 받지 않는다. `fetch_gfs.py`는 받은 실행을 건너뛰고, `--verify`와 0c) `manifest.csv` SHA256 대조는 그대로 한다.
+  5. `run_all.py --with-cs --with-g2 --with-p3`를 실행한다. 실행 중 다른 학습은 하지 않고 전원을 연결해 둔다.
+  6. 합격 기준은 종료 코드 0과 8개 폴더 16개 파일의 해시 일치(P3 4개 포함)다. 다르면 멈추고 7절대로 값 차이를 재어 보고한다. 11)~13)에서만 실패하면 앞 폴더는 그대로 두고 그 명령을 직접 실행할 수 있다.
 
 ## 4. 단계별 소요 시간 (2026-10-22 실측, 위 하드웨어, 전원 연결)
 
@@ -432,6 +452,8 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
 | 〃 8) G2 train_final / 9) G2 DG | 29분 18초 / 1분 36초 | 종료 코드 0 / 0. 손 실행 때 약 37분(위 행)보다 짧다 |
 | 〃 4)·7)·10) 검사·공식 검증기 | 호출마다 1초 미만 | 12회 모두 종료 코드 0 |
 | `--with-cs --with-fx --with-gfs --with-g2` 합계 (예상) | 약 3시간 10분 | 위 `--with-cs --with-fx --with-gfs` 약 2시간 30분 + G2 약 37분 (GFS 받기는 한 번). `run_all`로 잰 값이 아니다 |
+| P3 `make_p3_submission`·DG (`--with-p3`) | 약 60분 (예상) | 학습 합 53분 20초는 2026-11-05 손 실행 실측이다. 사전 확인·결합·DG는 재지 않았다 |
+| `--with-cs --with-g2 --with-p3` 합계 (예상) | 약 2시간 30분(GFS 복사) 또는 약 3시간 5분(새로 받기) | 2026-11-04 `--with-cs --with-g2` 실측 121분 12초(받기 37분 56초 포함) + P3 약 60분. `run_all`로 잰 값이 아니다 |
 
 ## 5. 기대 SHA256
 
@@ -462,10 +484,10 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
 | `e4csfxgr5_mirror/composition.csv` (`--with-g2`) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
 | `e4csfxgr5_mirror_dg/forecast.csv` (`--with-g2`) | `36810B43013421C485106A3ED6804E1B98A01985ADB9F6D238DE89C3CD118D1C` | `B204C1F497BF62BEA88CBCEB7E0AAA0B9F9C027191E710DD7E8B14287ABFBC18` |
 | `e4csfxgr5_mirror_dg/composition.csv` (`--with-g2`) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
-| `e4csfxgrc5_mirror/forecast.csv` (P3, 손 실행) | `1C29DD94E19D5A382E26B4241854152EFA9F92B72A7E91586875D27CA0BEB554` | `7B818CFF7683E6558BA8AA5FB74BA7F11E8C8F05CBD6C815B245D20D3E356B5A` |
-| `e4csfxgrc5_mirror/composition.csv` (P3, 손 실행) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
-| `e4csfxgrc5_mirror_dg/forecast.csv` (P3, 손 실행) | `7D26B6B13153EAC7E97E7E7CF77E775E7B3764995AB3C45D94EB5F688770FB5F` | `B2FC8A9454C68A0CA540FEB275585FECDACCA7F240BD90029FB0EC199FC0FC42` |
-| `e4csfxgrc5_mirror_dg/composition.csv` (P3, 손 실행) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
+| `e4csfxgrc5_mirror/forecast.csv` (`--with-p3`) | `1C29DD94E19D5A382E26B4241854152EFA9F92B72A7E91586875D27CA0BEB554` | `7B818CFF7683E6558BA8AA5FB74BA7F11E8C8F05CBD6C815B245D20D3E356B5A` |
+| `e4csfxgrc5_mirror/composition.csv` (`--with-p3`) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
+| `e4csfxgrc5_mirror_dg/forecast.csv` (`--with-p3`) | `7D26B6B13153EAC7E97E7E7CF77E775E7B3764995AB3C45D94EB5F688770FB5F` | `B2FC8A9454C68A0CA540FEB275585FECDACCA7F240BD90029FB0EC199FC0FC42` |
+| `e4csfxgrc5_mirror_dg/composition.csv` (`--with-p3`) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
 
 cs 2종의 원본 해시는 2026-10-23 원래 저장소 `outputs/submissions`의 실제 파일과 같음을 확인했다.
 F1 2종의 원본 해시는 2026-11-03 `outputs/submissions`의 실제 파일과 같음을 확인했고, LF 해시는 그 파일에서 계산했다.

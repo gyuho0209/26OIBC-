@@ -4,6 +4,8 @@
     python src/make_p3_submission.py --no-other-training --resume   # 저장된 시드는 읽어서 쓰고 남은 시드만 학습 (사전 확인은 다시 함)
     python src/make_dg_submission.py --src e4csfxgrc5_mirror --name e4csfxgrc5_mirror_dg   # 그다음 [DG-final]
     python src/check_fx_sub.py e4csfxgrc5_mirror_dg --preset P3     # [P3-SUB] 조건 검사
+    python src/make_p3_submission.py --repro                        # run_all --with-p3 재현 경로. 아래 "재현 경로" 참고
+    python src/make_p3_submission.py --repro --check-only --name <이름>   # 학습 없이 사전 확인까지만 (시험용, 파일을 만들지 않는다)
 
 계산: forecast_kwh = 0.5 × e4csfxgr5_mirror + 0.5 × CatBoost(시드 7·42·123·2024·31337의 발전소별 중앙값 → 구성 그대로 묶음 합). 비율과 설정은 고정이고 인자로 바꿀 수 없다.
 G2 발전소 모델은 다시 학습하지 않는다. e4csfxgr5_mirror/forecast.csv의 SHA256이 기록과 다르면 만들지 않는다.
@@ -13,12 +15,14 @@ G2 발전소 모델은 다시 학습하지 않는다. e4csfxgr5_mirror/forecast.
 
 사전 확인 (하나라도 실패하면 학습하지 않는다): [P3-SUB] 생성 기준(experiment_log), 입력 해시, 규칙·권역 표·버전·CatBoost 설정, GFS manifest, 전원, selftest 전체 일치, E4 시드 42 fold1 재현,
   결측 위치(fx_cfg 안), 입력 163열이 cv3_p3 저장본과 같음, 누출 검사, 평가 구간 가용성 검사(실패·경고 없음).
+재현 경로 (--repro): 새 폴더에는 실험 기록·저장본이 없을 수 있어 그것에 기대는 확인을 건너뛴다: 생성 기준, 규칙 문구·권역 표 커밋 대조(git), selftest(DG 단계가 대신함), E4 재현(run_all 해시 비교가 대신함), cv3_p3 저장본 비교(입력 열 해시 FEATS_SHA로 대체).
+  입력 해시, 권역 표 점검, 버전·CatBoost 설정, GFS manifest, 전원, 결측 위치, 누출 검사, 가용성 검사는 그대로 한다. --no-other-training은 없어도 된다 (run_all을 돌리는 사람이 다른 학습이 없음을 확인한다).
 학습 중: 15초마다 전원을 확인하고, 배터리로 확인되면 종료 코드 3으로 끝낸다. 끝난 시드 저장본은 남는다 (--resume).
 출력: outputs/submissions/<이름>/{forecast.csv, composition.csv}, data/processed/test_pred_cb_<이름>_seed<시드>.parquet·.json, data/processed/test_pred_sites_<이름>.parquet(CatBoost 발전소별 중앙값),
   outputs/p3_final_times.csv, outputs/availability_report_<이름>.csv, outputs/submission_log.csv 한 줄 ("생성만(미제출)", cfg에 "blend": "P3").
 """
 from __future__ import annotations
-import argparse, csv, datetime, hashlib, json, os, subprocess, sys, time
+import argparse, csv, datetime, hashlib, json, os, subprocess, sys, tempfile, time
 import numpy as np
 import pandas as pd
 
@@ -87,48 +91,69 @@ def precheck_files(name: str, resume: bool) -> str | None:
     return None
 
 
+def check_feats(feats: list[str], repro: bool) -> str | None:
+    """입력 열이 P3 판정 때와 같은지. 재현 경로는 고정 해시로, 실험 경로는 cv3_p3 저장본 설정까지 비교한다. 문제가 있으면 설명을 돌려준다."""
+    if len(feats) != C.N_G2 or C.feats_sha(feats) != C.FEATS_SHA:
+        return f"입력 {len(feats)}열의 이름·순서가 P3 판정과 다름"
+    if repro:
+        return None
+    with open(C.meta_path(pred_path(C.TAG, C.SCREEN_SET, C.SCREEN_FOLD)), encoding="utf-8") as fh:
+        bad = C.reuse_problems(json.load(fh), C.meta_now(feats))
+    return f"cv3_p3 저장본과 다름: {bad}" if bad else None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", default=DST)
     ap.add_argument("--no-other-training", action="store_true", help="다른 세션의 학습이 없음을 확인했다는 표시 (학습할 때 필수)")
     ap.add_argument("--resume", action="store_true", help="저장된 시드는 읽어서 쓰고 남은 시드만 학습")
+    ap.add_argument("--repro", action="store_true", help="run_all 재현 경로: 실험 기록·저장본·git에 기대는 확인을 건너뜀")
+    ap.add_argument("--check-only", action="store_true", help="사전 확인까지만 하고 학습하지 않음. 파일을 만들지 않는다")
     a = ap.parse_args()
-    if not a.no_other_training:
+    if not (a.no_other_training or a.repro):
         print("[사전 확인 실패] --no-other-training 없음: 다른 세션의 학습이 없음을 먼저 확인한다")
         return 2
     why = precheck_files(a.name, a.resume)
     if why:
         print(f"[중단] {why}")
         return 2
-    log_df = pd.read_csv(f"{OUTD}/experiment_log.csv")
-    ok, txt = C.gate_from_log(log_df)
-    print(f"[P3-SUB] 생성 기준: {txt}", flush=True)
-    if not ok:
-        print("[중단] [P3-SUB] 생성 기준을 못 넘음 → 만들지 않음")
-        return 1
+    log_df = None
+    if a.repro:
+        print("[재현 경로] 생성 기준·규칙 문구·selftest·E4 재현·저장본 비교를 건너뜀 (머리말 참고)", flush=True)
+    else:
+        log_df = pd.read_csv(f"{OUTD}/experiment_log.csv")
+        ok, txt = C.gate_from_log(log_df)
+        print(f"[P3-SUB] 생성 기준: {txt}", flush=True)
+        if not ok:
+            print("[중단] [P3-SUB] 생성 기준을 못 넘음 → 만들지 않음")
+            return 1
     src, dst = os.path.join(SUB, SRC), os.path.join(SUB, a.name)
     got = file_upper_sha(os.path.join(src, "forecast.csv"))
     if got != SRC_SHA256:
         print(f"[중단] {SRC}/forecast.csv 해시가 기록과 다름: {got}")
         return 1
     print(f"[단계 완료] 입력 {SRC}/forecast.csv SHA256 일치: {got}", flush=True)
-    C.check_rule()
+    if a.repro:
+        C.check_core()
+    else:
+        C.check_rule()
     C.check_store()
     gate = TF.power_gate(on_ac_power())
-    if gate == "멈춤":
+    if gate == "멈춤" and not a.check_only:          # --check-only는 학습하지 않으므로 전원 상태만 알린다
         print(f"[중단] 전원 상태: {power_str()} → 학습하지 않음")
         return 3
     if gate == "경고":
         print("[경고] 전원 상태를 알 수 없음 (Windows 밖 등) → 확인 없이 계속한다", flush=True)
     print(f"[단계 완료] 전원: {power_str()}", flush=True)
-    print("  자체 테스트 실행 (src/selftest.py)", flush=True)
-    r = subprocess.run([sys.executable, os.path.join(P.ROOT, "src", "selftest.py")], cwd=P.ROOT, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
-    last = [x for x in r.stdout.splitlines() if x.strip()][-1] if r.stdout.strip() else "(출력 없음)"
-    if r.returncode != 0:
-        print(f"[사전 확인 실패] selftest 종료 코드 {r.returncode}: {last}")
-        return 1
-    print(f"[단계 완료] selftest: {last}", flush=True)
+    if not a.repro:
+        print("  자체 테스트 실행 (src/selftest.py)", flush=True)
+        r = subprocess.run([sys.executable, os.path.join(P.ROOT, "src", "selftest.py")], cwd=P.ROOT, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        last = [x for x in r.stdout.splitlines() if x.strip()][-1] if r.stdout.strip() else "(출력 없음)"
+        if r.returncode != 0:
+            print(f"[사전 확인 실패] selftest 종료 코드 {r.returncode}: {last}")
+            return 1
+        print(f"[단계 완료] selftest: {last}", flush=True)
 
     with open(CFG, encoding="utf-8") as fh:
         spec = json.load(fh)
@@ -145,42 +170,44 @@ def main() -> int:
     mask = ~TR[17].exclude.to_numpy()
     print(f"[단계 완료] 학습 프레임 준비 {fmt(time.time() - t0)}, 학습 {mask.sum():,}행 ({gen.ts.min()} ~ {gen.ts.max()})", flush=True)
 
-    # E4 재현: 설치 뒤에도 기존 경로가 같은 값을 내는지
-    gen_raw = pd.read_parquet(f"{P.RAW}/train/generation.parquet")
-    gen_raw["ts"] = gen_raw.ts.dt.as_unit("us")
     mirror = pd.read_csv(f"{P.PROC}/composition_mirror.csv").set_index("site_id").group
     if not comp.sort_index().equals(mirror.sort_index()):
         print("[사전 확인 실패] 입력 구성이 mirror와 다름")
         return 1
-    fname, start, end = FOLDS[0]
-    tf = time.time()
-    W = settle(aggregate(model_fold(E4, TR, gen_raw, start, end, smp), mirror), smp_df)["W"]
-    ref = float(log_df.loc[log_df.experiment == REPRO_LOG, "val_W"].iloc[-1])
-    if abs(W - ref) >= 0.5 or round(ref / 1e6, 6) != REPRO_REF_M:
-        print(f"[사전 확인 실패] E4 시드 42 fold1 재현 실패 (차이 {W - ref:+,.3f}원)")
-        return 1
-    print(f"[단계 완료] E4 시드 42 fold1 재현: {W / 1e6:.6f}M, 로그와 차이 {W - ref:+.3f}원 ({fmt(time.time() - tf)})", flush=True)
-    del gen_raw
+    if not a.repro:                                  # E4 재현: 설치 뒤에도 기존 경로가 같은 값을 내는지 (재현 경로는 run_all 해시 비교가 대신한다)
+        gen_raw = pd.read_parquet(f"{P.RAW}/train/generation.parquet")
+        gen_raw["ts"] = gen_raw.ts.dt.as_unit("us")
+        fname, start, end = FOLDS[0]
+        tf = time.time()
+        W = settle(aggregate(model_fold(E4, TR, gen_raw, start, end, smp), mirror), smp_df)["W"]
+        ref = float(log_df.loc[log_df.experiment == REPRO_LOG, "val_W"].iloc[-1])
+        if abs(W - ref) >= 0.5 or round(ref / 1e6, 6) != REPRO_REF_M:
+            print(f"[사전 확인 실패] E4 시드 42 fold1 재현 실패 (차이 {W - ref:+,.3f}원)")
+            return 1
+        print(f"[단계 완료] E4 시드 42 fold1 재현: {W / 1e6:.6f}M, 로그와 차이 {W - ref:+.3f}원 ({fmt(time.time() - tf)})", flush=True)
+        del gen_raw
 
     t1 = time.time()
     base, PR = TF.test_frames(sites)
     cfg = TF.fx_cfg(spec["cfg"], TR, PR, sites)      # 안에서 결측 위치가 설계와 같은지 확인한다
     feats = P.feats_for(cfg)
-    with open(C.meta_path(pred_path(C.TAG, C.SCREEN_SET, C.SCREEN_FOLD)), encoding="utf-8") as fh:
-        saved = json.load(fh)
-    bad = C.reuse_problems(saved, C.meta_now(feats))
-    if len(feats) != C.N_G2 or bad:
-        print(f"[사전 확인 실패] 입력 {len(feats)}열이 cv3_p3 저장본과 다름: {bad}")
+    why = check_feats(feats, a.repro)
+    if why:
+        print(f"[사전 확인 실패] {why}")
         return 1
-    print(f"[단계 완료] G2 열 생성·결측 위치 확인 {fmt(time.time() - t1)}, 입력 {len(feats)}열이 cv3_p3 저장본과 같음", flush=True)
+    print(f"[단계 완료] G2 열 생성·결측 위치 확인 {fmt(time.time() - t1)}, 입력 {len(feats)}열이 P3 판정과 같음", flush=True)
     P.check_no_leak(feats, cfg, TR, PR, where="P3 제출")
     print("[단계 완료] 누출 검사 통과", flush=True)
-    res = availability(cfg, TR, PR, mask, out=os.path.join(P.ROOT, "outputs", f"availability_report_{a.name}.csv"))
+    av_dir = tempfile.gettempdir() if a.check_only else os.path.join(P.ROOT, "outputs")     # --check-only는 저장소에 파일을 남기지 않는다
+    res = availability(cfg, TR, PR, mask, out=os.path.join(av_dir, f"availability_report_{a.name}.csv"))
     print_result(res, "평가 구간 가용성 검사")
     if not res.ok or res.warnings:
         print("[중단] 평가 구간 가용성 실패 또는 경고 → 학습하지 않음")
         return 1
     print(f"[단계 완료] 평가 구간 가용성 검사 통과: 실패 없음, 경고 없음 | 시드 {SEEDS}", flush=True)
+    if a.check_only:
+        print("[--check-only] 사전 확인 통과, 학습하지 않고 끝낸다", flush=True)
+        return 0
 
     def power_ok() -> bool:
         ok_ = TF.power_gate(on_ac_power()) != "멈춤"

@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "run_all"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -1856,12 +1856,16 @@ def p3_tests(train_src: dict) -> None:
                 bad = [m for m in mods if m.split(".")[0] in ("catboost", "cv3_p3")]
                 assert not bad, f"{name}가 {bad}를 불러옴"
         with open(os.path.join(P.ROOT, "requirements.txt"), encoding="utf-8") as fh:
-            assert "catboost" not in fh.read().lower(), "requirements.txt에 catboost가 들어감"
+            pins = dict(l.split("#")[0].strip().split("==") for l in fh if "==" in l.split("#")[0])
+        with open(os.path.join(P.ROOT, "outputs", "p3_licenses.json"), encoding="utf-8") as fh:
+            wheels = json.load(fh)
+        assert len(pins) == 20 and len(wheels) == 11 and all(pins.get(k) == v["version"] for k, v in wheels.items()), f"requirements.txt 고정 버전이 설치 기록과 다름 {pins}"
+        assert all(pins.get(k) == v for k, v in C.PINS.items()), f"규칙 버전과 다름 {C.PINS}"
         with open(os.path.join(P.ROOT, "src", "cv3_p3.py"), encoding="utf-8") as fh:
             tree = ast.parse(fh.read())
         top = [m for n in tree.body for m in ([x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else [])]
         assert "catboost" not in top, "cv3_p3가 파일 맨 위에서 catboost를 불러옴 (제출 환경에서 selftest가 깨짐)"
-        return passed("학습 뒤(오류 포함) fit 복구, 제출 경로가 catboost를 불러오지 않음, requirements.txt 그대로")
+        return passed("학습 뒤(오류 포함) fit 복구, 제출 경로 모듈이 catboost를 직접 불러오지 않음, requirements.txt 20개 버전이 설치 기록·규칙과 같음")
     record("P3: 기존 경로 불변", "통과", untouched)
 
     def network():
@@ -1978,6 +1982,73 @@ def p3_tests(train_src: dict) -> None:
         return ("다름", str(bad)) if bad else passed("덮어쓰지 않음, 비율·설정 인자 없음, 네트워크·평가 구간 SMP 없음, catboost는 cv3_p3 안에서만 불러옴")
     record("P3 제출: 덮어쓰기·인자·경로", "통과", sub_files)
 
+    # ---- run_all --with-p3 재현 경로 (학습 없음)
+    import inspect, subprocess
+    import unittest.mock as um
+    import run_all as RA
+    import diag_p3_threads as DT
+
+    def repro_links():
+        assert RA.EXPECTED[("P3", "forecast")][0] == "1C29DD94E19D5A382E26B4241854152EFA9F92B72A7E91586875D27CA0BEB554", "P3 해시"
+        assert RA.EXPECTED[("P3DG", "forecast")][0] == "7D26B6B13153EAC7E97E7E7CF77E775E7B3764995AB3C45D94EB5F688770FB5F", "P3+DG 해시"
+        assert RA.EXPECTED[("FXGR", "forecast")][0] == M3.SRC_SHA256, "입력 해시가 G2 기대 해시와 다름"
+        assert RA.P3_NEEDS == (M3.SRC,), "입력 폴더"
+
+        def dry(*opt):
+            r = subprocess.run([sys.executable, os.path.join(P.ROOT, "src", "run_all.py"), *opt, "--dry-run"], cwd=P.ROOT, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+            assert r.returncode == 0, f"{opt}: 종료 코드 {r.returncode} {r.stdout[-200:]}"
+            return r.stdout
+        out = dry("--with-cs", "--with-g2", "--with-p3")
+        g2 = out.index("src/make_dg_submission.py --src e4csfxgr5_mirror --name e4csfxgr5_mirror_dg")
+        p3 = out.index("src/make_p3_submission.py --name e4csfxgrc5_mirror --repro")
+        dg = out.index("src/make_dg_submission.py --src e4csfxgrc5_mirror --name e4csfxgrc5_mirror_dg")
+        assert g2 < p3 < dg, "단계 순서"
+        assert out.count("src/fetch_gfs.py --verify") == 1, "GFS 받기·점검이 한 번이 아님"
+        assert "11) G2 + CatBoost" in out and "13) 공식 검증기 official_validator (e4csfxgrc5_mirror_dg)" in out, "단계 번호"
+        assert "make_p3" not in dry("--with-cs", "--with-g2"), "--with-p3 없이 P3 단계가 들어감"
+        return passed("기대 해시 4개, --with-cs --with-g2 --with-p3가 G2 뒤 11~13단계로 P3를 만들고 GFS는 한 번만, 없으면 P3 단계 없음")
+    record("P3 재현: run_all --with-p3", "통과", repro_links)
+
+    def repro_no_store():
+        body = ast.parse(inspect.getsource(C.check_core)).body[0].body[1:]    # 설명문을 뺀 코드만 본다
+        used = {x for b in body for n in ast.walk(b) for x in ((n.id,) if isinstance(n, ast.Name) else (n.attr,) if isinstance(n, ast.Attribute) else ())}
+        bad = used & {"plan_regions", "subprocess", "open", "read_csv", "read_parquet", "pred_path", "meta_path", "gate_from_log"}
+        assert not bad, f"check_core가 git·규칙 문서·저장본에 기댐: {bad}"
+        feats = P.feats_for(C.g2_cfg_plan())
+        assert len(feats) == C.N_G2 and C.feats_sha(feats) == C.FEATS_SHA, "입력 열 해시가 고정값과 다름"
+        with um.patch("builtins.open", side_effect=AssertionError("저장본을 읽음")):
+            assert M3.check_feats(feats, True) is None, "재현 경로에서 같은 열을 막음"
+            assert M3.check_feats(feats[:-1], True) and M3.check_feats(feats[::-1], True), "열 수·순서가 달라도 통과"
+        src = inspect.getsource(M3.main)
+        for guard in ("if a.repro:\n        C.check_core()", "if not a.repro:\n        print(\"  자체 테스트", "if not a.repro:                                  # E4 재현"):
+            assert guard in src.replace("\r\n", "\n"), f"재현 경로 분기 없음: {guard[:30]}"
+        return passed("재현 경로는 git·규칙 문서·실험 저장본을 읽지 않고, 입력 열은 고정 해시로 비교하며, 어긋나면 멈춤")
+    record("P3 재현: 새 폴더에 없는 파일에 기대지 않음", "통과", repro_no_store)
+
+    def thread_check():
+        a = np.array([1.0, 2.0, 3.0])
+        r = DT.compare(a, a.copy())
+        assert r["same"] and r["n_diff"] == 0 and r["max_abs"] == 0.0 and r["rows"] == 3, f"{r}"
+        r = DT.compare(a, a + np.array([0.0, 0.0, 0.5]))
+        assert not r["same"] and r["n_diff"] == 1 and r["max_abs"] == 0.5, f"{r}"
+        try:
+            DT.compare(a, a[:2])
+        except ValueError:
+            pass
+        else:
+            return "다름", "길이가 달라도 통과함"
+        assert (DT.THREADS, DT.SET, DT.FOLD, DT.SEED) == (4, "S1", "fold2", 2024) and C.CB_PARAMS["thread_count"] == 8, "점검 대상"
+        with open(os.path.join(P.ROOT, "src", "diag_p3_threads.py"), encoding="utf-8") as fh:
+            text = fh.read()
+        tree = ast.parse(text)
+        writes = [n for n in ast.walk(tree) if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Subscript) and getattr(t.value, "attr", "") in ("CB_PARAMS", "CB_RESOLVED")]
+        assert "save_submission" not in text and "to_csv" not in text and not writes, "제출 파일이나 설정을 건드림"
+        with open(os.path.join(P.ROOT, "docs", "RUNBOOK.md"), encoding="utf-8") as fh:
+            assert "[P3-THREAD]" in fh.read(), "처리 방식이 RUNBOOK에 없음"
+        return passed("thread_count 4 vs 8 비교 계산, 점검 대상 고정, 제출 파일·설정을 건드리지 않음, 처리 방식이 RUNBOOK에 있음")
+    record("P3 재현: 스레드 수 점검", "통과", thread_check)
+
     if importlib.util.find_spec("catboost") is None:
         record("P3: 실제 CatBoost 학습 (합성)", "통과", lambda: passed("catboost 없음, 건너뜀 (제출 경로 환경). 실험 사전 확인은 버전 검사에서 멈춘다"))
         return
@@ -1995,6 +2066,8 @@ def p3_tests(train_src: dict) -> None:
         quiet = lambda X, y, w, seed: C.load_catboost().CatBoostRegressor(**{**C.CB_PARAMS, "iterations": 30, "random_seed": seed, "verbose": False}).fit(X, np.asarray(y, dtype="float64"), sample_weight=w)
         v4, *_ = C.run_seed(cfg, 2024, F, gen, start, end, smp, fit_fn=quiet)
         assert np.array_equal(va.kwh_2024.to_numpy(), v4.kwh_2024.to_numpy()), "verbose가 값을 바꿈"
+        _, m4, _, _, _ = C.run_seed(cfg, 2024, F, gen, start, end, smp, fit_fn=lambda X, y, w, seed: C.cb_fit(X, y, w, seed, iterations=30, thread_count=4))
+        assert C.model_params(m4)["thread_count"] == 4 and C.model_params(m)["thread_count"] == 8, "thread_count 지정이 안 됨"
         t = C.gain_table(m, feats)
         assert len(t) == len(feats) and abs(t.share.sum() - 100.0) < 1e-6 and t["rank"].min() == 1, "중요도 표"
         return passed(f"입력 {len(feats)}열로 학습·저장 형식, 같은 시드 2회 값 같음, 시드가 값을 바꿈, 진행 출력은 값에 영향 없음, 중요도 표")

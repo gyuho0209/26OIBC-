@@ -14,3 +14,18 @@ narwhals==2.26.0       # lightgbm
 python-dateutil==2.9.0.post0   # pandas
 six==1.17.0            # python-dateutil
 tzdata==2026.5         # pandas (Windows 시간대 데이터)
+
+# P3 CatBoost 학습기 (2026-11-06 추가, 리더보드 8회차 재현 경로 run_all --with-p3). 출처·라이선스·휠 해시: docs/REPRODUCE.md 1절 둘째 표
+catboost==1.2.10
+
+# catboost 의존 패키지 (같은 버전으로 고정, 우리 코드는 직접 쓰지 않는다)
+matplotlib==3.11.2
+plotly==7.1.0
+pillow==13.0.0
+fonttools==4.68.0
+contourpy==1.4.0
+pyparsing==3.3.3
+packaging==26.3
+kiwisolver==1.5.1
+graphviz==0.21
+cycler==0.12.1
