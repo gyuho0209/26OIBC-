@@ -8,6 +8,7 @@
     python src/diag_fx_gap.py --preset H [--log] [--cand-sub <폴더>]    # H+DG vs G2+DG. 참고로 평가 구간 봄 저수요일 11~15시 예측 합계 변화도 낸다
     python src/diag_fx_gap.py --preset G3 [--log] [--cand-sub <폴더>]   # G3+DG vs G2+DG
     python src/diag_fx_gap.py --preset G4 [--log] [--cand-sub <폴더>]   # G4+DG vs G2+DG
+    python src/diag_fx_gap.py --preset G5 [--log] [--cand-sub <폴더>]   # G5+DG vs G2+DG. [G5-SUB] 생성 기준을 기록에서 확인하고 못 넘으면 멈춘다
     python src/diag_fx_gap.py --preset P2 [--log] [--cand-sub <폴더>]   # P2+DG vs G2+DG. fold3 후보는 cv3_p2.bundle_w_p2로 계산한다
     python src/diag_fx_gap.py --preset P1 [--log] [--cand-sub <폴더>]   # P1+DG vs G2+DG. fold3 후보는 cv3_p1.bundle_w_p1로 계산한다
 
@@ -62,6 +63,9 @@ PRESETS = {
     "G4": {"cand_tag": "E4csF1G4", "base_tag": "E4csF1G2", "cand_sub": "e4csfxgs5_mirror_dg", "base_sub": "e4csfxgr5_mirror_dg",
            "cand_log": "cv3g4:G4:{}:" + FOLD, "base_log": "cv3g2:G2:{}:" + FOLD, "cand_label": "G4+DG", "base_label": "G2+DG",
            "memo": "memo:G4 제출 전 점검", "rule": "규칙: [G4-SUB] 2026-11-05 01:13 고정, 결과 확인 전", "next": "G4"},
+    "G5": {"cand_tag": "E4csF1G5", "base_tag": "E4csF1G2", "cand_sub": "e4csfxgm5_mirror_dg", "base_sub": "e4csfxgr5_mirror_dg",
+           "cand_log": "cv3g5:G5:{}:" + FOLD, "base_log": "cv3g2:G2:{}:" + FOLD, "cand_label": "G5+DG", "base_label": "G2+DG",
+           "memo": "memo:G5 제출 전 점검", "rule": "규칙: [G5-SUB] 2026-11-05 15:48 고정, 결과 확인 전", "next": "G5", "gate": True},
     "P2": {"cand_tag": "E4csF1G2", "base_tag": "E4csF1G2", "cand_sub": "e4csfxgrb5_mirror_dg", "base_sub": "e4csfxgr5_mirror_dg", "blend": True,
            "cand_log": "cv3p2:P2:{}:" + FOLD, "base_log": "cv3g2:G2:{}:" + FOLD, "cand_label": "P2+DG", "base_label": "G2+DG",
            "memo": "memo:P2 제출 전 점검", "rule": "규칙: [P2-SUB] 2026-11-05 04:06 고정, 결과 확인 전", "next": "P2"},
@@ -104,6 +108,12 @@ def main() -> int:
     c = PRESETS[a.preset]
     cand_sub, base_sub = a.cand_sub or c["cand_sub"], c["base_sub"]
     cl, bl = c["cand_label"], c["base_label"]
+    if c.get("gate"):                                 # [G5-SUB] 제출 파일 생성 기준(리더보드 후보 + A ≤ −1.2M)을 기록에서 확인하고, 어긋나면 멈춘다
+        from cv3_g5 import gate_from_log
+        ok, why = gate_from_log(pd.read_csv(f"{OUTD}/experiment_log.csv"))
+        print(f"[G5-SUB] 생성 기준: {why}")
+        if not ok:
+            sys.exit("[중단] [G5-SUB] 생성 기준을 못 넘음 → 차이 크기 점검을 하지 않음")
 
     # ---- (2) 평가 구간 제출 파일
     sha = {n: hashlib.sha256(open(os.path.join(SUB, n, "forecast.csv"), "rb").read()).hexdigest().upper() for n in (cand_sub, base_sub)}
@@ -112,7 +122,7 @@ def main() -> int:
         sys.exit(f"[중단] {f1_name} 해시가 생성 기록과 다름: {sha[f1_name][:16]}")
     if a.preset == "G2" and not sha[base_sub].startswith(G1_SHA_PREFIX):
         sys.exit(f"[중단] {base_sub} 해시가 생성 기록과 다름: {sha[base_sub][:16]}")
-    if a.preset in ("H", "G3", "G4", "P2", "P1") and not sha[base_sub].startswith(G2_SHA_PREFIX):
+    if a.preset in ("H", "G3", "G4", "G5", "P2", "P1") and not sha[base_sub].startswith(G2_SHA_PREFIX):
         sys.exit(f"[중단] {base_sub} 해시가 생성 기록과 다름: {sha[base_sub][:16]}")
     c1, c2 = (pd.read_csv(os.path.join(SUB, n, "composition.csv")) for n in (cand_sub, base_sub))
     if not c1.equals(c2):

@@ -23,6 +23,7 @@
 - cfg "gfs": "G2"이면 (config/csfxg2_cfg.json): G1 6개 뒤에 [G2] 권역 청천 비율 6개를 더 붙인다. 생성 시각은 같은 머리말.
 - cfg "gfs": "G3"이면 (config/csfxg3_cfg.json): G1·G2 12개 뒤에 [G3] 전운량 7개를 더 붙인다. 생성 시각은 같은 머리말. 받아 둔 저장본(data/external/gfs_vars/)만 읽는다.
 - cfg "gfs": "G4"이면 (config/csfxg4_cfg.json): G1·G2 12개 뒤에 [G4] GEFS 전운량 퍼짐 1개를 더 붙인다. 생성 시각은 src/gefs_features.py 머리말. 받아 둔 저장본(data/external/gefs_spr/)만 읽는다.
+- cfg "gfs": "G5"이면 (config/csfxg5_cfg.json): G1·G2 12개 뒤에 [G5] GEFS 평균 일사 비율 gefs_kt 1개를 더 붙인다. 생성 시각은 src/gefs_features.py 머리말(원천 시각 −478분). 받아 둔 저장본(data/external/gefs_avg/)만 읽는다.
 - cfg에 "lowdemand": "H"도 있으면 (config/csfxg2h_cfg.json): G2 뒤에 [H] 저수요일 열 2개를 더 붙인다. 생성 시각은 src/lowdemand_features.py 머리말. "gfs": "G2"와 함께일 때만 받는다.
 - 전원 (cfg "fx"가 있는 경로, 2026-11-03 사용자 지시): 배터리로 확인되면 학습 전·학습 중 모두 멈춘다. 전원 상태를 알 수 없으면(Windows 밖 등) 경고만 출력하고 계속한다.
 출력: outputs/submissions/<이름>/{composition.csv, forecast.csv} (검사 통과 시만),
@@ -57,26 +58,30 @@ def fx_cfg(cfg: dict, TR: dict, PR: dict, sites: pd.DataFrame) -> dict:
     "gfs": "G2"이면 그 뒤에 [G2] 검증과 같은 함수로 권역 열을 더 붙인다 (같은 원천 시각).
     "gfs": "G3"이면 G2 열 뒤에 [G3] 검증과 같은 함수로 전운량 열을 더 붙인다 (같은 원천 시각).
     "gfs": "G4"이면 G2 열 뒤에 [G4] 검증과 같은 함수로 GEFS 퍼짐 열을 더 붙인다 (원천 시각 −481분, src/gefs_features.py 문서).
+    "gfs": "G5"이면 G2 열 뒤에 [G5] 검증과 같은 함수로 gefs_kt 열을 더 붙인다 (원천 시각 −478분, src/gefs_features.py 문서).
     "lowdemand": "H"이면 그 뒤에 [H] 검증과 같은 함수로 저수요일 열을 더 붙인다 (src/lowdemand_features.py 문서)."""
     import leakcheck as LC
     from cv3_fx import attach_fx, make_cfg, FX_FEATS
     base = {k: v for k, v in make_cfg({}).items() if k not in ("extra", "extra_src", "extra_kind")}
     gfs, low = cfg.get("gfs"), cfg.get("lowdemand")
-    if (gfs not in (None, "G1", "G2", "G3", "G4") or low not in (None, "H") or (low and gfs != "G2")
+    if (gfs not in (None, "G1", "G2", "G3", "G4", "G5") or low not in (None, "H") or (low and gfs != "G2")
             or cfg != {**base, "fx": "F1", **({"gfs": gfs} if gfs else {}), **({"lowdemand": low} if low else {})}):
-        sys.exit(f"[중단] F1 cfg가 [FX]·[GFS]·[G2]·[G3]·[G4]·[H]와 다름: {cfg}")
+        sys.exit(f"[중단] F1 cfg가 [FX]·[GFS]·[G2]·[G3]·[G4]·[G5]·[H]와 다름: {cfg}")
     tr, te = attach_fx(TR, "train", sites), attach_fx(PR, "test", sites)
     out = make_cfg({k: LC.mx(tr[k], te[k]) for k in FX_FEATS})
     if gfs:
         from gfs_features import add_to_cfg, add_g2_to_cfg, add_g3_to_cfg
         out = add_to_cfg(out, TR, PR)
-        if gfs in ("G2", "G3", "G4"):
+        if gfs in ("G2", "G3", "G4", "G5"):
             out = add_g2_to_cfg(out, TR, PR)
         if gfs == "G3":
             out = add_g3_to_cfg(out, TR, PR)
         if gfs == "G4":
             from gefs_features import add_g4_to_cfg
             out = add_g4_to_cfg(out, TR, PR)
+        if gfs == "G5":
+            from gefs_features import add_g5_to_cfg
+            out = add_g5_to_cfg(out, TR, PR)
     if low:
         from lowdemand_features import add_h_to_cfg
         out = add_h_to_cfg(out, TR, PR)

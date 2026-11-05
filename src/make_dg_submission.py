@@ -18,7 +18,7 @@
       그 줄의 원본 모델 이름·판정·local_S(fold3 검증 S)는 --src 폴더의 생성 기록(submission_log의 "생성만(미제출)" 줄)
       cfg로 정한다: E4 → cv3dg 행, E4 + "target": "cs" → cv3csdg 행, 여기에 "fx": "F1" → cv3fx 행. 기록이 없거나 그 밖의 cfg면 계산 전에 멈춤.
       F1은 새로 계산한 s·t̄가 [DG-final]과 같은지 기존 e4cs5_mirror·e4cs5_mirror_dg 파일로 확인하고, 다르면 만들지 않는다.
-      여기에 "gfs": "G1"도 있으면 cv3gfs 행, "gfs": "G2"면 cv3g2 행, "gfs": "G3"면 cv3g3 행, "gfs": "G4"면 cv3g4 행. s·t̄ 확인은 F1과 같다.
+      여기에 "gfs": "G1"도 있으면 cv3gfs 행, "gfs": "G2"면 cv3g2 행, "gfs": "G3"면 cv3g3 행, "gfs": "G4"면 cv3g4 행, "gfs": "G5"면 cv3g5 행. s·t̄ 확인은 F1과 같다.
       "gfs": "G2"에 "lowdemand": "H"도 있으면 cv3h 행. s·t̄ 확인은 F1과 같다.
       "gfs": "G2"에 "blend": "P2"도 있으면 cv3p2 행 (make_p2_submission이 만든 결합 파일). s·t̄ 확인은 F1과 같다.
       "gfs": "G2"에 "blend": "P1"도 있으면 cv3p1 행 (make_p1_submission이 만든 평균 파일). s·t̄ 확인은 F1과 같다.
@@ -57,7 +57,9 @@ DG_SRC_GFS = {("cs", "F1", "G1"): {"label": "cs+F1+G1", "tier": "G1+DG 리더보
               ("cs", "F1", "G3"): {"label": "cs+F1+G3", "tier": "G3+DG 리더보드 후보(판정 v2, fold2·3, G2+DG 대비)",
                                    "s_log": "cv3g3", "s_row": "cv3g3:G3:{}:fold3", "check_dg": True},
               ("cs", "F1", "G4"): {"label": "cs+F1+G4", "tier": "G4+DG 리더보드 후보(판정 v2, fold2·3, G2+DG 대비)",
-                                   "s_log": "cv3g4", "s_row": "cv3g4:G4:{}:fold3", "check_dg": True}}
+                                   "s_log": "cv3g4", "s_row": "cv3g4:G4:{}:fold3", "check_dg": True},
+              ("cs", "F1", "G5"): {"label": "cs+F1+G5", "tier": "G5+DG 리더보드 후보(판정 v2, fold2·3, G2+DG 대비, 제출 파일은 생성 기준 A ≤ −1.2M일 때만)",
+                                   "s_log": "cv3g5", "s_row": "cv3g5:G5:{}:fold3", "check_dg": True}}
 # cfg "lowdemand"도 있는 원본 ([H]). s·t̄ 확인은 F1과 같다. 판정 문구는 cv3h 기록을 따른다 (차이 없음일 때의 제출 예외 포함)
 DG_SRC_LOW = {("cs", "F1", "G2", "H"): {"label": "cs+F1+G2+H", "tier": "H+DG ([H] 판정 v2, fold2·3, G2+DG 대비, experiment_log memo:저수요일 H 판정)",
                                         "s_log": "cv3h", "s_row": "cv3h:H:{}:fold3", "check_dg": True}}
@@ -127,6 +129,13 @@ def main() -> int:
     if info is None:
         print(f"[중단] {src_name}의 생성 기록(submission_log)이 없거나 DG 판정 기록이 있는 원본(E4, cs)이 아님 → 만들지 않음")
         return 1
+    if info["label"] == "cs+F1+G5":                   # [G5-SUB] 제출 파일 생성 기준(리더보드 후보 + A ≤ −1.2M)을 기록에서 확인하고, 어긋나면 만들지 않는다
+        from cv3_g5 import gate_from_log
+        gate_ok, gate_txt = gate_from_log(pd.read_csv(os.path.join(P.ROOT, "outputs", "experiment_log.csv")))
+        print(f"[G5-SUB] 생성 기준: {gate_txt}")
+        if not gate_ok:
+            print("[중단] [G5-SUB] 생성 기준을 못 넘음 → 만들지 않음")
+            return 1
     sites = pd.read_csv(f"{P.RAW}/sites.csv")
     cap = sites.set_index("site_id").capacity_kw
 

@@ -12,6 +12,9 @@ H(f) = n·A(f) − (n−1)·A(f−1), n = f − b. ts의 시 h는 그 시각에 
 
 [G4] GEFS 퍼짐(gespr, pgrb2sp25, 0.25°)은 다른 파일이다. 자료 생성 시각은 대상일 전날 00 UTC 실행이고, 공개는 늦은 실행을 빼면 전날 15:58 KST 이전이라 −481분을 쓴다 (2026-11-05 전수).
 출처: https://registry.opendata.aws/noaa-gefs/ (로그인 없음). 제품 템플릿은 4.12(파생 종류 2 = 표준편차, 회원 30)이고 나머지 형식은 GFS와 같다. 규칙: CLAUDE.md [G4].
+
+[G5] GEFS 평균(geavg, 같은 폴더 pgrb2sp25)의 DSWRF surface 6시간 평균(ens mean) 줄. 제품 템플릿 4.12(파생 종류 0 = 회원 평균, 회원 30), 층 코드 1, 0.4.192.
+공개는 늦은 실행을 빼면 전날 16:01 KST 이전이라 −478분을 쓴다 (2026-11-05 전수, outputs/geavg_times.csv). 저장 단위가 날마다 1 또는 10 W/m²(D 0 또는 −1)다. 규칙: CLAUDE.md [G5].
 """
 from __future__ import annotations
 import datetime as dt
@@ -43,6 +46,10 @@ GEFS_FS = (24, 30, 36)               # [G4] 6시간 평균 구간 18-24, 24-30, 
 GEFS_LATE_RUNS = frozenset({dt.date(2022, 1, 6), dt.date(2022, 9, 21), dt.date(2022, 10, 19), dt.date(2023, 1, 20), dt.date(2024, 4, 16), dt.date(2024, 4, 17),
                             dt.date(2025, 6, 28), dt.date(2025, 12, 18), dt.date(2025, 12, 19), dt.date(2026, 1, 25)})
 GESPR_IDX_RE = re.compile(r"^(\d+):(\d+):d=(\d{10}):TCDC:entire atmosphere:(\d+)-(\d+) hour ave fcst:ens std dev:?[ \t\r]*$", re.M)
+# [G5] GEFS 평균(geavg, pgrb2sp25)의 지표 하향 단파 복사 6시간 평균 줄. 제품 템플릿 4.12(파생 종류 0 = 회원 평균, 회원 30), 저장 단위는 날마다 1 또는 10 W/m²(D 0 또는 −1)
+GEAVG_IDX_RE = re.compile(r"^(\d+):(\d+):d=(\d{10}):DSWRF:surface:(\d+)-(\d+) hour ave fcst:ens mean:?[ \t\r]*$", re.M)
+GEAVG_MAX = 1400.0                   # W/m². 값 범위 점검의 상한 ([G5] 받기 점검)
+GEAVG_UNITS = {0: 1, -1: 10}         # D → 저장 단위(W/m²). E는 0이어야 한다
 
 
 def run_days() -> list[dt.date]:
@@ -62,6 +69,11 @@ def gefs_run_days() -> list[dt.date]:
 
 def gefs_url(run: dt.date, f: int, base: str = AWS_GEFS) -> str:
     return f"{base}/gefs.{run:%Y%m%d}/00/atmos/pgrb2sp25/gespr.t00z.pgrb2s.0p25.f{f:03d}"
+
+
+def geavg_url(run: dt.date, f: int, base: str = AWS_GEFS) -> str:
+    """[G5] GEFS 평균 파일 주소 (.idx는 뒤에 ".idx"를 붙인다)."""
+    return f"{base}/gefs.{run:%Y%m%d}/00/atmos/pgrb2sp25/geavg.t00z.pgrb2s.0p25.f{f:03d}"
 
 
 def window_start(f: int) -> int:
@@ -112,6 +124,21 @@ def parse_idx_gespr(text: str, run: dt.date, f: int) -> dict:
     nxt = re.compile(r"^\d+(?:\.\d+)?:(\d+):", re.M).search(text, m.end())
     if not nxt:
         raise ValueError(f"{run} f{f:03d}: TCDC가 마지막 줄이라 끝 위치를 알 수 없음")
+    return {"start": int(m.group(2)), "end": int(nxt.group(1)) - 1, "lo": lo, "hi": hi}
+
+
+def parse_idx_geavg(text: str, run: dt.date, f: int) -> dict:
+    """[G5] geavg .idx에서 DSWRF surface 6시간 평균(ens mean) 메시지 하나의 바이트 범위. 정확히 한 줄이 아니거나 구간(f−6~f)·실행이 다르면 ValueError."""
+    found = list(GEAVG_IDX_RE.finditer(text))
+    if len(found) != 1:
+        raise ValueError(f"{run} f{f:03d}: geavg DSWRF 평균 줄 {len(found)}개")
+    m = found[0]
+    lo, hi = int(m.group(4)), int(m.group(5))
+    if m.group(3) != f"{run:%Y%m%d}00" or hi != f or lo != f - 6:
+        raise ValueError(f"{run} f{f:03d}: 평균 구간 {lo}-{hi}, 실행 {m.group(3)}")
+    nxt = re.compile(r"^\d+(?:\.\d+)?:(\d+):", re.M).search(text, m.end())
+    if not nxt:
+        raise ValueError(f"{run} f{f:03d}: DSWRF가 마지막 줄이라 끝 위치를 알 수 없음")
     return {"start": int(m.group(2)), "end": int(nxt.group(1)) - 1, "lo": lo, "hi": hi}
 
 
@@ -238,6 +265,19 @@ def check_meta_gespr(o: dict, run: dt.date, f: int) -> None:
             "ref": (run.year, run.month, run.day, 0), "disc": 0, "cat": 6, "num": 1, "unit": 1, "lo": f - 6, "surface": 10,
             "pdt": 12, "derived": 2, "members": 30, "stat": 0, "len": 6, "E": 0, "D": 0}
     bad = {k: (o[k], v) for k, v in want.items() if o[k] != v}
+    if bad:
+        raise ValueError(f"{run} f{f:03d}: 머리 불일치 {bad}")
+
+
+def check_meta_geavg(o: dict, run: dt.date, f: int) -> None:
+    """[G5] 메시지 머리가 GEFS 평균 DSWRF인지. 0.4.192, 제품 템플릿 4.12, 파생 종류 0, 회원 30, 층 코드 1, 통계 평균, 구간 6시간, E 0, D 0 또는 −1(저장 단위 1·10 W/m²).
+    격자 템플릿 3.0·자료 표현 5.3·비트맵 없음은 decode가 강제한다."""
+    want = {"ni": NI, "nj": NJ, "la1": 90.0, "lo1": 0.0, "la2": -90.0, "lo2": 359.75, "scan": 0,
+            "ref": (run.year, run.month, run.day, 0), "disc": 0, "cat": 4, "num": 192, "unit": 1, "lo": f - 6, "surface": 1,
+            "pdt": 12, "derived": 0, "members": 30, "stat": 0, "len": 6, "E": 0}
+    bad = {k: (o[k], v) for k, v in want.items() if o[k] != v}
+    if o["D"] not in GEAVG_UNITS:
+        bad["D"] = (o["D"], tuple(GEAVG_UNITS))
     if bad:
         raise ValueError(f"{run} f{f:03d}: 머리 불일치 {bad}")
 
