@@ -1,0 +1,8 @@
+Collecting xgboost==3.4.1
+  Downloading xgboost-3.4.1-py3-none-win_amd64.whl.metadata (2.0 kB)
+Requirement already satisfied: numpy in c:\users\administrator\desktop\obic 경진대회\.venv\lib\site-packages (from xgboost==3.4.1) (2.5.3)
+Requirement already satisfied: scipy in c:\users\administrator\desktop\obic 경진대회\.venv\lib\site-packages (from xgboost==3.4.1) (1.18.1)
+Downloading xgboost-3.4.1-py3-none-win_amd64.whl (48.9 MB)
+   ---------------------------------------- 48.9/48.9 MB 16.5 MB/s  0:00:02
+Would install xgboost-3.4.1
+

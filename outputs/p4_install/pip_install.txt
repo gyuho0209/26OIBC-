@@ -1,0 +1,8 @@
+Collecting xgboost==3.4.1 (from -r outputs/p4_install/req_xgboost.txt (line 1))
+  Downloading xgboost-3.4.1-py3-none-win_amd64.whl (48.9 MB)
+     ---------------------------------------- 48.9/48.9 MB 15.5 MB/s  0:00:03
+Installing collected packages: xgboost
+Successfully installed xgboost-3.4.1
+
+[notice] A new release of pip is available: 25.2 -> 26.3
+[notice] To update, run: C:\Users\Administrator\Desktop\OBIC 경진대회\.venv\Scripts\python.exe -m pip install --upgrade pip

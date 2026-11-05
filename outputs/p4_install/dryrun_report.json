@@ -1,0 +1,83 @@
+{
+  "version": "1",
+  "pip_version": "25.2",
+  "install": [
+    {
+      "download_info": {
+        "url": "https://files.pythonhosted.org/packages/2f/3c/925394671f6a1668e2a71886de66e80be694eaf37f615cec74eefaf43107/xgboost-3.4.1-py3-none-win_amd64.whl",
+        "archive_info": {
+          "hash": "sha256=2d30fa513673101f542fdcbd18f30c8f96c064046f798635ac08663e9969f81b",
+          "hashes": {
+            "sha256": "2d30fa513673101f542fdcbd18f30c8f96c064046f798635ac08663e9969f81b"
+          }
+        }
+      },
+      "is_direct": false,
+      "is_yanked": false,
+      "requested": true,
+      "metadata": {
+        "metadata_version": "2.4",
+        "name": "xgboost",
+        "version": "3.4.1",
+        "summary": "XGBoost Python Package",
+        "description": "======================\nXGBoost Python Package\n======================\n\n|PyPI version|\n\nInstallation\n============\n\nFrom `PyPI <https://pypi.python.org/pypi/xgboost>`_\n---------------------------------------------------\n\nFor a stable version, install using ``pip``::\n\n    pip install xgboost\n\n.. |PyPI version| image:: https://badge.fury.io/py/xgboost.svg\n   :target: http://badge.fury.io/py/xgboost\n\nFor building from source, see `build <https://xgboost.readthedocs.io/en/latest/build.html>`_.\n",
+        "description_content_type": "text/x-rst",
+        "author_email": "Hyunsu Cho <chohyu01@cs.washington.edu>, Jiaming Yuan <jm.yuan@outlook.com>",
+        "license_expression": "Apache-2.0",
+        "license_file": [
+          "LICENSE"
+        ],
+        "classifier": [
+          "Development Status :: 5 - Production/Stable",
+          "Operating System :: OS Independent",
+          "Typing :: Typed",
+          "Programming Language :: Python",
+          "Programming Language :: Python :: 3",
+          "Programming Language :: Python :: 3.12",
+          "Programming Language :: Python :: 3.13",
+          "Programming Language :: Python :: 3.14"
+        ],
+        "requires_dist": [
+          "numpy",
+          "scipy",
+          "nvidia-nccl-cu13; platform_system == \"Linux\"",
+          "pandas>=1.2; extra == \"pandas\"",
+          "scikit-learn; extra == \"scikit-learn\"",
+          "dask; extra == \"dask\"",
+          "pandas; extra == \"dask\"",
+          "distributed; extra == \"dask\"",
+          "graphviz; extra == \"plotting\"",
+          "matplotlib; extra == \"plotting\"",
+          "pyspark>=4.0; extra == \"pyspark\"",
+          "scikit-learn; extra == \"pyspark\"",
+          "cloudpickle; extra == \"pyspark\""
+        ],
+        "requires_python": ">=3.12",
+        "project_url": [
+          "documentation, https://xgboost.readthedocs.io/en/stable/",
+          "repository, https://github.com/dmlc/xgboost"
+        ],
+        "provides_extra": [
+          "pandas",
+          "scikit-learn",
+          "dask",
+          "plotting",
+          "pyspark"
+        ]
+      }
+    }
+  ],
+  "environment": {
+    "implementation_name": "cpython",
+    "implementation_version": "3.13.7",
+    "os_name": "nt",
+    "platform_machine": "AMD64",
+    "platform_release": "11",
+    "platform_system": "Windows",
+    "platform_version": "10.0.26200",
+    "python_full_version": "3.13.7",
+    "platform_python_implementation": "CPython",
+    "python_version": "3.13",
+    "sys_platform": "win32"
+  }
+}
