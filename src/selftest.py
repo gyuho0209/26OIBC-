@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "run_all"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "run_all"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -2097,6 +2097,309 @@ def p3_tests(train_src: dict) -> None:
     record("P3: 결측 처리 동작", "통과", nan_min)
 
 
+# ---------------------------------------------------------------- [P4] XGBoost (합성 값, 대회 데이터 학습 없음)
+def p4_tests(train_src: dict) -> None:
+    import ast, importlib.util, json
+    import cv3_p3 as C3
+    import cv3_p4 as X4
+    from cv3_seedsets import SETS
+    smp = P.load_smp_train()
+    cfg = {**E4, "target": "cs"}
+    F, gen, start, end = p3_frames(train_src, cfg)
+    ts = F[17].ts
+    tr_mask = (ts < start).to_numpy()
+    sel = ((ts >= start) & (ts <= end)).to_numpy()
+    PR = {r: F[r][sel].reset_index(drop=True) for r in P.ROUNDS}
+    for r in P.ROUNDS:                               # 야간 행 (태양고도 ≤ 0)은 예측이 0이어야 한다
+        PR[r].loc[PR[r].index[:50], "elev"] = -5.0
+    real_fit = P.fit
+
+    class Stub:
+        def predict(self, X):
+            return np.full(len(X), 0.5)
+
+    def same_as_pipeline():
+        lgb_fit = lambda X, y, w, seed: real_fit(X, y, w, objective="l1", params={"seed": seed}, n_rounds=10)
+        want = P.train_predict({**cfg, "params": {"seed": 7}, "n_rounds": 10}, F, PR, tr_mask, smp)
+        got, *_ = X4.train_predict_xgb({**cfg, "n_rounds": 10}, F, PR, tr_mask, smp, 7, fit_fn=lgb_fit)
+        assert np.array_equal(want, got), f"최대 차이 {np.abs(want - got).max()}"
+        return passed(f"LightGBM을 주입하면 pipeline.train_predict와 값이 정확히 같음, 행 {len(got):,}개")
+    record("P4: 학습 경로가 pipeline.train_predict와 같음", "통과", same_as_pipeline)
+
+    def target_weight():
+        seen = {}
+
+        def stub_fit(X, y, w, seed):
+            seen.update(X=X, y=np.asarray(y), w=np.asarray(w), seed=seed)
+            return Stub()
+        p, m, feats, timer = X4.train_predict_xgb(cfg, F, PR, tr_mask, smp, 11, fit_fn=stub_fit)
+        x = F[17][tr_mask]
+        d = np.maximum(x.ghi_cs.to_numpy(dtype="float64") / 1000.0, P.CS_FLOOR)
+        assert seen["seed"] == 11 and len(seen["y"]) == int(tr_mask.sum()), "시드·학습 행 수"
+        assert np.array_equal(seen["y"], np.clip(x.y.to_numpy() / d, 0.0, P.CS_RATIO_MAX)), "목표 r = clip(y ÷ d, 0, 3)"
+        assert np.array_equal(seen["w"], P.weights(x, "smpkcap", smp) * d), "가중치 SMP × k × 설비용량 × d"
+        assert list(seen["X"].columns) == feats and (seen["X"].dtypes == "float32").all(), "입력 열·dtype"
+        dp = np.maximum(PR[17].ghi_cs.to_numpy(dtype="float64") / 1000.0, P.CS_FLOOR)
+        want = np.where(PR[17].elev.to_numpy() > 0, np.clip(0.5 * dp, 0.0, 1.2), 0.0) * PR[17].cap.to_numpy()
+        assert np.allclose(p, want, atol=1e-9), "예측 clip(p × d, 0, 1.2) × 설비용량, 야간 0"
+        assert timer["fit"] >= 0 and timer["predict"] >= 0 and isinstance(timer["nan_only_pred"], list), "시간·결측 기록"
+        return passed("목표·가중치·입력 float32·클립·야간 0이 cs 경로와 같음")
+    record("P4: 목표·가중치·클립·야간 0", "통과", target_weight)
+
+    def nan_only():
+        feats = P.feats_for(cfg)
+        c = next(f for f in feats if f in PR[17].columns and f in PR[10].columns and f.startswith("wa_"))
+        PRn = {r: PR[r].copy() for r in P.ROUNDS}
+        for r in P.ROUNDS:
+            PRn[r][c] = np.nan
+        *_, timer = X4.train_predict_xgb(cfg, F, PRn, tr_mask, smp, 1, fit_fn=lambda X, y, w, seed: Stub())
+        assert c in timer["nan_only_pred"], f"{c} 못 잡음: {timer['nan_only_pred']}"
+        *_, t0 = X4.train_predict_xgb(cfg, F, PR, tr_mask, smp, 1, fit_fn=lambda X, y, w, seed: Stub())
+        assert c not in t0["nan_only_pred"], "NaN이 없는데 잡힘"
+        return passed(f"학습 행 NaN 0개·예측 행 NaN 있는 열을 셈 (시험 열 {c})")
+    record("P4: 학습 NaN 없고 예측 NaN 있는 열 기록", "통과", nan_only)
+
+    def formula():
+        rng = np.random.default_rng(5)
+        for _ in range(5):                           # 식 = 2/3·P3 오차 + 1/3·X 오차 벡터의 크기 (평균 0인 벡터면 정확히 같음)
+            e1 = rng.normal(size=1000)
+            e1 -= e1.mean()
+            e2 = rng.uniform(0.3, 1.0) * e1 + rng.normal(size=1000) * rng.uniform(0.1, 1.0)
+            e2 -= e2.mean()
+            x, rho = np.linalg.norm(e2) / np.linalg.norm(e1), float(np.corrcoef(e1, e2)[0, 1])
+            want = 1.0 - np.linalg.norm(2 / 3 * e1 + 1 / 3 * e2) / np.linalg.norm(e1)
+            assert abs(X4.expected_reduction(x, rho) - want) < 1e-9, f"x {x}, ρ {rho}"
+        assert abs(X4.expected_reduction(1.0, 1.0)) < 1e-12, "x = 1, ρ = 1이면 이득 0"
+        for x, r in {0.98: 0.988, 1.00: 0.959, 1.02: 0.930, 1.05: 0.889, 1.10: 0.824, 1.20: 0.707}.items():
+            lim = X4.rho_limit(x)
+            assert abs(lim - r) < 0.0006, f"표 x {x}: {lim}"
+            assert X4.screen_pass(X4.expected_dw(x, lim - 0.001)) and not X4.screen_pass(X4.expected_dw(x, lim + 0.001)), f"경계 x {x}"
+        assert X4.rho_limit(0.95) > 1.0, "x 0.95는 어떤 ρ든 통과"
+        assert not X4.screen_pass(-1.2) and X4.screen_pass(-1.2000001) and not X4.screen_pass(-1.19), "경계는 불통과"
+        assert X4.P3_MEAN_M == 129.914 and X4.THRESH_M == -1.2 and abs(1.2 / X4.P3_MEAN_M - 0.009237) < 1e-6, "문턱"
+        return passed("예상 감소율 식이 벡터 계산과 같음, 설계 3장 표, 경계 불통과")
+    record("P4: 예상 감소율과 문턱", "통과", formula)
+
+    def blend_order():
+        S, Co, Xo = np.array([9.0, 0.0, 3.0]), np.array([3.0, 0.0, 0.0]), np.array([0.0, 0.0, 6.0])
+        got = X4.blend3(S, Co, Xo)
+        assert np.array_equal(got, [4.0, 0.0, 3.0]), f"{got}"
+        rng = np.random.default_rng(1)
+        a, b, c = (rng.uniform(0, 10, 40) for _ in range(3))
+        assert np.allclose(X4.blend3(a, b, c), 2 / 3 * C3.blend(a, b) + 1 / 3 * c, atol=1e-12), "P4 = 2/3·P3 + 1/3·X"
+        s_, t, tb = -0.01, np.array([3.0, 3.0, 5.0]), 1.0
+        d1 = X4.dg_apply(got, s_, t, tb)
+        d2 = X4.blend3(X4.dg_apply(S, s_, t, tb), X4.dg_apply(Co, s_, t, tb), X4.dg_apply(Xo, s_, t, tb))
+        assert np.allclose(d1, d2, atol=1e-12), f"순서에 따라 값이 다름 {d1} {d2}"
+        for bad in ((S, Co, np.array([1.0, np.nan, 1.0])), (S, Co, np.array([1.0, 1.0]))):
+            try:
+                X4.blend3(*bad)
+            except ValueError:
+                continue
+            return "다름", "NaN이나 길이 차이가 통과함"
+        g = pd.DataFrame({"group": ["G1", "G2"], "ts": [1, 2], "actual": [1.0, 2.0]})
+        X4.same_rows(g, g.copy())
+        try:
+            X4.same_rows(g, g.assign(actual=[1.0, 2.5]))
+        except SystemExit:
+            return passed("(S + C + X) ÷ 3 = 2/3·P3 + 1/3·X, 결합 뒤 DG와 DG 뒤 결합의 값이 같음, NaN·길이·행 차이는 멈춤")
+        return "다름", "실적이 달라도 통과함"
+    record("P4: 1/3 결합과 DG 순서", "통과", blend_order)
+
+    def fixed():
+        assert X4.N_MODELS == 3, f"{X4.N_MODELS}"
+        with open(os.path.join(P.ROOT, "src", "cv3_p4.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+        bad = [a for a in args if any(k in a for k in ("weight", "ratio", "blend", "depth", "iter", "lr", "seed", "thresh", "eta", "round", "thread", "model"))]
+        assert not bad, f"가중치·설정을 바꾸는 인자 {bad}"
+        return passed("가중치 1/3 고정, 가중치·설정·시드·문턱을 바꾸는 인자 없음")
+    record("P4: 가중치·설정 인자 없음", "통과", fixed)
+
+    def seeds():
+        assert SETS["S1"] == [2024, 31337, 1234] and SETS["S2"] == [11, 99, 777], f"{SETS}"
+        assert (X4.SCREEN_SET, X4.SCREEN_FOLD, X4.SCREEN_SEED) == ("S1", "fold3", 2024), "1단계 칸"
+        assert (X4.TAG, X4.G2_TAG, X4.CB_TAG) == ("E4csF1G2xg", "E4csF1G2", "E4csF1G2cb"), "저장 이름"
+        assert X4.P3_LOGS == [f"cv3p3:P3:{s}:{f}" for s in ("S1", "S2") for f in ("fold2", "fold3")], "기준 로그"
+        return passed("S1·S2 시드, 1단계 칸 fold3·S1·시드 2024, 저장 이름·기준 로그가 설계와 같음")
+    record("P4: 시드 세트와 1단계 칸", "통과", seeds)
+
+    def no_xgboost():
+        had, old = "xgboost" in sys.modules, sys.modules.get("xgboost")
+        sys.modules["xgboost"] = None                # import xgboost가 ImportError를 내게 한다
+        try:
+            X4.load_xgboost()
+        except SystemExit as e:
+            assert "xgboost를 불러올 수 없음" in str(e.code), f"{e.code}"
+            return passed("xgboost가 없으면 안내 문구와 함께 멈춤")
+        finally:
+            if had:
+                sys.modules["xgboost"] = old
+            else:
+                del sys.modules["xgboost"]
+        return "다름", "멈추지 않음"
+    record("P4: xgboost 없으면 명확히 중단", "통과", no_xgboost)
+
+    def reuse():
+        now = X4.meta_now(["a", "b"])
+        assert X4.reuse_problems({**now, "resolved": {}}, now) == [], "같은 설정인데 막힘"
+        for k, bad in (("xgboost", "3.4.0"), ("params", {**X4.XGB_PARAMS, "max_depth": 6}), ("n_rounds", 500), ("n_feats", 3), ("feats_sha", C3.feats_sha(["a", "c"]))):
+            assert X4.reuse_problems({**now, k: bad}, now), f"{k} 차이를 못 잡음"
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "s.json")
+            try:
+                X4.stage2_gate(p)
+            except SystemExit:
+                pass
+            else:
+                return "다름", "1단계 기록 없이 2단계가 시작됨"
+            for j, ok in (({"passed": True, "repro": "같음"}, True), ({"passed": False, "repro": "같음"}, False), ({"passed": True, "repro": "값 다름"}, False)):
+                with open(p, "w", encoding="utf-8") as fh:
+                    json.dump(j, fh)
+                try:
+                    X4.stage2_gate(p)
+                    got = True
+                except SystemExit:
+                    got = False
+                assert got == ok, f"{j}: {got}"
+        assert X4.sub_gate(X4.CAP_TIER, -1.2) and not X4.sub_gate(X4.CAP_TIER, -1.19) and not X4.sub_gate("차이 없음(유지)", -3.0), "[P4-SUB] 기준"
+        return passed("설정·버전·피처가 다르면 재사용 안 함, 문턱 불통과·재현성 실패면 2단계 시작 안 함, [P4-SUB] 기준")
+    record("P4: 재사용·2단계 시작 검사", "통과", reuse)
+
+    def rule_words():
+        with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert X4.rule_text() in text, f"문구 없음: {X4.rule_text()}"
+        assert X4.RULE_KEY_SCREEN in text and X4.RULE_KEY in text, "규칙 머리"
+        assert X4.XGB_PARAMS == dict(objective="reg:absoluteerror", tree_method="hist", max_depth=8, eta=0.06, subsample=0.8, colsample_bytree=0.8, nthread=8), "설정값"
+        assert X4.N_ROUNDS == 600 and X4.PINS == {"xgboost": "3.4.1"}, "반복 수·버전"
+        with open(os.path.join(P.ROOT, "requirements.txt"), encoding="utf-8") as fh:
+            req = dict(l.split("#")[0].strip().split("==") for l in fh if "==" in l.split("#")[0])
+        ok = {**req, "xgboost": "3.4.1"}
+        X4.check_versions(get=lambda k: ok[k])
+        for fake in ({**ok, "xgboost": "3.4.0"}, {**ok, "numpy": "0.0"}):
+            try:
+                X4.check_versions(get=lambda k: fake[k])
+            except SystemExit:
+                continue
+            return "다름", "버전이 달라도 통과함"
+        with tempfile.TemporaryDirectory() as td:
+            rp = os.path.join(td, "req.txt")
+            with open(rp, "w", encoding="utf-8") as fh:
+                fh.write("".join(f"{k}=={v}\n" for k, v in ok.items()))
+            try:
+                X4.check_versions(get=lambda k: ok[k], req_path=rp)
+            except SystemExit:
+                return passed("설정값이 CLAUDE.md [P4-SCREEN] 문구와 같고, 버전이 다르거나 requirements.txt가 바뀌면 멈춤")
+        return "다름", "requirements.txt에 xgboost가 있어도 통과함"
+    record("P4: XGBoost 설정이 규칙 문구와 같음", "통과", rule_words)
+
+    def untouched():
+        boom = RuntimeError("시험")
+
+        def bad_fit(X, y, w, seed):
+            raise boom
+        try:
+            X4.train_predict_xgb(cfg, F, PR, tr_mask, smp, 1, fit_fn=bad_fit)
+        except RuntimeError:
+            pass
+        assert P.fit is real_fit, "fit이 복구되지 않음"
+        for name in ("pipeline.py", "train_final.py", "cv3.py", "run_all.py", "gfs_features.py", "cv3_fx.py", "make_dg_submission.py",
+                     "make_p3_submission.py", "cv3_p3.py", "diag_p3_threads.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            for n in ast.walk(tree):
+                mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                bad = [m for m in mods if m.split(".")[0] in ("xgboost", "cv3_p4")]
+                assert not bad, f"{name}가 {bad}를 불러옴"
+        with open(os.path.join(P.ROOT, "requirements.txt"), encoding="utf-8") as fh:
+            pins = dict(l.split("#")[0].strip().split("==") for l in fh if "==" in l.split("#")[0])
+        assert len(pins) == 20 and "xgboost" not in pins, f"requirements.txt가 바뀜 {len(pins)}개"
+        with open(os.path.join(P.ROOT, "src", "cv3_p4.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        top = [m for n in tree.body for m in ([x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else [])]
+        assert "xgboost" not in top, "cv3_p4가 파일 맨 위에서 xgboost를 불러옴"
+        return passed("학습 뒤(오류 포함) fit 복구, 제출 경로·P3 모듈이 xgboost·cv3_p4를 불러오지 않음, requirements.txt 20개 그대로")
+    record("P4: 기존 경로 불변", "통과", untouched)
+
+    def network():
+        bad = []
+        with open(os.path.join(P.ROOT, "src", "cv3_p4.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        for n in ast.walk(tree):
+            mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+            bad += [m for m in mods if m.split(".")[0] in ("http", "urllib", "socket", "requests", "ssl", "ftplib", "aiohttp")]
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and "smp.csv" in n.value:
+                bad.append(n.value)
+        return ("다름", str(bad)) if bad else passed("네트워크 import 없음, 평가 구간 smp.csv 경로 없음")
+    record("P4: 네트워크·평가 구간 SMP 읽기 없음", "통과", network)
+
+    def mid_size():
+        t = pd.Series(pd.DatetimeIndex(["2024-07-01 10:00", "2024-07-01 11:00", "2024-07-01 13:00", "2024-07-01 15:00", "2024-07-01 16:00"], tz="Asia/Seoul"))
+        g = np.array([1e6, 10.0, 20.0, 30.0, -1e6])
+        got = X4.size_mid(g + 2.0, g, t)
+        assert abs(got - 2.0 / 20.0) < 1e-12, f"{got}"
+        return passed("ts 시 11~15만 쓰고, 예측 차이 크기가 정의와 같음")
+    record("P4: 한낮 차이 크기", "통과", mid_size)
+
+    if importlib.util.find_spec("xgboost") is None:
+        record("P4: 실제 XGBoost 학습 (합성)", "통과", lambda: passed("xgboost 없음, 건너뜀 (제출 경로 환경). 실험 사전 확인은 버전 검사에서 멈춘다"))
+        return
+
+    def real_xgb():
+        short = lambda X, y, w, seed: X4.xgb_fit(X, y, w, seed, n_rounds=20, progress=False)
+        va, m, feats, timer, n = X4.run_seed(cfg, 2024, F, gen, start, end, smp, fit_fn=short)
+        assert list(va.columns) == ["site_id", "ts", "energy", "kwh_2024"], f"저장 열 {list(va.columns)}"
+        assert n == int(tr_mask.sum()) and len(va) == int(sel.sum()), f"행 {n}, {len(va)}"
+        assert not va.kwh_2024.isna().any() and (va.kwh_2024 >= 0).all(), "예측 NaN·음수"
+        v2, *_ = X4.run_seed(cfg, 2024, F, gen, start, end, smp, fit_fn=short)
+        assert np.array_equal(va.kwh_2024.to_numpy(), v2.kwh_2024.to_numpy()), "같은 시드 2회의 값이 다름"
+        v3, *_ = X4.run_seed(cfg, 31337, F, gen, start, end, smp, fit_fn=short)
+        assert not np.array_equal(va.kwh_2024.to_numpy(), v3.kwh_31337.to_numpy()), "시드가 값을 바꾸지 않음"
+        loud = lambda X, y, w, seed: X4.xgb_fit(X, y, w, seed, n_rounds=20, progress=True)
+        v4, *_ = X4.run_seed(cfg, 2024, F, gen, start, end, smp, fit_fn=loud)
+        assert np.array_equal(va.kwh_2024.to_numpy(), v4.kwh_2024.to_numpy()), "진행 출력 콜백이 값을 바꿈"
+        bad = X4.resolved_problems(X4.model_params(m), {**X4.XGB_RESOLVED, "n_rounds": 20, "seed": 2024})
+        assert not bad, f"설정 {bad}"
+        t = X4.gain_table(m, feats)
+        assert len(t) == len(feats) and abs(t.share.sum() - 100.0) < 1e-6 and t["rank"].min() == 1, "중요도 표"
+        return passed(f"입력 {len(feats)}열로 학습·저장 형식, 같은 시드 2회 값 같음, 시드가 값을 바꿈, 진행 출력은 값에 영향 없음, 설정 기본값, 중요도 표")
+    record("P4: 실제 XGBoost 학습 (합성)", "통과", real_xgb)
+
+    def resolved():
+        try:
+            msg = X4.check_settings()
+        except SystemExit as e:
+            return "실패", str(e.code)
+        assert X4.resolved_problems({k: str(v) for k, v in X4.XGB_RESOLVED.items()}) == [], "자기 자신과 비교"
+        bad = X4.resolved_problems({**{k: str(v) for k, v in X4.XGB_RESOLVED.items()}, "grow_policy": "lossguide", "min_child_weight": "2"})
+        assert len(bad) == 2, f"{bad}"
+        return passed(f"기본값으로 두는 항목까지 규칙과 같음: {msg}")
+    record("P4: XGBoost 기본값 확인", "통과", resolved)
+
+    def nan_dir():
+        import lightgbm as lgb
+        rng = np.random.default_rng(0)
+        n = 4000
+        Xa = rng.normal(size=(n, 3)).astype("float32")
+        y = 2.0 * (Xa[:, 0] > 0) + 0.3 * Xa[:, 1] + rng.normal(scale=0.1, size=n)
+        w = rng.uniform(1e3, 3e4, size=n)
+        cols = ["a", "b", "c"]
+        probe = pd.DataFrame(np.array([[np.nan, 0, 0], [0, 0, 0], [-1, 0, 0], [1, 0, 0]], dtype="float32"), columns=cols)
+        Xm = Xa.copy()
+        miss = rng.random(n) < 0.3
+        Xm[miss, 0] = np.nan
+        ym = np.where(miss, 2.0 + 0.3 * Xa[:, 1], y)
+        pa = X4.xgb_fit(pd.DataFrame(Xm, columns=cols), ym, w, 1, n_rounds=50, progress=False).predict(probe)
+        assert pa[0] > 1.5 and pa[2] < 0.5, f"학습에 NaN 있음: NaN을 큰 쪽으로 보내지 않음 {pa}"
+        pb = X4.xgb_fit(pd.DataFrame(Xa, columns=cols), y, w, 1, n_rounds=50, progress=False).predict(probe)
+        lb = lgb.train(dict(objective="l1", verbose=-1, seed=1, num_leaves=31, min_data_in_leaf=20, learning_rate=0.06), lgb.Dataset(Xa, y, weight=w), 50).predict(probe.to_numpy())
+        assert abs(lb[0] - lb[1]) < 1e-12, f"LightGBM: 학습에 없던 NaN이 0과 같지 않음 {lb}"
+        assert abs(pb[0] - pb[1]) > 0.5 and abs(pb[0] - pb[3]) < 0.2, f"XGBoost: 학습에 없던 NaN이 기본 방향(합성 데이터에서 오른쪽)이 아님 {pb}"
+        return passed(f"학습에 NaN 있음: 방향 학습(NaN {pa[0]:.3f}). 학습에 NaN 없음: XGBoost는 기본 방향(NaN {pb[0]:.3f} ≈ x=+1 {pb[3]:.3f}), LightGBM은 0으로 바꿈(NaN {lb[0]:.3f} = x=0 {lb[1]:.3f}) (설계 2장)")
+    record("P4: 결측 처리 동작", "통과", nan_dir)
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -2149,6 +2452,8 @@ def main() -> int:
     gfs_tests()
     print("== P3 CatBoost ==", flush=True)
     p3_tests(train_src)
+    print("== P4 XGBoost ==", flush=True)
+    p4_tests(train_src)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)
