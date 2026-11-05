@@ -22,6 +22,7 @@
       "gfs": "G2"에 "lowdemand": "H"도 있으면 cv3h 행. s·t̄ 확인은 F1과 같다.
       "gfs": "G2"에 "blend": "P2"도 있으면 cv3p2 행 (make_p2_submission이 만든 결합 파일). s·t̄ 확인은 F1과 같다.
       "gfs": "G2"에 "blend": "P1"도 있으면 cv3p1 행 (make_p1_submission이 만든 평균 파일). s·t̄ 확인은 F1과 같다.
+      "gfs": "G2"에 "blend": "P3"도 있으면 cv3p3 행 (make_p3_submission이 만든 결합 파일). s·t̄ 확인은 F1과 같다. [P3-SUB] 생성 기준은 make_p3_submission·check_fx_sub가 확인한다.
 """
 from __future__ import annotations
 import argparse, csv, datetime, hashlib, json, os, subprocess, sys
@@ -67,7 +68,9 @@ DG_SRC_LOW = {("cs", "F1", "G2", "H"): {"label": "cs+F1+G2+H", "tier": "H+DG ([H
 DG_SRC_BLEND = {("cs", "F1", "G2", "P2"): {"label": "cs+F1+G2 묶음 결합", "tier": "P2+DG 리더보드 후보(판정 v2, fold2·3, G2+DG 대비)",
                                            "s_log": "cv3p2", "s_row": "cv3p2:P2:{}:fold3", "check_dg": True},
                 ("cs", "F1", "G2", "P1"): {"label": "G2·G3·G4·H 저장 예측 앙상블", "tier": "P1+DG 리더보드 후보(판정 v2, fold2·3, G2+DG 대비)",
-                                           "s_log": "cv3p1", "s_row": "cv3p1:P1:{}:fold3", "check_dg": True}}
+                                           "s_log": "cv3p1", "s_row": "cv3p1:P1:{}:fold3", "check_dg": True},
+                ("cs", "F1", "G2", "P3"): {"label": "cs+F1+G2 CatBoost 결합", "tier": "P3+DG 리더보드 후보(판정 v2, fold2·3, G2+DG 대비, 제출 파일은 생성 기준 A ≤ −1.2M일 때만)",
+                                           "s_log": "cv3p3", "s_row": "cv3p3:P3:{}:fold3", "check_dg": True}}
 DG_CHECK_TOL = 1e-6                                   # kWh. 기존 cs+DG 파일을 다시 만들었을 때 허용하는 최대 절대 차이
 
 

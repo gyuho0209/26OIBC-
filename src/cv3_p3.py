@@ -173,6 +173,22 @@ def sub_gate(final: str, a_m: float) -> bool:
     return final == CAP_TIER and a_m <= SUB_A_MAX
 
 
+def gate_from_log(log: pd.DataFrame) -> tuple[bool, str]:
+    """experiment_log의 P3 판정 기록으로 [P3-SUB] 생성 기준을 확인한다. 반환 (통과 여부, 설명). 기록이 없으면 통과 아님."""
+    memo = log.loc[log.experiment == MEMO, "change"]
+    if memo.empty:
+        return False, f"{MEMO} 행 없음"
+    W = pd.to_numeric(log.set_index("experiment").val_W, errors="coerce")
+    names = [(f"cv3p3:P3:{s}:{f}", f"cv3g2:G2:{s}:{f}") for s in RUN_SETS for f in JUDGE]
+    miss = [n for pair in names for n in pair if n not in W.index]
+    if miss:
+        return False, f"로그 행 없음 {miss}"
+    a_m = float(np.mean([W[c] - W[b] for c, b in names])) / M_
+    m = re.search(r"최종 ([^.]+?)\.", str(memo.iloc[-1]))
+    final = m.group(1) if m else "(판정 문구 없음)"
+    return sub_gate(final, a_m), f"최종 {final}, A {a_m:+.3f}M, 기준: {CAP_TIER} + A ≤ {SUB_A_MAX}M"
+
+
 def g2_mean_w(log: pd.DataFrame) -> float:
     """G2 4칸 평균 W (백만 원, 로그). 규칙의 131.899M과 소수 셋째 자리까지 같아야 한다."""
     v = []

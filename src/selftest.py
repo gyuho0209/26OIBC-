@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -1886,6 +1886,97 @@ def p3_tests(train_src: dict) -> None:
         assert abs(got - 1.0 / np.mean([11.0, 19.0, 33.0])) < 1e-12, f"{got}"
         return passed("ts 시 11~15만 쓰고, 오차 상관·예측 차이 크기가 정의와 같음")
     record("P3: 한낮 상관·차이 크기", "통과", mid_stats)
+
+    # ---- [P3-SUB] 제출 경로 (합성 값, 학습 없음)
+    import make_p3_submission as M3
+    import make_dg_submission as MD
+    import check_fx_sub as CF
+    import diag_fx_gap as DF
+
+    def sub_links():
+        e = MD.DG_SRC_BLEND[("cs", "F1", "G2", "P3")]
+        assert e["s_row"] == "cv3p3:P3:{}:fold3" and e["s_log"] == "cv3p3" and e["check_dg"], f"DG 원본 {e}"
+        assert CF.PRESETS["P3"] == ("[P3-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True) and CF.REPRO_KEY["P3"][0] == "make_p3_submission", "제출 조건"
+        d = DF.PRESETS["P3"]
+        assert d["blend_cb"] and d["cand_tag"] == C.TAG and d["base_tag"] == C.BASE_TAG and d["cand_sub"] == "e4csfxgrc5_mirror_dg" and d["base_sub"] == "e4csfxgr5_mirror_dg", "차이 크기 점검"
+        assert d["cand_log"].format("S1") == "cv3p3:P3:S1:fold3" and d["base_log"].format("S1") == "cv3g2:G2:S1:fold3", "로그 행"
+        assert not any(DF.PRESETS[k].get("blend_cb") for k in DF.PRESETS if k != "P3"), "기존 항목에 표시가 들어감"
+        assert M3.SRC_SHA256 == "6D58DBACF8D0F6D907FE8A18158678E783D20377539BF79368259B999CFACC0D" and CF.P3_SRC_SHA256 == M3.SRC_SHA256, "입력 해시"
+        assert M3.SEEDS == [7, 42, 123, 2024, 31337] and M3.DST == "e4csfxgrc5_mirror" and M3.SRC == "e4csfxgr5_mirror" and CF.P3_MADE == M3.DST and CF.P3_SRC == M3.SRC, "시드·이름"
+        return passed("DG 원본·제출 조건·차이 크기 점검이 P3로 연결됨, 입력 해시와 시드 5개·이름 고정")
+    record("P3 제출: 경로 연결", "통과", sub_links)
+
+    def sub_group():
+        ts3 = pd.DatetimeIndex(["2025-06-01 05:00", "2025-06-01 12:00"], tz="Asia/Seoul").as_unit("us")
+        base = pd.DataFrame({"site_id": ["PV1", "PV2", "PV3"] * 2, "ts": ts3.repeat(3)})
+        comp = pd.Series({"PV1": "G2", "PV2": "G1", "PV3": "G2"})
+        seeds = np.vstack([np.arange(1.0, 7.0) + d for d in (-2.0, -1.0, 0.0, 1.0, 50.0)])
+        kwh = np.median(seeds, axis=0)
+        assert np.array_equal(kwh, np.arange(1.0, 7.0)), f"중앙값 {kwh}"
+        got = M3.group_forecast(base, kwh, comp)
+        assert got.group.tolist() == ["G1", "G1", "G2", "G2"] and got.forecast_kwh.tolist() == [2.0, 5.0, 4.0, 10.0], f"{got.to_dict()}"
+        assert got.ts.tolist() == ["2025-06-01 05:00:00+09:00", "2025-06-01 12:00:00+09:00"] * 2, f"{got.ts.tolist()}"
+        return passed("시드 5개의 발전소별 중앙값 → 묶음 합, 정렬과 시각 문자열이 train_final과 같음")
+    record("P3 제출: 묶음 합과 시각 형식", "통과", sub_group)
+
+    def sub_blend():
+        fc = pd.DataFrame({"group": ["G1", "G1"], "ts": ["a", "b"], "forecast_kwh": [0.0, 10.0]})
+        cb = pd.DataFrame({"group": ["G1", "G1"], "ts": ["b", "a"], "forecast_kwh": [20.0, 0.0]})
+        out = M3.blend_forecast(fc, cb)
+        assert out.forecast_kwh.tolist() == [0.0, 15.0] and out.ts.tolist() == ["a", "b"], f"{out.to_dict()}"
+        for name, bad in (("행 빠짐", cb.iloc[:1]), ("키 겹침", pd.concat([cb, cb])), ("키 다름", cb.assign(ts=["x", "a"]))):
+            try:
+                M3.blend_forecast(fc, bad)
+            except (AssertionError, ValueError, pd.errors.MergeError):
+                continue
+            return "다름", f"{name}: 통과함"
+        return passed("키로 맞춰 0.5·S + 0.5·C, 행 순서 유지, 행 빠짐·키 겹침·키 다름은 멈춤")
+    record("P3 제출: 결합", "통과", sub_blend)
+
+    def sub_gate():
+        def mk(dw, final, memo=True, drop=None):
+            rows = []
+            for s in ("S1", "S2"):
+                for f in ("fold2", "fold3"):
+                    rows += [{"experiment": f"cv3g2:G2:{s}:{f}", "val_W": 1e8, "change": "x"}, {"experiment": f"cv3p3:P3:{s}:{f}", "val_W": 1e8 + dw * 1e6, "change": "x"}]
+            if memo:
+                rows.append({"experiment": C.MEMO, "val_W": "NA", "change": f"판정 v2 fold2·3 → {final}, 최종 {final}. A 값"})
+            d = pd.DataFrame(rows)
+            return d if drop is None else d[d.experiment != drop]
+        cand = "리더보드 후보"
+        assert C.gate_from_log(mk(-1.985, cand))[0] and C.gate_from_log(mk(-1.2, cand))[0], "기준을 넘는데 막힘"
+        for name, d in (("A 부족", mk(-1.19, cand)), ("판정 차이 없음", mk(-3.0, "차이 없음(유지)")), ("판정 기각", mk(-3.0, "기각")), ("기록 없음", mk(-3.0, cand, memo=False)), ("행 없음", mk(-3.0, cand, drop="cv3p3:P3:S1:fold3"))):
+            assert not C.gate_from_log(d)[0], f"{name}인데 통과"
+        return passed("리더보드 후보 + A ≤ −1.2M만 통과, 기록이 없거나 A가 모자라면 불통과")
+    record("P3 제출: 생성 기준", "통과", sub_gate)
+
+    def sub_doc():
+        assert CF.p3_doc_missing("AAA\n" + CF.P1_APPENDIX + "\nBBB", {"a": "AAA", "b": "BBB", "c": None}) == ["b", "c"], "본문·부록 구분"
+        real = CF.p3_doc_needs(lambda p: "H" * 64)
+        wheels = [k for k in real if k.startswith("휠 ")]
+        vers = [k for k in real if k.startswith("버전 ")]
+        assert len(wheels) == 11 and len(vers) == 11, f"{len(wheels)}, {len(vers)}"
+        assert real["버전 catboost"] == "catboost==1.2.10" and real["휠 catboost"] == "5ede858e634d6d0f521bf6dd6fad9374f23d37049ee48e0779ccd2a372632cb1", "catboost 값"
+        assert real["CatBoost 설정 문구"] == C.rule_text() and real["입력 G2 해시"] == M3.SRC_SHA256 and real["e4csfxgrc5_mirror 해시"] == "H" * 64, "설정·해시"
+        assert CF.p3_doc_missing("\n".join(real.values()), real) == [], "다 있는데 없다고 함"
+        return passed("REPRODUCE 본문에서만 찾고, 패키지 11개 버전·휠 해시, 설정 문구, 입력·DG 전 파일 해시를 요구")
+    record("P3 제출: REPRODUCE 요구 항목", "통과", sub_doc)
+
+    def sub_files():
+        assert M3.precheck_files("__없는_이름__", False) is None, "없는 이름인데 막힘"
+        assert M3.precheck_files("e4ens5_mirror", False) is not None, "있는 폴더를 덮어쓰려 함"
+        with open(os.path.join(P.ROOT, "src", "make_p3_submission.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+        assert not [x for x in args if any(k in x for k in ("weight", "ratio", "blend", "depth", "iter", "lr", "seed", "thresh"))], f"비율·설정 인자 {args}"
+        bad = []
+        for n in ast.walk(tree):
+            mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+            bad += [m for m in mods if m.split(".")[0] in ("http", "urllib", "socket", "requests", "ssl", "ftplib", "aiohttp", "catboost")]
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and "smp.csv" in n.value:
+                bad.append(n.value)
+        return ("다름", str(bad)) if bad else passed("덮어쓰지 않음, 비율·설정 인자 없음, 네트워크·평가 구간 SMP 없음, catboost는 cv3_p3 안에서만 불러옴")
+    record("P3 제출: 덮어쓰기·인자·경로", "통과", sub_files)
 
     if importlib.util.find_spec("catboost") is None:
         record("P3: 실제 CatBoost 학습 (합성)", "통과", lambda: passed("catboost 없음, 건너뜀 (제출 경로 환경). 실험 사전 확인은 버전 검사에서 멈춘다"))

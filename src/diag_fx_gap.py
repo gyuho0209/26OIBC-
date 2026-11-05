@@ -11,6 +11,7 @@
     python src/diag_fx_gap.py --preset G5 [--log] [--cand-sub <폴더>]   # G5+DG vs G2+DG. [G5-SUB] 생성 기준을 기록에서 확인하고 못 넘으면 멈춘다
     python src/diag_fx_gap.py --preset P2 [--log] [--cand-sub <폴더>]   # P2+DG vs G2+DG. fold3 후보는 cv3_p2.bundle_w_p2로 계산한다
     python src/diag_fx_gap.py --preset P1 [--log] [--cand-sub <폴더>]   # P1+DG vs G2+DG. fold3 후보는 cv3_p1.bundle_w_p1로 계산한다
+    python src/diag_fx_gap.py --preset P3 [--log] [--cand-sub <폴더>]   # P3+DG vs G2+DG. fold3 후보는 cv3_p3.bundle_w_p3로 계산한다
 
 값 = 묶음·시각별 |후보 예측 − 기준 예측|의 평균 ÷ 예측 평균.
   (1) fold3 검증 예측, 시드 세트 S1·S2 (세트 안 시드 3개의 발전소별 중앙값, mirror, fold3 학습 구간의 s·t̄)
@@ -72,6 +73,9 @@ PRESETS = {
     "P1": {"cand_tag": "E4csF1G2", "base_tag": "E4csF1G2", "cand_sub": "e4csfxgra5_mirror_dg", "base_sub": "e4csfxgr5_mirror_dg", "ensemble": True,
            "cand_log": "cv3p1:P1:{}:" + FOLD, "base_log": "cv3g2:G2:{}:" + FOLD, "cand_label": "P1+DG", "base_label": "G2+DG",
            "memo": "memo:P1 제출 전 점검", "rule": "규칙: [P1-SUB] 2026-11-05 09:10 고정, 결과 확인 전", "next": "P1"},
+    "P3": {"cand_tag": "E4csF1G2cb", "base_tag": "E4csF1G2", "cand_sub": "e4csfxgrc5_mirror_dg", "base_sub": "e4csfxgr5_mirror_dg", "blend_cb": True,
+           "cand_log": "cv3p3:P3:{}:" + FOLD, "base_log": "cv3g2:G2:{}:" + FOLD, "cand_label": "P3+DG", "base_label": "G2+DG",
+           "memo": "memo:P3 제출 전 점검", "rule": "규칙: [P3-SUB] 2026-11-05 19:56 고정", "next": "P3"},
 }
 
 
@@ -122,7 +126,7 @@ def main() -> int:
         sys.exit(f"[중단] {f1_name} 해시가 생성 기록과 다름: {sha[f1_name][:16]}")
     if a.preset == "G2" and not sha[base_sub].startswith(G1_SHA_PREFIX):
         sys.exit(f"[중단] {base_sub} 해시가 생성 기록과 다름: {sha[base_sub][:16]}")
-    if a.preset in ("H", "G3", "G4", "G5", "P2", "P1") and not sha[base_sub].startswith(G2_SHA_PREFIX):
+    if a.preset in ("H", "G3", "G4", "G5", "P2", "P1", "P3") and not sha[base_sub].startswith(G2_SHA_PREFIX):
         sys.exit(f"[중단] {base_sub} 해시가 생성 기록과 다름: {sha[base_sub][:16]}")
     c1, c2 = (pd.read_csv(os.path.join(SUB, n, "composition.csv")) for n in (cand_sub, base_sub))
     if not c1.equals(c2):
@@ -153,7 +157,10 @@ def main() -> int:
     par = dg_params(sites, cap)
     T1, REF, W_c, W_b = {}, {}, {}, {}
     for st in RUN_SETS:
-        if c.get("ensemble"):                         # [P1] 후보는 저장 예측 4개의 평균이다
+        if c.get("blend_cb"):                         # [P3] 후보는 G2 저장 예측과 CatBoost 저장 예측의 결합이다
+            from cv3_p3 import bundle_w_p3
+            gf, ff, rf, _, _ = bundle_w_p3(st, FOLD, par, mirror, cap, smp, smp_df)
+        elif c.get("ensemble"):                       # [P1] 후보는 저장 예측 4개의 평균이다
             from cv3_p1 import bundle_w_p1
             gf, ff, rf, _ = bundle_w_p1(st, FOLD, par, mirror, cap, smp, smp_df)
         elif c.get("blend"):                          # [P2] 후보는 저장 예측에 묶음 모델을 결합한 값이다
