@@ -1,4 +1,4 @@
-"""[FX-SUB]·[GFS-SUB]·[G2-SUB]·[H-SUB]·[G3-SUB] 제출 조건 검사 (읽기 전용, 파일을 쓰지 않는다). 규칙: CLAUDE.md [FX-SUB] (2026-11-02 19:53 고정), [GFS-SUB] (2026-11-03 13:55 고정), [G2-SUB] (2026-11-03 19:34 고정), [H-SUB] (2026-11-04 05:32 고정), [G3-SUB] (2026-11-04 20:47 고정), [G4-SUB] (2026-11-05 01:13 고정), [P2-SUB] (2026-11-05 04:06 고정).
+"""[FX-SUB]·[GFS-SUB]·[G2-SUB]·[H-SUB]·[G3-SUB] 제출 조건 검사 (읽기 전용, 파일을 쓰지 않는다). 규칙: CLAUDE.md [FX-SUB] (2026-11-02 19:53 고정), [GFS-SUB] (2026-11-03 13:55 고정), [G2-SUB] (2026-11-03 19:34 고정), [H-SUB] (2026-11-04 05:32 고정), [G3-SUB] (2026-11-04 20:47 고정), [G4-SUB] (2026-11-05 01:13 고정), [P2-SUB] (2026-11-05 04:06 고정), [P1-SUB] (2026-11-05 09:10 고정).
 
     python src/check_fx_sub.py e4csfx5_mirror_dg                  # outputs/submissions/<이름>, F1 조건
     python src/check_fx_sub.py e4csfxg5_mirror_dg --preset G1     # G1 조건
@@ -7,6 +7,7 @@
     python src/check_fx_sub.py e4csfxgv5_mirror_dg --preset G3    # G3 조건
     python src/check_fx_sub.py e4csfxgs5_mirror_dg --preset G4    # G4 조건
     python src/check_fx_sub.py e4csfxgrb5_mirror_dg --preset P2   # P2 조건
+    python src/check_fx_sub.py e4csfxgra5_mirror_dg --preset P1   # P1 조건
     python src/check_fx_sub.py <폴더 경로> [--preset G1]           # 시험용
 
 조건 (모두 만족해야 제출한다. 하나라도 어긋나면 제출하지 않고 원인을 찾는다):
@@ -17,6 +18,9 @@
   5) ts 21~5시 예측 합계 0
   6) (G1·G2·H·G3·G4) 차이 크기 점검 통과: src/diag_fx_gap.py --preset <G1|G2|H|G3|G4> 종료 코드 0 (평가 구간 ÷ fold3 = 0.5~2배)
   7) (G2·H·G3·G4) REPRODUCE 커밋: HEAD의 docs/REPRODUCE.md에 이 forecast.csv의 SHA256과 새 열 이름(G2 권역 열, H lowdemand_kt, G3 gfs_tcdc_yeongnam, G4 gefs_tcdc_spr)이 있다. G3·G4는 새 manifest.csv SHA256도 있어야 한다 (git show로 읽음, 작업 트리 파일은 보지 않음)
+     (P1) 위 문자열을 문서 본문("## 부록: 제출하지 않은 실험" 앞)에서만 찾는다. forecast 해시, make_p1_submission, G3·G4·H 열 이름, 새 manifest 해시 2개, 입력 4개 해시가 모두 있어야 한다
+  8) (P1) experiment_log의 판정이 [P1-SUB] 생성 기준(리더보드 후보 + A ≤ −1.2M)을 넘음
+  9) (P1) 입력 e4csfxgr5_mirror/forecast.csv 해시가 기록과 같고, 입력 4개의 구성과 (group, ts) 행이 같음
 종료 코드: 0 = 모두 통과, 1 = 하나라도 실패, 2 = 입력 오류.
 """
 from __future__ import annotations
@@ -28,10 +32,14 @@ SUB = os.path.join(ROOT, "outputs", "submissions")
 PRESETS = {"F1": ("[FX-SUB]", "e4cs5_mirror_dg", 60578.6, False), "G1": ("[GFS-SUB]", "e4csfx5_mirror_dg", 60540.4, True),
            "G2": ("[G2-SUB]", "e4csfxg5_mirror_dg", 60245.9, True), "H": ("[H-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True),
            "G3": ("[G3-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True), "G4": ("[G4-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True),
-           "P2": ("[P2-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True)}
+           "P2": ("[P2-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True), "P1": ("[P1-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True)}
 REPRO_KEY = {"G2": ("gfs_kt_yeongnam", "권역 열 이름"), "H": ("lowdemand_kt", "저수요일 열 이름"), "G3": ("gfs_tcdc_yeongnam", "권역 전운량 열 이름"), "G4": ("gefs_tcdc_spr", "퍼짐 열 이름"),
-             "P2": ("make_p2_submission", "P2 절차")}     # 7번: HEAD의 REPRODUCE에 있어야 하는 문자열
+             "P2": ("make_p2_submission", "P2 절차"), "P1": ("make_p1_submission", "P1 절차")}     # 7번: HEAD의 REPRODUCE에 있어야 하는 문자열
 REPRO_MANIFEST = {"G3": os.path.join(ROOT, "data", "external", "gfs_vars", "manifest.csv"), "G4": os.path.join(ROOT, "data", "external", "gefs_spr", "manifest.csv")}     # 7번: 이 파일의 SHA256도 HEAD의 REPRODUCE에 있어야 한다
+P1_APPENDIX = "## 부록: 제출하지 않은 실험"                    # 7번 (P1): 이 제목 앞의 본문에서만 찾는다
+P1_BODY_KEYS = ("gfs_tcdc_yeongnam", "gefs_tcdc_spr", "lowdemand_kt")     # 7번 (P1): G3·G4·H 정의가 본문에 있는지
+P1_INPUTS = ("e4csfxgr5_mirror", "e4csfxgv5_mirror", "e4csfxgs5_mirror", "e4csfxgrh5_mirror")     # 7·9번 (P1)
+P1_SRC_SHA256 = "6D58DBACF8D0F6D907FE8A18158678E783D20377539BF79368259B999CFACC0D"     # 9번 (P1)
 TOL = 0.03
 PEAK_HOURS = (11, 12, 13, 14)
 NIGHT_HOURS = (21, 22, 23, 0, 1, 2, 3, 4, 5)
@@ -92,13 +100,36 @@ def main() -> int:
         r7 = subprocess.run(["git", "-C", ROOT, "show", "HEAD:docs/REPRODUCE.md"], capture_output=True)
         doc = r7.stdout.decode("utf-8", errors="replace") if r7.returncode == 0 else ""
         extra_ok, extra_txt = True, ""
-        if a.preset in REPRO_MANIFEST:
+        if a.preset == "P1":
+            doc = doc.split(P1_APPENDIX)[0]
+            file_sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest().upper() if os.path.exists(p) else None
+            need = {**{k: k for k in P1_BODY_KEYS},
+                    **{f"manifest {x}": file_sha(REPRO_MANIFEST[x]) for x in ("G3", "G4")},
+                    **{n: file_sha(os.path.join(SUB, n, "forecast.csv")) for n in P1_INPUTS}}
+            miss = [k for k, v in need.items() if v is None or v not in doc]
+            extra_ok = not miss
+            extra_txt = f", 본문에 없는 항목 {miss if miss else '없음'}"
+        elif a.preset in REPRO_MANIFEST:
             mp = REPRO_MANIFEST[a.preset]
             msha = hashlib.sha256(open(mp, "rb").read()).hexdigest().upper() if os.path.exists(mp) else None
             extra_ok = msha is not None and msha in doc
             extra_txt = f", 새 manifest 해시 {'있음' if extra_ok else '없음'}"
         res.append((f"7) REPRODUCE 커밋 (HEAD에 forecast 해시·{what})", sha in doc and key in doc and extra_ok,
                     f"forecast {sha[:16]}, 해시 {'있음' if sha in doc else '없음'}, {what} {'있음' if key in doc else '없음'}{extra_txt}"))
+    if a.preset == "P1":
+        from cv3_p1 import gate_from_log, MODELS                # 이 preset에서만 필요한 무거운 import
+        gate_ok, gate_txt = gate_from_log(pd.read_csv(os.path.join(ROOT, "outputs", "experiment_log.csv")))
+        res.append(("8) [P1-SUB] 생성 기준 (리더보드 후보 + A ≤ −1.2M)", gate_ok, gate_txt))
+        paths = {n: os.path.join(SUB, n) for n in P1_INPUTS}
+        have = all(os.path.exists(os.path.join(p, f"{k}.csv")) for p in paths.values() for k in ("forecast", "composition"))
+        same, src_ok = False, False
+        if have and len(MODELS) == len(P1_INPUTS):
+            fr = [pd.read_csv(os.path.join(p, "forecast.csv"), dtype={"ts": str})[["group", "ts"]] for p in paths.values()]
+            cp = [pd.read_csv(os.path.join(p, "composition.csv")) for p in paths.values()]
+            same = all(fr[0].equals(x) for x in fr) and all(cp[0].equals(x) for x in cp)
+            with open(os.path.join(paths[P1_INPUTS[0]], "forecast.csv"), "rb") as fh:
+                src_ok = hashlib.sha256(fh.read()).hexdigest().upper() == P1_SRC_SHA256
+        res.append(("9) 입력 4개 구성·행 같음, G2 입력 해시 일치", same and src_ok, f"입력 파일 {'있음' if have else '없음'}, 구성·행 {'같음' if same else '다름'}, G2 해시 {'일치' if src_ok else '다름'}"))
 
     print(f"{label} {d}")
     print("  묶음별 연간 합계 (MWh): " + ", ".join(f"{g} {v / 1000:,.1f}" for g, v in h.sum().items()))

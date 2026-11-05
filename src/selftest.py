@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -1262,6 +1262,153 @@ def gfs_tests() -> None:
                 bad.append(n.value)
         return ("다름", str(bad)) if bad else passed("네트워크 import 없음, 평가 구간 smp.csv 경로 없음")
     record("P2: 네트워크·평가 구간 SMP 읽기 없음", "통과", p2_path)
+
+    # ---- [P1] 저장 예측 앙상블 (합성 값, 학습 없음)
+    import json
+    import cv3_p1 as C1
+    import make_p1_submission as M1
+
+    def p1_mean():
+        xs = [np.array([4.0, 0.0, 8.0]), np.array([8.0, 0.0, 8.0]), np.array([0.0, 4.0, 8.0]), np.array([4.0, 0.0, 8.0])]
+        got = C1.ensemble(xs)
+        assert np.array_equal(got, [4.0, 1.0, 8.0]), f"{got}"
+        s_, t, tb = -0.01, np.array([3.0, 5.0, 0.5]), 1.0
+        a = CP.dg_apply(got, s_, t, tb)
+        b = C1.ensemble([CP.dg_apply(x, s_, t, tb) for x in xs])
+        assert np.allclose(a, b, atol=1e-12), f"순서에 따라 값이 다름 {a} {b}"
+        for bad in (xs[:3], xs + [xs[0]], [xs[0], xs[1], xs[2], np.array([1.0, np.nan, 2.0])], [xs[0], xs[1], xs[2], np.array([1.0])]):
+            try:
+                C1.ensemble(bad)
+            except ValueError:
+                continue
+            return "다름", f"잘못된 입력이 통과함 ({len(bad)}개)"
+        return passed("네 모델 평균, 평균 뒤 DG와 DG 뒤 평균의 값이 같고, 모델 수·길이·NaN이 어긋나면 멈춤")
+    record("P1: 평균과 DG 순서", "통과", p1_mean)
+
+    def p1_bound():
+        rng = np.random.default_rng(0)
+        a, wt = rng.uniform(0, 50, 200), rng.uniform(0, 5, 200)
+        xs = [np.clip(a + rng.normal(0, 8, 200), 0, None) for _ in C1.MODELS]
+        ws = [float((wt * np.abs(x - a)).sum()) for x in xs]
+        w1 = float((wt * np.abs(C1.ensemble(xs) - a)).sum())
+        eff = C1.check_bound(w1, ws)
+        assert eff > 0 and abs(eff - (np.mean(ws) - w1)) < 1e-9, f"{eff}"
+        assert abs(C1.check_bound(5.0, [5.0, 5.0, 5.0, 5.0])) < 1e-12, "모두 같으면 분산 효과 0"
+        try:
+            C1.check_bound(np.mean(ws) + 1.0, ws)
+        except AssertionError:
+            return passed(f"P1 W ≤ 네 모델 W 평균 (합성 분산 효과 {eff:,.1f}), 어긋나면 멈춤")
+        return "다름", "상한을 넘어도 통과함"
+    record("P1: 상한 부등식", "통과", p1_bound)
+
+    def p1_fixed():
+        assert C1.WEIGHT == 0.25 and C1.MODELS == ("G2", "G3", "G4", "H") and C1.BASE == "G2", f"{C1.WEIGHT} {C1.MODELS}"
+        assert C1.TAGS == {"G2": "E4csF1G2", "G3": "E4csF1G3", "G4": "E4csF1G4", "H": "E4csF1G2H"}, f"{C1.TAGS}"
+        assert C1.LOGS == {"G2": "cv3g2:G2", "G3": "cv3g3:G3", "G4": "cv3g4:G4", "H": "cv3h:H"}, f"{C1.LOGS}"
+        for name in ("cv3_p1.py", "make_p1_submission.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+            assert not [a for a in args if "weight" in a or "ratio" in a or "model" in a or "blend" in a], f"{name}: 구성 인자 {args}"
+        return passed("가중치 1/4, 모델 네 개, 저장 태그·로그 접두사 고정, 바꾸는 인자 없음")
+    record("P1: 가중치와 모델 고정", "통과", p1_fixed)
+
+    def p1_rows():
+        ts = pd.DatetimeIndex(["2025-06-01 11:00", "2025-06-01 12:00"], tz="Asia/Seoul").as_unit("us")
+        g = pd.DataFrame({"group": ["G1", "G1"], "ts": ts, "actual": [1.0, 2.0]})
+        ok = dict.fromkeys(C1.MODELS, g)
+        C1.same_rows(ok)
+        cases = {"행": {**ok, "H": g.assign(ts=ts[::-1])}, "실적": {**ok, "G4": g.assign(actual=[1.0, 3.0])}, "구성": {m: g for m in C1.MODELS[:3]}}
+        for name, fr in cases.items():
+            try:
+                C1.same_rows(fr)
+            except AssertionError:
+                continue
+            return "다름", f"{name}이 달라도 통과함"
+        fc = pd.DataFrame({"group": ["G1", "G1"], "ts": ["a", "b"], "forecast_kwh": [0.0, 8.0]})
+        fr = dict.fromkeys(C1.MODELS, fc)
+        out = M1.average_forecasts({**fr, "H": fc.assign(forecast_kwh=[4.0, 0.0])})
+        assert out.forecast_kwh.tolist() == [1.0, 6.0] and out.ts.tolist() == ["a", "b"], f"{out.to_dict()}"
+        for name, bad in (("행", {**fr, "G3": fc.assign(ts=["b", "a"])}), ("열", {**fr, "G4": fc.rename(columns={"forecast_kwh": "x"})}), ("구성", {m: fc for m in C1.MODELS[:3]})):
+            try:
+                M1.average_forecasts(bad)
+            except AssertionError:
+                continue
+            return "다름", f"제출 파일: {name}이 달라도 통과함"
+        return passed("묶음 행·실적·모델 구성이 어긋나면 멈춤, 제출 파일 평균도 같은 계산")
+    record("P1: 행 불일치 시 멈춤", "통과", p1_rows)
+
+    def p1_gate():
+        assert C1.SUB_A_MAX == -1.2, f"{C1.SUB_A_MAX}"
+        cand, keep = "리더보드 후보", "차이 없음(유지)"
+        assert C1.sub_gate(cand, -1.2) and C1.sub_gate(cand, -3.0), "기준 안쪽이 막힘"
+        assert not C1.sub_gate(cand, -1.19) and not C1.sub_gate(keep, -3.0), "기준 밖이 통과함"
+        def lg(w_cand, final):
+            rows = [{"experiment": f"cv3p1:P1:{s}:{f}", "change": "x", "val_W": w_cand} for s in ("S1", "S2") for f in ("fold2", "fold3")]
+            rows += [{"experiment": f"cv3g2:G2:{s}:{f}", "change": "x", "val_W": 100e6} for s in ("S1", "S2") for f in ("fold2", "fold3")]
+            rows.append({"experiment": C1.MEMO, "change": f"판정 v2 fold2·3 → {final}, 최종 {final}. A 값", "val_W": "NA"})
+            return pd.DataFrame(rows)
+        assert C1.gate_from_log(lg(98.5e6, cand))[0], "A −1.5, 후보인데 막힘"
+        assert not C1.gate_from_log(lg(99.5e6, cand))[0], "A −0.5인데 통과"
+        assert not C1.gate_from_log(lg(98.5e6, keep))[0], "차이 없음인데 통과"
+        assert not C1.gate_from_log(pd.DataFrame(columns=["experiment", "change", "val_W"]))[0], "기록 없음인데 통과"
+        return passed("리더보드 후보 + A ≤ −1.2M만 통과, 경계 −1.2 통과·−1.19 막힘, 기록이 없으면 막힘")
+    record("P1: 제출 파일 생성 기준", "통과", p1_gate)
+
+    def p1_pairs():
+        a = np.arange(1.0, 7.0)
+        err = {"G2": a, "G3": 2 * a, "G4": -a, "H": a + np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])}
+        fc = {"G2": a, "G3": a + 1.0, "G4": a, "H": a}
+        mask = np.array([True] * 5 + [False])
+        corr, size = C1.pair_stats(err, fc, mask, 2.0)
+        assert len(corr) == 6 and len(size) == 6, f"{len(corr)}"
+        assert abs(corr[("G2", "G3")] - 1) < 1e-12 and abs(corr[("G2", "G4")] + 1) < 1e-12, f"{corr}"
+        assert abs(size[("G2", "G3")] - 0.5) < 1e-12 and size[("G2", "G4")] == 0.0, f"{size}"
+        return passed("6쌍, 한낮 행만 쓰고 상관과 차이 크기 계산이 손 계산과 같음")
+    record("P1: 모델 쌍별 참고 출력", "통과", p1_pairs)
+
+    def p1_links():
+        assert MD.DG_SRC_BLEND[("cs", "F1", "G2", "P1")]["s_row"] == "cv3p1:P1:{}:fold3", "DG 원본"
+        assert CF.PRESETS["P1"] == ("[P1-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True) and CF.REPRO_KEY["P1"][0] == "make_p1_submission", "제출 조건"
+        assert CF.P1_INPUTS == tuple(M1.INPUTS[m] for m in C1.MODELS) and CF.P1_SRC_SHA256 == M1.SRC_SHA256, "제출 조건의 입력"
+        assert set(CF.REPRO_MANIFEST) >= {"G3", "G4"} and "P1" not in CF.REPRO_MANIFEST, "manifest 경로"
+        d = DF.PRESETS["P1"]
+        assert d["ensemble"] and not d.get("blend") and d["cand_sub"] == "e4csfxgra5_mirror_dg" and d["base_sub"] == "e4csfxgr5_mirror_dg" and d["cand_log"].startswith("cv3p1:P1:"), "차이 크기 점검"
+        assert not DF.PRESETS["P2"].get("ensemble"), "P2에 평균 표시가 들어감"
+        assert M1.SRC_SHA256 == "6D58DBACF8D0F6D907FE8A18158678E783D20377539BF79368259B999CFACC0D" and M1.SEEDS == [7, 42, 123, 2024, 31337] and M1.DST == "e4csfxgra5_mirror", "제출 파일 고정값"
+        assert M1.INPUTS == {"G2": "e4csfxgr5_mirror", "G3": "e4csfxgv5_mirror", "G4": "e4csfxgs5_mirror", "H": "e4csfxgrh5_mirror"}, "입력 이름"
+        for m, name in M1.CONFIGS.items():
+            with open(os.path.join(P.ROOT, "config", name), encoding="utf-8") as fh:
+                got = json.load(fh)["cfg"]
+            assert got.get("gfs") == {"G2": "G2", "G3": "G3", "G4": "G4", "H": "G2"}[m] and got.get("lowdemand") == ("H" if m == "H" else None), f"{name}: {got}"
+        return passed("DG 원본·제출 조건·차이 크기 점검이 P1로 연결됨, 입력 이름·설정 파일·해시·시드 고정")
+    record("P1: 제출 경로 연결", "통과", p1_links)
+
+    def p1_made():
+        cfg = {"gfs": "G3"}
+        def row(c, seeds="[7, 42, 123, 2024, 31337]", res="통과"):
+            return {"file": f"outputs/submissions/{M1.INPUTS['G3']}/", "method": f"x | cfg={json.dumps(c)} | y | 시드 {seeds} 중앙값 | 생성만(미제출)", "local_S": "NA", "check": res}
+        assert M1.check_made(pd.DataFrame([row(cfg)]), "G3", cfg) is None, "정상 기록이 막힘"
+        for name, r in (("cfg", row({"gfs": "G2"})), ("시드", row(cfg, seeds="[7, 42, 123]")), ("통과", row(cfg, res="실패"))):
+            if M1.check_made(pd.DataFrame([r]), "G3", cfg) is None:
+                return "다름", f"{name}이 달라도 통과함"
+        if M1.check_made(pd.DataFrame(columns=["file", "method", "local_S", "check"]), "G3", cfg) is None:
+            return "다름", "기록이 없어도 통과함"
+        return passed("입력의 생성 기록에서 cfg·시드 5개·통과를 확인, 어긋나거나 없으면 멈춤")
+    record("P1: 입력 생성 기록 확인", "통과", p1_made)
+
+    def p1_path():
+        bad = []
+        for name in ("cv3_p1.py", "make_p1_submission.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            for n in ast.walk(tree):
+                mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                bad += [m for m in mods if m.split(".")[0] in ("http", "urllib", "socket", "requests", "ssl", "ftplib", "aiohttp")]
+                if isinstance(n, ast.Constant) and isinstance(n.value, str) and "smp.csv" in n.value:
+                    bad.append(n.value)
+        return ("다름", str(bad)) if bad else passed("네트워크 import 없음, 평가 구간 smp.csv 경로 없음")
+    record("P1: 네트워크·평가 구간 SMP 읽기 없음", "통과", p1_path)
 
 
 # ---------------------------------------------------------------- 학습 가중치
