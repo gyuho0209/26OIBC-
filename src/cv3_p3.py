@@ -812,7 +812,11 @@ def report(par, mirror, cap, smp, smp_df, log, write_log: bool, cand_tag: str = 
         t = pd.read_csv(TIMES, encoding="utf-8-sig")
         print("\n=== (참고) 학습 시간 ===\n" + t.to_string(index=False))
         print(f"학습+예측 합 {fmt(t.t_sec.sum())}, 전체 합 {fmt(t.wall_sec.sum())}")
-    print("\n=== (참고) CatBoost 단독 + DG ===")
+    print("\n=== (참고) CatBoost 단독 + DG, 4칸 ===")
+    orows = [{"세트": s, "fold": f, "CatBoost+DG W (원)": f"{ONLY[(s, f)]:,.0f}", "G2+DG W (원)": f"{W[('base', s, f)]:,.0f}",
+              "ΔW (원)": f"{ONLY[(s, f)] - W[('base', s, f)]:+,.0f}", "ΔW ÷ 기준 %": f"{(ONLY[(s, f)] - W[('base', s, f)]) / W[('base', s, f)] * 100:+.3f}",
+              "x": f"{ONLY[(s, f)] / W[('base', s, f)]:.4f}", "한낮 오차 상관": f"{CORR[(s, f)]:.4f}", "분산 효과 (백만 원)": f"{SPREAD[(s, f)] / M_:+.3f}"} for f in JUDGE for s in RUN_SETS]
+    print(pd.DataFrame(orows).to_string(index=False))
     only = {f: float(np.mean([ONLY[(s, f)] - W[("base", s, f)] for s in RUN_SETS])) / M_ for f in JUDGE}
     print("G2+DG 대비 ΔW (두 세트 평균, 백만 원): " + ", ".join(f"{f} {v:+.3f}" for f, v in only.items()) + f" | 평균 {np.mean(list(only.values())):+.3f}")
     corr_v = float(np.mean(list(CORR.values())))

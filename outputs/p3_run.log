@@ -1,0 +1,499 @@
+[단계 완료] 권역 표: 겹침 없음, 점 수 합 257, 시·도청 소재지 17곳 일치
+[단계 완료] 규칙·권역 표 확인: 피처 163개, 비율 0.5, 시드 S1 [2024, 31337, 1234]·S2 [11, 99, 777], CatBoost 설정이 규칙 문구와 같음
+[단계 완료] 버전: catboost 1.2.10, numpy 2.5.3, pandas 3.0.6, lightgbm 4.7.0
+[단계 완료] CatBoost 설정 확인 (기본값 포함): loss_function=MAE, leaf_estimation_method=Exact, depth=8, iterations=1200, learning_rate=0.06, bootstrap_type=Bernoulli, subsample=0.8, rsm=0.8, thread_count=8, grow_policy=SymmetricTree, nan_mode=Min, l2_leaf_reg=3, border_count=254, task_type=CPU
+[단계 완료] 전원: 전원 연결
+  자체 테스트 실행 (src/selftest.py)
+[단계 완료] selftest: 일치 154/154
+[단계 완료] 기준 G2+DG W = 로그 cv3g2 4개 (1원 이내), 4칸 평균 131.899M, 시드 하나 계산 코드도 같은 값
+[단계 완료] 저장본: GFS manifest SHA256 일치
+[단계 완료] 학습 프레임 준비 0분 38초
+[단계 완료] E4 시드 42 fold1 재현: 57.140587M, 로그와 차이 +0.000원 (0분 24초)
+[단계 완료] G2 열 생성·결측 위치 확인 (학습·평가 프레임) 0분 31초
+[단계 완료] 누출 검사 통과: 입력 163개, 외부 열 원천 시각 -665분 (기준 −420)
+[A] 원천 종류별 피처 수 (피처 163개, 여러 종류인 피처는 종류마다 셈)
+  forecast_A          56
+  forecast_B         121
+  site_static          9
+  calendar             9
+  solar_calc          13 [규정 확인 필요]
+  train_stat           0
+  external_gfs        12
+  external_gefs        0
+  holiday              0
+  actual_energy        0 (금지)
+  observed_weather     0 (금지)
+  smp                  0 (금지)
+  종류 조합별:
+     84  forecast_B
+     35  forecast_A+forecast_B
+     20  forecast_A
+      7  external_gfs+solar_calc
+      5  external_gfs
+      4  site_static+calendar+solar_calc
+      3  calendar
+      3  site_static
+      1  forecast_A+forecast_B+site_static+calendar+solar_calc
+      1  forecast_B+site_static+calendar+solar_calc
+  [규정 확인 필요] solar_calc 사용 피처 13개: ['elev', 'azim', 'cosz', 'ghi_cs', 'ghi_cs_clr_a', 'ghi_cs_clr_b', 'gfs_kt', 'gfs_kt_sudo', 'gfs_kt_gangwon', 'gfs_kt_chungcheong', 'gfs_kt_honam', 'gfs_kt_yeongnam', 'gfs_kt_jeju']
+  정적 검사: 통과
+[B] 동적 검사: 학습 2,186,599행, 평가 2,216,280행 (예측값 쓰는 태양고도>0 1,112,516행)
+  외부 자료 열 12개: 같은 시각 같은 값 검사 통과
+  보고서 저장: outputs\p3_availability_report.csv (163행)
+  상태: OK 163, 실패 0, 경고만 0 / 163개
+[OK] 평가 구간 동적 검사 (G2 설정)
+[단계 완료] 평가 구간 동적 검사 통과: 실패 없음, 경고 없음
+  학습 시작: S1 fold3 시드 2024 (first) | 20:42:07 | 전원 연결
+0:	learn: 0.2786247	total: 220ms	remaining: 4m 23s
+100:	learn: 0.1439139	total: 26.7s	remaining: 4m 50s
+200:	learn: 0.1389153	total: 53.1s	remaining: 4m 23s
+300:	learn: 0.1326379	total: 1m 20s	remaining: 4m
+400:	learn: 0.1210548	total: 1m 49s	remaining: 3m 37s
+500:	learn: 0.1141055	total: 2m 19s	remaining: 3m 13s
+600:	learn: 0.1095689	total: 2m 47s	remaining: 2m 47s
+700:	learn: 0.1054578	total: 3m 15s	remaining: 2m 19s
+800:	learn: 0.1026068	total: 3m 42s	remaining: 1m 50s
+900:	learn: 0.1003662	total: 4m 8s	remaining: 1m 22s
+1000:	learn: 0.0979808	total: 4m 35s	remaining: 54.7s
+1100:	learn: 0.0961456	total: 5m 1s	remaining: 27.1s
+1199:	learn: 0.0944014	total: 5m 27s	remaining: 0us
+[단계 완료] S1 fold3 시드 2024 (first) 저장: 학습+예측 5분 29초 (학습 5분 29초, 예측 0분 00초), 전체 5분 31초, 학습 1,104,047행, 전원 전원 연결→전원 연결
+
+[T1] 329.4초 (5분 29초), 기준 2400초 → 3시드 모드 (시간으로만 분기)
+
+  학습 시작: S1 fold3 시드 2024 (repeat) | 20:47:38 | 전원 연결
+0:	learn: 0.2786247	total: 213ms	remaining: 4m 15s
+100:	learn: 0.1439139	total: 25s	remaining: 4m 32s
+200:	learn: 0.1389153	total: 49s	remaining: 4m 3s
+300:	learn: 0.1326379	total: 1m 13s	remaining: 3m 39s
+400:	learn: 0.1210548	total: 1m 39s	remaining: 3m 17s
+500:	learn: 0.1141055	total: 2m 5s	remaining: 2m 54s
+600:	learn: 0.1095689	total: 2m 30s	remaining: 2m 30s
+700:	learn: 0.1054578	total: 2m 57s	remaining: 2m 6s
+800:	learn: 0.1026068	total: 3m 23s	remaining: 1m 41s
+900:	learn: 0.1003662	total: 3m 51s	remaining: 1m 16s
+1000:	learn: 0.0979808	total: 4m 17s	remaining: 51.2s
+1100:	learn: 0.0961456	total: 4m 41s	remaining: 25.3s
+1199:	learn: 0.0944014	total: 5m 5s	remaining: 0us
+[단계 완료] S1 fold3 시드 2024 (repeat) 저장: 학습+예측 5분 08초 (학습 5분 07초, 예측 0분 00초), 전체 5분 09초, 학습 1,104,047행, 전원 전원 연결→전원 연결
+[재현성] 같음: 값 배열 SHA256 18b6a515cebb87bc / 18b6a515cebb87bc, 파일 SHA256 9dea16e9a85b93ab / 9dea16e9a85b93ab
+[단계 완료] 재현성 확인: 같음
+  학습 시작: S1 fold3 시드 31337 (screen) | 20:52:48 | 전원 연결
+0:	learn: 0.2767157	total: 215ms	remaining: 4m 17s
+100:	learn: 0.1430193	total: 24.5s	remaining: 4m 26s
+200:	learn: 0.1379411	total: 49s	remaining: 4m 3s
+300:	learn: 0.1318744	total: 1m 13s	remaining: 3m 38s
+400:	learn: 0.1212284	total: 1m 37s	remaining: 3m 14s
+500:	learn: 0.1144071	total: 2m 1s	remaining: 2m 49s
+600:	learn: 0.1097054	total: 2m 24s	remaining: 2m 24s
+700:	learn: 0.1057481	total: 2m 48s	remaining: 1m 59s
+800:	learn: 0.1026105	total: 3m 11s	remaining: 1m 35s
+900:	learn: 0.1000951	total: 3m 37s	remaining: 1m 12s
+1000:	learn: 0.0979856	total: 4m 2s	remaining: 48.1s
+1100:	learn: 0.0961202	total: 4m 29s	remaining: 24.2s
+1199:	learn: 0.0945203	total: 4m 55s	remaining: 0us
+[단계 완료] S1 fold3 시드 31337 (screen) 저장: 학습+예측 4분 57초 (학습 4분 57초, 예측 0분 00초), 전체 4분 59초, 학습 1,104,047행, 전원 전원 연결→전원 연결
+  학습 시작: S1 fold3 시드 1234 (screen) | 20:57:48 | 전원 연결
+0:	learn: 0.2781856	total: 253ms	remaining: 5m 3s
+100:	learn: 0.1439508	total: 26s	remaining: 4m 43s
+200:	learn: 0.1386975	total: 53s	remaining: 4m 23s
+300:	learn: 0.1319833	total: 1m 18s	remaining: 3m 55s
+400:	learn: 0.1207830	total: 1m 46s	remaining: 3m 32s
+500:	learn: 0.1143258	total: 2m 14s	remaining: 3m 7s
+600:	learn: 0.1096423	total: 2m 40s	remaining: 2m 39s
+700:	learn: 0.1062626	total: 3m 5s	remaining: 2m 12s
+800:	learn: 0.1034998	total: 3m 31s	remaining: 1m 45s
+900:	learn: 0.1008381	total: 3m 56s	remaining: 1m 18s
+1000:	learn: 0.0987630	total: 4m 21s	remaining: 51.9s
+1100:	learn: 0.0967399	total: 4m 48s	remaining: 25.9s
+1199:	learn: 0.0950515	total: 5m 15s	remaining: 0us
+[단계 완료] S1 fold3 시드 1234 (screen) 저장: 학습+예측 5분 17초 (학습 5분 16초, 예측 0분 00초), 전체 5분 19초, 학습 1,104,047행, 전원 전원 연결→전원 연결
+[단계 완료] S1 fold3 세트 파일 저장: 시드 [2024, 31337, 1234]
+
+=== [P3-SCREEN] 1단계 결과 (3시드 모드, fold3·S1) ===
+T1 = 329.4초 (5분 29초), 기준 2400초
+재현성: 같음 (값 배열 SHA256 18b6a515cebb87bc / 18b6a515cebb87bc, 파일 SHA256 9dea16e9a85b93ab / 9dea16e9a85b93ab)
+W_cb (CatBoost DG 뒤) = 166,495,357원, W_G2 (G2 DG 뒤) = 170,729,820원, ΔW = -4,234,463원
+x = W_cb ÷ W_G2 = 0.9752
+ρ (ts 11~15 오차 상관) = 0.9647
+예상 감소율 = 1 − √((1 + x² + 2ρx) ÷ 4) = +2.1160%
+예상 ΔW = −감소율 × 131.899M = -2.791M | 문턱 -1.2M (경계는 불통과) → 통과
+
+--- 참고 (판정에 안 씀) ---
+ts 11~15 예측 차이 크기 |차이| 평균 ÷ G2+DG 평균 = 2.664%
+시간대별 W:
+시간대(ts 시) CatBoost W (백만 원) G2 W (백만 원)     ΔW
+  밤(20~6)             0.349       0.333 +0.016
+ 아침(7~10)            14.319      14.966 -0.648
+한낮(11~15)           136.634     139.708 -3.073
+오후(16~19)            15.193      15.723 -0.530
+CatBoost 중요도 상위 10: lat 4.32%, gfs_kt_yeongnam 4.08%, cap 3.76%, gfs_kt_chungcheong 3.47%, gfs_kt 3.37%, wa_humidity_r10 3.35%, gfs_kt_gangwon 3.20%, lon 3.05%, gfs_kt_sudo 2.85%, wa_cloud_fleet_r10 2.59%
+식 검산: P1(4모델, ρ 0.991) 예상 -0.45M, 실제 −0.446M | P2(2모델, ρ 0.90, x 1.108) 예상 +3.61M, 실제 +1.786M
+학습 시간:
+        finished_at  seed    run  train_rows  fit_sec  predict_sec  t_sec  wall_sec power_start power_end
+2026-11-05 20:47:38  2024  first     1104047    329.2          0.3  329.4     331.1       전원 연결     전원 연결
+2026-11-05 20:52:48  2024 repeat     1104047    307.7          0.3  308.0     309.9       전원 연결     전원 연결
+2026-11-05 20:57:48 31337 screen     1104047    297.5          0.3  297.8     299.7       전원 연결     전원 연결
+2026-11-05 21:03:07  1234 screen     1104047    317.0          0.4  317.3     319.2       전원 연결     전원 연결
+
+C:\Users\Administrator\Desktop\OBIC 경진대회\outputs/p3_screen.json 저장
+[P3-SCREEN] 문턱 통과: 2단계는 사용자 승인 뒤에만 시작한다
+(experiment_log 기록 안 함)
+[단계 완료] 1단계 보고
+
+=== [P3-SCREEN] 1단계 결과 (3시드 모드, fold3·S1) ===
+T1 = 329.4초 (5분 29초), 기준 2400초
+재현성: 같음 (값 배열 SHA256 18b6a515cebb87bc / 18b6a515cebb87bc, 파일 SHA256 9dea16e9a85b93ab / 9dea16e9a85b93ab)
+W_cb (CatBoost DG 뒤) = 166,495,357원, W_G2 (G2 DG 뒤) = 170,729,820원, ΔW = -4,234,463원
+x = W_cb ÷ W_G2 = 0.9752
+ρ (ts 11~15 오차 상관) = 0.9647
+예상 감소율 = 1 − √((1 + x² + 2ρx) ÷ 4) = +2.1160%
+예상 ΔW = −감소율 × 131.899M = -2.791M | 문턱 -1.2M (경계는 불통과) → 통과
+
+--- 참고 (판정에 안 씀) ---
+ts 11~15 예측 차이 크기 |차이| 평균 ÷ G2+DG 평균 = 2.664%
+시간대별 W:
+시간대(ts 시) CatBoost W (백만 원) G2 W (백만 원)     ΔW
+  밤(20~6)             0.349       0.333 +0.016
+ 아침(7~10)            14.319      14.966 -0.648
+한낮(11~15)           136.634     139.708 -3.073
+오후(16~19)            15.193      15.723 -0.530
+CatBoost 중요도 상위 10: lat 4.32%, gfs_kt_yeongnam 4.08%, cap 3.76%, gfs_kt_chungcheong 3.47%, gfs_kt 3.37%, wa_humidity_r10 3.35%, gfs_kt_gangwon 3.20%, lon 3.05%, gfs_kt_sudo 2.85%, wa_cloud_fleet_r10 2.59%
+식 검산: P1(4모델, ρ 0.991) 예상 -0.45M, 실제 −0.446M | P2(2모델, ρ 0.90, x 1.108) 예상 +3.61M, 실제 +1.786M
+학습 시간:
+        finished_at  seed    run  train_rows  fit_sec  predict_sec  t_sec  wall_sec power_start power_end
+2026-11-05 20:47:38  2024  first     1104047    329.2          0.3  329.4     331.1       전원 연결     전원 연결
+2026-11-05 20:52:48  2024 repeat     1104047    307.7          0.3  308.0     309.9       전원 연결     전원 연결
+2026-11-05 20:57:48 31337 screen     1104047    297.5          0.3  297.8     299.7       전원 연결     전원 연결
+2026-11-05 21:03:07  1234 screen     1104047    317.0          0.4  317.3     319.2       전원 연결     전원 연결
+
+C:\Users\Administrator\Desktop\OBIC 경진대회\outputs/p3_screen.json 저장
+[P3-SCREEN] 문턱 통과: 2단계는 사용자 승인 뒤에만 시작한다
+experiment_log에 memo:CatBoost P3 선별 판정 추가
+[단계 완료] 1단계 보고
+[단계 완료] 권역 표: 겹침 없음, 점 수 합 257, 시·도청 소재지 17곳 일치
+[단계 완료] 규칙·권역 표 확인: 피처 163개, 비율 0.5, 시드 S1 [2024, 31337, 1234]·S2 [11, 99, 777], CatBoost 설정이 규칙 문구와 같음
+[단계 완료] 버전: catboost 1.2.10, numpy 2.5.3, pandas 3.0.6, lightgbm 4.7.0
+[단계 완료] CatBoost 설정 확인 (기본값 포함): loss_function=MAE, leaf_estimation_method=Exact, depth=8, iterations=1200, learning_rate=0.06, bootstrap_type=Bernoulli, subsample=0.8, rsm=0.8, thread_count=8, grow_policy=SymmetricTree, nan_mode=Min, l2_leaf_reg=3, border_count=254, task_type=CPU
+[단계 완료] 전원: 전원 연결
+  자체 테스트 실행 (src/selftest.py)
+[단계 완료] selftest: 일치 154/154
+[단계 완료] 기준 G2+DG W = 로그 cv3g2 4개 (1원 이내), 4칸 평균 131.899M, 시드 하나 계산 코드도 같은 값
+[단계 완료] 저장본: GFS manifest SHA256 일치
+[단계 완료] 학습 프레임 준비 0분 39초
+[단계 완료] E4 시드 42 fold1 재현: 57.140587M, 로그와 차이 +0.000원 (0분 24초)
+[단계 완료] G2 열 생성·결측 위치 확인 (학습·평가 프레임) 0분 32초
+[단계 완료] 누출 검사 통과: 입력 163개, 외부 열 원천 시각 -665분 (기준 −420)
+[A] 원천 종류별 피처 수 (피처 163개, 여러 종류인 피처는 종류마다 셈)
+  forecast_A          56
+  forecast_B         121
+  site_static          9
+  calendar             9
+  solar_calc          13 [규정 확인 필요]
+  train_stat           0
+  external_gfs        12
+  external_gefs        0
+  holiday              0
+  actual_energy        0 (금지)
+  observed_weather     0 (금지)
+  smp                  0 (금지)
+  종류 조합별:
+     84  forecast_B
+     35  forecast_A+forecast_B
+     20  forecast_A
+      7  external_gfs+solar_calc
+      5  external_gfs
+      4  site_static+calendar+solar_calc
+      3  calendar
+      3  site_static
+      1  forecast_A+forecast_B+site_static+calendar+solar_calc
+      1  forecast_B+site_static+calendar+solar_calc
+  [규정 확인 필요] solar_calc 사용 피처 13개: ['elev', 'azim', 'cosz', 'ghi_cs', 'ghi_cs_clr_a', 'ghi_cs_clr_b', 'gfs_kt', 'gfs_kt_sudo', 'gfs_kt_gangwon', 'gfs_kt_chungcheong', 'gfs_kt_honam', 'gfs_kt_yeongnam', 'gfs_kt_jeju']
+  정적 검사: 통과
+[B] 동적 검사: 학습 2,186,599행, 평가 2,216,280행 (예측값 쓰는 태양고도>0 1,112,516행)
+  외부 자료 열 12개: 같은 시각 같은 값 검사 통과
+  보고서 저장: outputs\p3_availability_report.csv (163행)
+  상태: OK 163, 실패 0, 경고만 0 / 163개
+[OK] 평가 구간 동적 검사 (G2 설정)
+[단계 완료] 평가 구간 동적 검사 통과: 실패 없음, 경고 없음
+  학습 시작: S1 fold2 시드 2024 (stage2) | 21:15:18 | 전원 연결
+0:	learn: 0.2804967	total: 134ms	remaining: 2m 40s
+100:	learn: 0.1473800	total: 12.8s	remaining: 2m 19s
+200:	learn: 0.1399190	total: 26.2s	remaining: 2m 10s
+300:	learn: 0.1288421	total: 40.4s	remaining: 2m
+400:	learn: 0.1151497	total: 54.9s	remaining: 1m 49s
+500:	learn: 0.1077374	total: 1m 8s	remaining: 1m 35s
+600:	learn: 0.1027099	total: 1m 21s	remaining: 1m 21s
+700:	learn: 0.0981575	total: 1m 36s	remaining: 1m 8s
+800:	learn: 0.0944656	total: 1m 51s	remaining: 55.3s
+900:	learn: 0.0917154	total: 2m 5s	remaining: 41.8s
+1000:	learn: 0.0893309	total: 2m 19s	remaining: 27.8s
+1100:	learn: 0.0871028	total: 2m 33s	remaining: 13.8s
+1199:	learn: 0.0850896	total: 2m 46s	remaining: 0us
+[단계 완료] S1 fold2 시드 2024 (stage2) 저장: 학습+예측 2분 47초 (학습 2분 47초, 예측 0분 00초), 전체 2분 48초, 학습 478,344행, 전원 전원 연결→전원 연결
+  학습 시작: S1 fold2 시드 31337 (stage2) | 21:18:07 | 전원 연결
+0:	learn: 0.2803391	total: 123ms	remaining: 2m 27s
+100:	learn: 0.1461891	total: 15.1s	remaining: 2m 44s
+200:	learn: 0.1392638	total: 32.7s	remaining: 2m 42s
+300:	learn: 0.1285550	total: 50.7s	remaining: 2m 31s
+400:	learn: 0.1156527	total: 1m 9s	remaining: 2m 17s
+500:	learn: 0.1082396	total: 1m 27s	remaining: 2m 2s
+600:	learn: 0.1026220	total: 1m 45s	remaining: 1m 45s
+700:	learn: 0.0981742	total: 2m 4s	remaining: 1m 28s
+800:	learn: 0.0947425	total: 2m 22s	remaining: 1m 10s
+900:	learn: 0.0918561	total: 2m 40s	remaining: 53.4s
+1000:	learn: 0.0890090	total: 2m 59s	remaining: 35.6s
+1100:	learn: 0.0867174	total: 3m 17s	remaining: 17.8s
+1199:	learn: 0.0847980	total: 3m 36s	remaining: 0us
+[단계 완료] S1 fold2 시드 31337 (stage2) 저장: 학습+예측 3분 37초 (학습 3분 37초, 예측 0분 00초), 전체 3분 38초, 학습 478,344행, 전원 전원 연결→전원 연결
+  학습 시작: S1 fold2 시드 1234 (stage2) | 21:21:45 | 전원 연결
+0:	learn: 0.2807460	total: 114ms	remaining: 2m 16s
+100:	learn: 0.1464916	total: 16.1s	remaining: 2m 54s
+200:	learn: 0.1402119	total: 33.6s	remaining: 2m 47s
+300:	learn: 0.1284013	total: 52s	remaining: 2m 35s
+400:	learn: 0.1148056	total: 1m 10s	remaining: 2m 20s
+500:	learn: 0.1078266	total: 1m 29s	remaining: 2m 4s
+600:	learn: 0.1025182	total: 1m 47s	remaining: 1m 47s
+700:	learn: 0.0977158	total: 2m 6s	remaining: 1m 29s
+800:	learn: 0.0943045	total: 2m 24s	remaining: 1m 12s
+900:	learn: 0.0913464	total: 2m 43s	remaining: 54.1s
+1000:	learn: 0.0888306	total: 3m 1s	remaining: 36.1s
+1100:	learn: 0.0868141	total: 3m 20s	remaining: 18s
+1199:	learn: 0.0850197	total: 3m 38s	remaining: 0us
+[단계 완료] S1 fold2 시드 1234 (stage2) 저장: 학습+예측 3분 39초 (학습 3분 39초, 예측 0분 00초), 전체 3분 40초, 학습 478,344행, 전원 전원 연결→전원 연결
+[단계 완료] S1 fold2 세트 파일 저장: 시드 [2024, 31337, 1234]
+  S1 fold3: 저장본 재사용 (설정 같음)
+  학습 시작: S2 fold2 시드 11 (stage2) | 21:25:26 | 전원 연결
+0:	learn: 0.2821063	total: 107ms	remaining: 2m 7s
+100:	learn: 0.1474574	total: 15.4s	remaining: 2m 47s
+200:	learn: 0.1399822	total: 32.9s	remaining: 2m 43s
+300:	learn: 0.1286468	total: 51.1s	remaining: 2m 32s
+400:	learn: 0.1153661	total: 1m 9s	remaining: 2m 18s
+500:	learn: 0.1083315	total: 1m 27s	remaining: 2m 2s
+600:	learn: 0.1026422	total: 1m 46s	remaining: 1m 45s
+700:	learn: 0.0980091	total: 2m 4s	remaining: 1m 28s
+800:	learn: 0.0941665	total: 2m 23s	remaining: 1m 11s
+900:	learn: 0.0912824	total: 2m 41s	remaining: 53.7s
+1000:	learn: 0.0889173	total: 3m	remaining: 35.8s
+1100:	learn: 0.0867106	total: 3m 18s	remaining: 17.9s
+1199:	learn: 0.0849084	total: 3m 36s	remaining: 0us
+[단계 완료] S2 fold2 시드 11 (stage2) 저장: 학습+예측 3분 38초 (학습 3분 37초, 예측 0분 00초), 전체 3분 39초, 학습 478,344행, 전원 전원 연결→전원 연결
+  학습 시작: S2 fold2 시드 99 (stage2) | 21:29:06 | 전원 연결
+0:	learn: 0.2827035	total: 104ms	remaining: 2m 4s
+100:	learn: 0.1473824	total: 17.8s	remaining: 3m 14s
+200:	learn: 0.1398155	total: 35.7s	remaining: 2m 57s
+300:	learn: 0.1294798	total: 53.8s	remaining: 2m 40s
+400:	learn: 0.1162270	total: 1m 12s	remaining: 2m 24s
+500:	learn: 0.1081233	total: 1m 30s	remaining: 2m 6s
+600:	learn: 0.1025793	total: 1m 48s	remaining: 1m 48s
+700:	learn: 0.0981866	total: 2m 7s	remaining: 1m 30s
+800:	learn: 0.0947540	total: 2m 25s	remaining: 1m 12s
+900:	learn: 0.0918077	total: 2m 43s	remaining: 54.3s
+1000:	learn: 0.0894117	total: 3m 1s	remaining: 36.2s
+1100:	learn: 0.0870896	total: 3m 20s	remaining: 18s
+1199:	learn: 0.0850915	total: 3m 38s	remaining: 0us
+[단계 완료] S2 fold2 시드 99 (stage2) 저장: 학습+예측 3분 39초 (학습 3분 39초, 예측 0분 00초), 전체 3분 41초, 학습 478,344행, 전원 전원 연결→전원 연결
+  학습 시작: S2 fold2 시드 777 (stage2) | 21:32:47 | 전원 연결
+0:	learn: 0.2822701	total: 111ms	remaining: 2m 13s
+100:	learn: 0.1465939	total: 17.2s	remaining: 3m 6s
+200:	learn: 0.1402224	total: 34.8s	remaining: 2m 53s
+300:	learn: 0.1295438	total: 53s	remaining: 2m 38s
+400:	learn: 0.1159124	total: 1m 11s	remaining: 2m 22s
+500:	learn: 0.1086179	total: 1m 29s	remaining: 2m 4s
+600:	learn: 0.1031594	total: 1m 47s	remaining: 1m 47s
+700:	learn: 0.0988426	total: 2m 6s	remaining: 1m 29s
+800:	learn: 0.0950471	total: 2m 24s	remaining: 1m 12s
+900:	learn: 0.0919496	total: 2m 42s	remaining: 54.1s
+1000:	learn: 0.0893689	total: 3m 1s	remaining: 36.1s
+1100:	learn: 0.0872140	total: 3m 19s	remaining: 18s
+1199:	learn: 0.0852297	total: 3m 38s	remaining: 0us
+[단계 완료] S2 fold2 시드 777 (stage2) 저장: 학습+예측 3분 39초 (학습 3분 39초, 예측 0분 00초), 전체 3분 40초, 학습 478,344행, 전원 전원 연결→전원 연결
+[단계 완료] S2 fold2 세트 파일 저장: 시드 [11, 99, 777]
+  학습 시작: S2 fold3 시드 11 (stage2) | 21:36:28 | 전원 연결
+0:	learn: 0.2773830	total: 231ms	remaining: 4m 37s
+100:	learn: 0.1435272	total: 33.1s	remaining: 6m
+200:	learn: 0.1385029	total: 1m 6s	remaining: 5m 32s
+300:	learn: 0.1319351	total: 1m 41s	remaining: 5m 2s
+400:	learn: 0.1207416	total: 2m 16s	remaining: 4m 32s
+500:	learn: 0.1139857	total: 2m 52s	remaining: 4m
+600:	learn: 0.1094389	total: 3m 28s	remaining: 3m 27s
+700:	learn: 0.1058679	total: 4m 2s	remaining: 2m 52s
+800:	learn: 0.1032401	total: 4m 37s	remaining: 2m 18s
+900:	learn: 0.1007266	total: 5m 12s	remaining: 1m 43s
+1000:	learn: 0.0980907	total: 5m 48s	remaining: 1m 9s
+1100:	learn: 0.0959619	total: 6m 22s	remaining: 34.4s
+1199:	learn: 0.0942603	total: 6m 57s	remaining: 0us
+[단계 완료] S2 fold3 시드 11 (stage2) 저장: 학습+예측 7분 00초 (학습 6분 59초, 예측 0분 00초), 전체 7분 02초, 학습 1,104,047행, 전원 전원 연결→전원 연결
+  학습 시작: S2 fold3 시드 99 (stage2) | 21:43:30 | 전원 연결
+0:	learn: 0.2805918	total: 291ms	remaining: 5m 48s
+100:	learn: 0.1443123	total: 34.3s	remaining: 6m 13s
+200:	learn: 0.1392332	total: 1m 7s	remaining: 5m 37s
+300:	learn: 0.1326292	total: 1m 41s	remaining: 5m 4s
+400:	learn: 0.1206565	total: 2m 17s	remaining: 4m 34s
+500:	learn: 0.1144239	total: 2m 53s	remaining: 4m 1s
+600:	learn: 0.1093566	total: 3m 28s	remaining: 3m 28s
+700:	learn: 0.1057433	total: 4m 3s	remaining: 2m 53s
+800:	learn: 0.1024630	total: 4m 38s	remaining: 2m 18s
+900:	learn: 0.1002915	total: 5m 14s	remaining: 1m 44s
+1000:	learn: 0.0980861	total: 5m 48s	remaining: 1m 9s
+1100:	learn: 0.0959773	total: 6m 14s	remaining: 33.6s
+1199:	learn: 0.0943521	total: 6m 37s	remaining: 0us
+[단계 완료] S2 fold3 시드 99 (stage2) 저장: 학습+예측 6분 39초 (학습 6분 39초, 예측 0분 00초), 전체 6분 41초, 학습 1,104,047행, 전원 전원 연결→전원 연결
+  학습 시작: S2 fold3 시드 777 (stage2) | 21:50:11 | 전원 연결
+0:	learn: 0.2778430	total: 203ms	remaining: 4m 3s
+100:	learn: 0.1430592	total: 24s	remaining: 4m 21s
+200:	learn: 0.1384739	total: 47.5s	remaining: 3m 55s
+300:	learn: 0.1320058	total: 1m 9s	remaining: 3m 28s
+400:	learn: 0.1208376	total: 1m 33s	remaining: 3m 5s
+500:	learn: 0.1140598	total: 1m 56s	remaining: 2m 42s
+600:	learn: 0.1094774	total: 2m 20s	remaining: 2m 19s
+700:	learn: 0.1058945	total: 2m 44s	remaining: 1m 56s
+800:	learn: 0.1028896	total: 3m 8s	remaining: 1m 33s
+900:	learn: 0.1004351	total: 3m 32s	remaining: 1m 10s
+1000:	learn: 0.0983559	total: 3m 56s	remaining: 47s
+1100:	learn: 0.0963425	total: 4m 20s	remaining: 23.5s
+1199:	learn: 0.0946252	total: 4m 45s	remaining: 0us
+[단계 완료] S2 fold3 시드 777 (stage2) 저장: 학습+예측 4분 46초 (학습 4분 46초, 예측 0분 00초), 전체 4분 48초, 학습 1,104,047행, 전원 전원 연결→전원 연결
+[단계 완료] S2 fold3 세트 파일 저장: 시드 [11, 99, 777]
+
+후보 CatBoost 저장 예측: E4csF1G2cb | 기준 G2+DG W = 로그 cv3g2 (1원 이내)
+s·t̄: fold2 -0.554%/년, 2.718년 (47곳), fold3 -1.019%/년, 3.619년 (106곳)
+
+=== 세트·fold별 W와 ΔW (후보 − 기준) ===
+세트  fold 기준 G2+DG W (원) P3+DG W (원)     ΔW (원) ΔW ÷ 기준 %
+S1 fold2     93,286,352  92,766,265   -520,087    -0.558
+S2 fold2     93,841,546  93,081,858   -759,688    -0.810
+S1 fold3    170,729,820 166,840,580 -3,889,241    -2.278
+S2 fold3    169,737,735 166,966,448 -2,771,286    -1.633
+  S1: -0.520 / -3.889 | 2 fold 평균 -2.205 백만 원
+  S2: -0.760 / -2.771 | 2 fold 평균 -1.765 백만 원
+  두 세트 평균: -0.640 / -3.330 | A -1.985 백만 원
+
+=== 판정 v2 (fold2·3, 시드 세트 S1·S2, 기준 G2+DG) ===
+A = -1.985 백만 원
+R = -1.320% (fold별 r: fold2 -0.684%, fold3 -1.956%)
+R_S1 = -1.418%, R_S2 = -1.221%
+R 80번째 백분위 = -0.947%, R 95번째 백분위 = -0.592%
+fold 가드 하한 (두 세트 평균 ΔW 부트스트랩 5번째 백분위, 백만 원): fold2 -1.583, fold3 -4.973 → 위반 없음
+[J1 채택] A ≤ −2M: False | R 95번째 < 0: True | R_S1·R_S2 < 0: True | 가드 위반 없음: True
+[J2 리더보드 후보] R 80번째 < 0: True | R_S1·R_S2 < 0: True | 가드 위반 없음: True
+[J3/J4] |A| < 2M: True
+판정 v2: 리더보드 후보 → 최종 (CAP 적용): 리더보드 후보. 운영 모델은 바꾸지 않음 ([P3-LB]를 따름). 차이 없음(유지)이나 기각이면 제출하지 않음
+[P3-SUB] 제출 파일 생성 기준 (리더보드 후보 + A ≤ -1.2M): 충족 → 생성 여부는 사용자 승인
+
+=== (참고) fold3 대상일 2025-01-01~2025-05-31 ΔW (151일) ===
+S1 -2.060, S2 -0.869, 두 세트 평균 -1.465 백만 원
+
+=== (참고) 시간대별 ΔW (백만 원) ===
+시간대(ts 시) fold2 S1 fold2 S2 fold3 S1 fold3 S2  4개 평균
+  밤(20~6)   +0.005   +0.003   +0.004   -0.002 +0.003
+ 아침(7~10)   -0.087   -0.098   -0.505   -0.459 -0.287
+한낮(11~15)   -0.224   -0.417   -2.951   -1.662 -1.313
+오후(16~19)   -0.214   -0.248   -0.438   -0.649 -0.387
+
+=== (참고) 학습 시간 ===
+        finished_at set  fold  seed    run  train_rows  fit_sec  predict_sec  t_sec  wall_sec power_start power_end
+2026-11-05 20:47:38  S1 fold3  2024  first     1104047    329.2          0.3  329.4     331.1       전원 연결     전원 연결
+2026-11-05 20:52:48  S1 fold3  2024 repeat     1104047    307.7          0.3  308.0     309.9       전원 연결     전원 연결
+2026-11-05 20:57:48  S1 fold3 31337 screen     1104047    297.5          0.3  297.8     299.7       전원 연결     전원 연결
+2026-11-05 21:03:07  S1 fold3  1234 screen     1104047    317.0          0.4  317.3     319.2       전원 연결     전원 연결
+2026-11-05 21:18:07  S1 fold2  2024 stage2      478344    167.1          0.2  167.3     168.3       전원 연결     전원 연결
+2026-11-05 21:21:45  S1 fold2 31337 stage2      478344    217.1          0.4  217.5     218.5       전원 연결     전원 연결
+2026-11-05 21:25:26  S1 fold2  1234 stage2      478344    219.3          0.4  219.6     220.8       전원 연결     전원 연결
+2026-11-05 21:29:05  S2 fold2    11 stage2      478344    217.7          0.3  218.0     219.1       전원 연결     전원 연결
+2026-11-05 21:32:47  S2 fold2    99 stage2      478344    219.4          0.3  219.7     221.0       전원 연결     전원 연결
+2026-11-05 21:36:27  S2 fold2   777 stage2      478344    219.3          0.4  219.7     220.8       전원 연결     전원 연결
+2026-11-05 21:43:30  S2 fold3    11 stage2     1104047    419.5          0.5  420.0     422.1       전원 연결     전원 연결
+2026-11-05 21:50:11  S2 fold3    99 stage2     1104047    399.2          0.3  399.4     401.6       전원 연결     전원 연결
+2026-11-05 21:55:00  S2 fold3   777 stage2     1104047    286.7          0.3  287.0     288.9       전원 연결     전원 연결
+학습+예측 합 60분 20초, 전체 합 60분 41초
+
+=== (참고) CatBoost 단독 + DG, 4칸 ===
+세트  fold CatBoost+DG W (원) G2+DG W (원)     ΔW (원) ΔW ÷ 기준 %      x 한낮 오차 상관 분산 효과 (백만 원)
+S1 fold2        94,777,466  93,286,352 +1,491,114    +1.598 1.0160   0.9545       +1.266
+S2 fold2        94,890,092  93,841,546 +1,048,545    +1.117 1.0112   0.9561       +1.284
+S1 fold3       166,495,357 170,729,820 -4,234,463    -2.480 0.9752   0.9647       +1.772
+S2 fold3       168,049,674 169,737,735 -1,688,061    -0.995 0.9901   0.9629       +1.927
+G2+DG 대비 ΔW (두 세트 평균, 백만 원): fold2 +1.270, fold3 -2.961 | 평균 -0.846
+ts 11~15 S 오차와 C 오차의 상관: S1 fold2 0.954, S2 fold2 0.956, S1 fold3 0.965, S2 fold3 0.963 | 평균 0.960
+분산 효과 0.5 × (W_S + W_C) − W_B (백만 원): S1 fold2 +1.266, S2 fold2 +1.284, S1 fold3 +1.772, S2 fold3 +1.927 | 평균 +1.562
+
+=== (참고) 1단계 예상과 실제 ===
+1단계 예상 ΔW -2.791M (x 0.9752, ρ 0.9647, 3시드 모드), 실제 A -1.985M
+
+=== (참고) 중요도 ===
+CatBoost 중요도 상위 10(fold3, S1 첫 시드): lat 4.32%, gfs_kt_yeongnam 4.08%, cap 3.76%, gfs_kt_chungcheong 3.47%, gfs_kt 3.37%, wa_humidity_r10 3.35%, gfs_kt_gangwon 3.20%, lon 3.05%, gfs_kt_sudo 2.85%, wa_cloud_fleet_r10 2.59%
+
+(experiment_log 기록 안 함)
+[단계 완료] 2단계 보고
+
+후보 CatBoost 저장 예측: E4csF1G2cb | 기준 G2+DG W = 로그 cv3g2 (1원 이내)
+s·t̄: fold2 -0.554%/년, 2.718년 (47곳), fold3 -1.019%/년, 3.619년 (106곳)
+
+=== 세트·fold별 W와 ΔW (후보 − 기준) ===
+세트  fold 기준 G2+DG W (원) P3+DG W (원)     ΔW (원) ΔW ÷ 기준 %
+S1 fold2     93,286,352  92,766,265   -520,087    -0.558
+S2 fold2     93,841,546  93,081,858   -759,688    -0.810
+S1 fold3    170,729,820 166,840,580 -3,889,241    -2.278
+S2 fold3    169,737,735 166,966,448 -2,771,286    -1.633
+  S1: -0.520 / -3.889 | 2 fold 평균 -2.205 백만 원
+  S2: -0.760 / -2.771 | 2 fold 평균 -1.765 백만 원
+  두 세트 평균: -0.640 / -3.330 | A -1.985 백만 원
+
+=== 판정 v2 (fold2·3, 시드 세트 S1·S2, 기준 G2+DG) ===
+A = -1.985 백만 원
+R = -1.320% (fold별 r: fold2 -0.684%, fold3 -1.956%)
+R_S1 = -1.418%, R_S2 = -1.221%
+R 80번째 백분위 = -0.947%, R 95번째 백분위 = -0.592%
+fold 가드 하한 (두 세트 평균 ΔW 부트스트랩 5번째 백분위, 백만 원): fold2 -1.583, fold3 -4.973 → 위반 없음
+[J1 채택] A ≤ −2M: False | R 95번째 < 0: True | R_S1·R_S2 < 0: True | 가드 위반 없음: True
+[J2 리더보드 후보] R 80번째 < 0: True | R_S1·R_S2 < 0: True | 가드 위반 없음: True
+[J3/J4] |A| < 2M: True
+판정 v2: 리더보드 후보 → 최종 (CAP 적용): 리더보드 후보. 운영 모델은 바꾸지 않음 ([P3-LB]를 따름). 차이 없음(유지)이나 기각이면 제출하지 않음
+[P3-SUB] 제출 파일 생성 기준 (리더보드 후보 + A ≤ -1.2M): 충족 → 생성 여부는 사용자 승인
+
+=== (참고) fold3 대상일 2025-01-01~2025-05-31 ΔW (151일) ===
+S1 -2.060, S2 -0.869, 두 세트 평균 -1.465 백만 원
+
+=== (참고) 시간대별 ΔW (백만 원) ===
+시간대(ts 시) fold2 S1 fold2 S2 fold3 S1 fold3 S2  4개 평균
+  밤(20~6)   +0.005   +0.003   +0.004   -0.002 +0.003
+ 아침(7~10)   -0.087   -0.098   -0.505   -0.459 -0.287
+한낮(11~15)   -0.224   -0.417   -2.951   -1.662 -1.313
+오후(16~19)   -0.214   -0.248   -0.438   -0.649 -0.387
+
+=== (참고) 학습 시간 ===
+        finished_at set  fold  seed    run  train_rows  fit_sec  predict_sec  t_sec  wall_sec power_start power_end
+2026-11-05 20:47:38  S1 fold3  2024  first     1104047    329.2          0.3  329.4     331.1       전원 연결     전원 연결
+2026-11-05 20:52:48  S1 fold3  2024 repeat     1104047    307.7          0.3  308.0     309.9       전원 연결     전원 연결
+2026-11-05 20:57:48  S1 fold3 31337 screen     1104047    297.5          0.3  297.8     299.7       전원 연결     전원 연결
+2026-11-05 21:03:07  S1 fold3  1234 screen     1104047    317.0          0.4  317.3     319.2       전원 연결     전원 연결
+2026-11-05 21:18:07  S1 fold2  2024 stage2      478344    167.1          0.2  167.3     168.3       전원 연결     전원 연결
+2026-11-05 21:21:45  S1 fold2 31337 stage2      478344    217.1          0.4  217.5     218.5       전원 연결     전원 연결
+2026-11-05 21:25:26  S1 fold2  1234 stage2      478344    219.3          0.4  219.6     220.8       전원 연결     전원 연결
+2026-11-05 21:29:05  S2 fold2    11 stage2      478344    217.7          0.3  218.0     219.1       전원 연결     전원 연결
+2026-11-05 21:32:47  S2 fold2    99 stage2      478344    219.4          0.3  219.7     221.0       전원 연결     전원 연결
+2026-11-05 21:36:27  S2 fold2   777 stage2      478344    219.3          0.4  219.7     220.8       전원 연결     전원 연결
+2026-11-05 21:43:30  S2 fold3    11 stage2     1104047    419.5          0.5  420.0     422.1       전원 연결     전원 연결
+2026-11-05 21:50:11  S2 fold3    99 stage2     1104047    399.2          0.3  399.4     401.6       전원 연결     전원 연결
+2026-11-05 21:55:00  S2 fold3   777 stage2     1104047    286.7          0.3  287.0     288.9       전원 연결     전원 연결
+학습+예측 합 60분 20초, 전체 합 60분 41초
+
+=== (참고) CatBoost 단독 + DG, 4칸 ===
+세트  fold CatBoost+DG W (원) G2+DG W (원)     ΔW (원) ΔW ÷ 기준 %      x 한낮 오차 상관 분산 효과 (백만 원)
+S1 fold2        94,777,466  93,286,352 +1,491,114    +1.598 1.0160   0.9545       +1.266
+S2 fold2        94,890,092  93,841,546 +1,048,545    +1.117 1.0112   0.9561       +1.284
+S1 fold3       166,495,357 170,729,820 -4,234,463    -2.480 0.9752   0.9647       +1.772
+S2 fold3       168,049,674 169,737,735 -1,688,061    -0.995 0.9901   0.9629       +1.927
+G2+DG 대비 ΔW (두 세트 평균, 백만 원): fold2 +1.270, fold3 -2.961 | 평균 -0.846
+ts 11~15 S 오차와 C 오차의 상관: S1 fold2 0.954, S2 fold2 0.956, S1 fold3 0.965, S2 fold3 0.963 | 평균 0.960
+분산 효과 0.5 × (W_S + W_C) − W_B (백만 원): S1 fold2 +1.266, S2 fold2 +1.284, S1 fold3 +1.772, S2 fold3 +1.927 | 평균 +1.562
+
+=== (참고) 1단계 예상과 실제 ===
+1단계 예상 ΔW -2.791M (x 0.9752, ρ 0.9647, 3시드 모드), 실제 A -1.985M
+
+=== (참고) 중요도 ===
+CatBoost 중요도 상위 10(fold3, S1 첫 시드): lat 4.32%, gfs_kt_yeongnam 4.08%, cap 3.76%, gfs_kt_chungcheong 3.47%, gfs_kt 3.37%, wa_humidity_r10 3.35%, gfs_kt_gangwon 3.20%, lon 3.05%, gfs_kt_sudo 2.85%, wa_cloud_fleet_r10 2.59%
+
+experiment_log에 cv3p3 행 4개와 memo:CatBoost P3 판정 추가
+[단계 완료] 2단계 보고
