@@ -47,7 +47,7 @@ $env:PYTHONIOENCODING = "utf-8"          # 한글 출력 인코딩 오류 방지
 
 ### 외부 소스 (10/28 공지 기준)
 
-운영 공지 10/28(외부 소스 이용 안내)은 코드 패키지도 외부 소스로 본다. 우리 코드의 외부 소스는 아래 PyPI 패키지 9개뿐이다 (`requirements.txt`). (→ 2026-11-03 정정: G1부터 외부 데이터 NOAA GFS도 쓴다. 아래 "외부 데이터" 절. 패키지는 이 9개 그대로다)
+운영 공지 10/28(외부 소스 이용 안내)은 코드 패키지도 외부 소스로 본다. 우리 코드의 외부 소스는 아래 PyPI 패키지 9개뿐이다 (`requirements.txt`). (→ 2026-11-03 정정: G1부터 외부 데이터 NOAA GFS도 쓴다. 아래 "외부 데이터" 절. 패키지는 이 9개 그대로다) (→ 2026-11-05 추가: P3 실험용 CatBoost와 의존 패키지 10개. 아래 둘째 표. 제출 경로에는 쓰지 않는다)
 라이선스 칸은 2026-10-28 `.venv` 파이썬의 `importlib.metadata.metadata(<패키지>)`에서 `License`, `License-Expression`, `License ::`로 시작하는 classifier 값을 그대로 옮겼다. 설치 버전은 9개 모두 `requirements.txt`와 같았다.
 
 | 패키지 | 버전 | 출처 | 받는 방법 | License | License-Expression | 라이선스 classifier |
@@ -64,6 +64,34 @@ $env:PYTHONIOENCODING = "utf-8"          # 한글 출력 인코딩 오류 방지
 
 - pandas·scipy의 `License`는 라이선스 전문이라 첫 줄과 줄 수만 적었다. scipy 전문에는 Windows 바이너리에 함께 들어가는 구성요소가 적혀 있다: OpenBLAS `BSD-3-Clause`, LAPACK `BSD-3-Clause-Open-MPI`, GCC runtime library `GPL-3.0-or-later WITH GCC-exception-3.1`.
 - 비상업(NC) 라이선스 표기는 없다. 9개 `License` 값에서 commercial 관련 단어가 나온 곳은 scipy 전문 속 GPL-3.0 본문 두 곳뿐이다 (6조 c항 목적 코드 전달 방식의 "noncommercially", "User Product" 정의의 "commercial").
+
+**P3 실험용 패키지 11개 (2026-11-05 설치, 규칙 [P3-SCREEN]):** 제출 경로(`run_all.py`)는 CatBoost를 쓰지 않으므로 `requirements.txt`에는 넣지 않았고, 아래 표의 버전을 명시해 따로 설치했다. CatBoost가 제출 파일에 쓰이면 `requirements.txt`와 `run_all.py`에 함께 넣어야 한다. 사전학습 가중치는 쓰지 않는다. 우리 코드가 직접 쓰는 것은 catboost뿐이다. 나머지 10개는 catboost 휠의 필수 의존 패키지다.
+
+받는 방법 (프로젝트 폴더, PowerShell, `.venv`):
+
+```powershell
+.venv\Scripts\python.exe -m pip install catboost==1.2.10 matplotlib==3.11.2 plotly==7.1.0 pillow==13.0.0 fonttools==4.68.0 contourpy==1.4.0 pyparsing==3.3.3 packaging==26.3 kiwisolver==1.5.1 graphviz==0.21 cycler==0.12.1
+```
+
+라이선스 칸은 `importlib.metadata`의 값을 그대로 옮겼고, 이름이 없는 칸은 `LICENSE` 파일을 읽어 `파일 확인`에 적었다. 접근 날짜 2026-11-05. 휠 주소와 전체 메타데이터는 `outputs/p3_pip_report_install.json`, `outputs/p3_licenses.json`에 있다.
+
+| 패키지 | 버전 | 출처 | 용도 | License | License-Expression | 라이선스 classifier | 파일 확인 | 휠 | 휠 SHA256 |
+|---|---|---|---|---|---|---|---|---|---|
+| catboost | 1.2.10 | PyPI | P3 학습기 | `Apache License, Version 2.0` | 메타데이터 없음 | 메타데이터 없음 | 휠의 dist-info에 LICENSE 파일 없음. 메타데이터 값만 확인 | `catboost-1.2.10-cp313-cp313-win_amd64.whl` | `5ede858e634d6d0f521bf6dd6fad9374f23d37049ee48e0779ccd2a372632cb1` |
+| matplotlib | 3.11.2 | PyPI | catboost 의존 패키지 | 전문 1253줄, 첫 줄 `License agreement for matplotlib versions 1.3.0 and later` | 메타데이터 없음 | `License :: OSI Approved :: Python Software Foundation License` | 파일 확인: Matplotlib 자체 라이선스(비독점·무상·전 세계, 복제·배포·사용 허용). 함께 들어간 글꼴·구성요소의 SIL OFL 1.1, MIT, Apache-2.0, BSD 계열 본문 포함 | `matplotlib-3.11.2-cp313-cp313-win_amd64.whl` | `bc067c462a86f0e57bf52fc6e058d90171a5420007dac00c46e90153050c69a7` |
+| plotly | 7.1.0 | PyPI | catboost 의존 패키지 | 메타데이터 없음 | `MIT` | `License :: OSI Approved :: MIT License` | 메타데이터 값으로 충분 | `plotly-7.1.0-py3-none-any.whl` | `dbb7fa18afce40d0a8e80d1bf162eceb3faa0ce5a77fe741ad09a74cf78f53f3` |
+| pillow | 13.0.0 | PyPI | catboost 의존 패키지 | 메타데이터 없음 | `MIT-CMU` | 메타데이터 없음 | 메타데이터 값으로 충분 | `pillow-13.0.0-cp313-cp313-win_amd64.whl` | `9dda0788a9932776a75d8bcc020076edc308ce2508b51f6739a45e3158b3fc42` |
+| fonttools | 4.68.0 | PyPI | catboost 의존 패키지 | `MIT` | 메타데이터 없음 | 메타데이터 없음 | 메타데이터 값으로 충분 | `fonttools-4.68.0-cp313-cp313-win_amd64.whl` | `6ed796b220654b4d37ad20af73419ec7969b669dd678cab88afb602c5683a331` |
+| contourpy | 1.4.0 | PyPI | catboost 의존 패키지 | 메타데이터 없음 | `BSD-3-Clause` | 메타데이터 없음 | 메타데이터 값으로 충분 | `contourpy-1.4.0-cp313-cp313-win_amd64.whl` | `6507a016976a75a15aee47809a34605de6244ccc056e6164bf9fb14b27eecad4` |
+| pyparsing | 3.3.3 | PyPI | catboost 의존 패키지 | 메타데이터 없음 | `MIT` | 메타데이터 없음 | 메타데이터 값으로 충분 | `pyparsing-3.3.3-py3-none-any.whl` | `ece8c00a69cf01b45d0b1dedabb469c90d8caf996d4fda40f147627a122849a4` |
+| packaging | 26.3 | PyPI | catboost 의존 패키지 | 메타데이터 없음 | `Apache-2.0 OR BSD-2-Clause` | 메타데이터 없음 | 메타데이터 값으로 충분 | `packaging-26.3-py3-none-any.whl` | `d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c` |
+| kiwisolver | 1.5.1 | PyPI | catboost 의존 패키지 | 전문 71줄, 첫 줄 `=========================` | 메타데이터 없음 | `License :: OSI Approved :: BSD License` | 파일 확인: Modified BSD License (파일 본문에 이름 표기) | `kiwisolver-1.5.1-cp313-cp313-win_amd64.whl` | `dc23390afe9f4ef9ac3bcc72a03a56eebbde03f4c571a32cb38f859cff9a6524` |
+| graphviz | 0.21 | PyPI | catboost 의존 패키지 | 메타데이터 없음 | `MIT` | 메타데이터 없음 | 메타데이터 값으로 충분 | `graphviz-0.21-py3-none-any.whl` | `54f33de9f4f911d7e84e4191749cac8cc5653f815b06738c54db9a15ab8b1e42` |
+| cycler | 0.12.1 | PyPI | catboost 의존 패키지 | 전문 27줄, 첫 줄 `Copyright (c) 2015, matplotlib project` | 메타데이터 없음 | `License :: OSI Approved :: BSD License` | 파일 확인: 이름 표기 없음. 본문이 BSD 3조항 문구와 같음(내 판단), classifier는 BSD | `cycler-0.12.1-py3-none-any.whl` | `85cef7cff222d8644161529808465972e51340599459b8ac3ccbac5a854e0d30` |
+
+- 설치 기록: 직전 dry-run이 설계안 4장 표와 일치(11개 버전, catboost 휠 SHA256)해 설치했다. 첫 설치 시도는 DNS 오류(`getaddrinfo failed`)로 아무것도 깔리지 않았고, 같은 명령을 dry-run부터 다시 해 설치했다. `outputs/p3_piplist_diff.txt`는 추가 11줄뿐이고 기존 패키지 변경은 없다. `pip check` 이상 없음. 설치 뒤 numpy 2.5.3, pandas 3.0.6, lightgbm 4.7.0 그대로다.
+- 비상업(NC) 라이선스 표기는 없다. 11개의 메타데이터 `License`와 dist-info 라이선스 파일, matplotlib 글꼴 라이선스에서 `noncommercial`·`commercial use`·`personal use only`·`research use only`를 찾은 결과 pillow `LICENSE` 424줄 1곳이다. 함께 들어간 구성요소의 GPL v2 본문 3조 c항으로, 소스 제공 방식에 관한 조항이고 사용을 제한하지 않는다.
+- 이 검색은 라이선스 파일에 한정된다. catboost 휠은 dist-info에 라이선스 파일이 없어 메타데이터 값(`Apache License, Version 2.0`)만 확인했다.
 
 - 외부 데이터·외부 API·사전학습 모델은 쓰지 않는다. 인터넷 연결이 필요 없다. (→ 10/28 공지 기준 외부 소스는 위 표의 PyPI 공개 패키지뿐) (→ 2026-11-03 정정: G1(`e4csfxg5_*`)부터 외부 데이터 NOAA GFS DSWRF를 쓴다(아래 절). GFS를 받을 때만 인터넷이 필요하고, 학습·추론은 받아 둔 저장본만 읽어 외부 API를 호출하지 않는다. `run_all.py`의 기본·`--with-cs`·`--with-fx` 경로는 GFS를 쓰지 않아 원래 문장이 그대로 맞다. 사전학습 모델은 G1에서도 쓰지 않는다)
 
