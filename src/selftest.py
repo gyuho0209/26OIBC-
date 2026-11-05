@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -1639,6 +1639,300 @@ def gfs_tests() -> None:
     record("P1: 네트워크·평가 구간 SMP 읽기 없음", "통과", p1_path)
 
 
+# ---------------------------------------------------------------- [P3] CatBoost (합성 값, 대회 데이터 학습 없음)
+def p3_frames(train_src: dict, cfg: dict, n: int = 1500) -> tuple:
+    """train_predict가 요구하는 열을 갖춘 합성 프레임. 반환 (학습 F, 실측 gen_raw, 시작, 끝)."""
+    rng = np.random.default_rng(3)
+    cols = sorted(set(P.FC_ALL) | {c for c in P.feats_for(cfg) if not c.endswith(("_r10", "_d"))})
+    ts = pd.date_range("2023-03-01 00:00", periods=n, freq="h", tz="Asia/Seoul").as_unit("us")
+    fr = {}
+    for r, off in ((17, 0.0), (10, 0.1)):
+        d = pd.DataFrame(rng.normal(size=(n, len(cols))) + off, columns=cols, dtype="float32")
+        d["site_id"], d["ts"], d["cap"] = "PV1", ts, 100.0
+        d["ghi_cs"] = rng.uniform(0.0, 900.0, n)
+        d["elev"] = 30.0
+        d["y"] = rng.uniform(0.0, 1.0, n).astype("float32")
+        d["exclude"] = False
+        fr[r] = d
+    fr[10]["ghi_cs"], fr[10]["y"], fr[10]["cap"] = fr[17].ghi_cs, fr[17].y, fr[17].cap
+    fr["src"] = train_src
+    gen = pd.DataFrame({"site_id": "PV1", "ts": ts, "energy": rng.uniform(0.0, 100.0, n)})
+    return fr, gen, ts[1000], ts[1400]
+
+
+def p3_tests(train_src: dict) -> None:
+    import ast, importlib.util, json, math
+    import cv3_p3 as C
+    from cv3_seedsets import SETS
+    smp = P.load_smp_train()
+    cfg = {**E4, "target": "cs"}
+    F, gen, start, end = p3_frames(train_src, cfg)
+    ts = F[17].ts
+    tr_mask = (ts < start).to_numpy()
+    sel = ((ts >= start) & (ts <= end)).to_numpy()
+    PR = {r: F[r][sel].reset_index(drop=True) for r in P.ROUNDS}
+    for r in P.ROUNDS:                               # 야간 행 (태양고도 ≤ 0)은 예측이 0이어야 한다
+        PR[r].loc[PR[r].index[:50], "elev"] = -5.0
+    real_fit = P.fit
+
+    def same_as_pipeline():
+        lgb_fit = lambda X, y, w, seed: real_fit(X, y, w, objective="l1", params={"seed": seed}, n_rounds=10)
+        want = P.train_predict({**cfg, "params": {"seed": 7}, "n_rounds": 10}, F, PR, tr_mask, smp)
+        got, *_ = C.train_predict_cb({**cfg, "n_rounds": 10}, F, PR, tr_mask, smp, 7, fit_fn=lgb_fit)
+        assert np.array_equal(want, got), f"최대 차이 {np.abs(want - got).max()}"
+        return passed(f"LightGBM을 주입하면 pipeline.train_predict와 값이 정확히 같음, 행 {len(got):,}개")
+    record("P3: 학습 경로가 pipeline.train_predict와 같음", "통과", same_as_pipeline)
+
+    def target_weight():
+        seen = {}
+
+        class Stub:
+            def predict(self, X):
+                return np.full(len(X), 0.5)
+
+        def stub_fit(X, y, w, seed):
+            seen.update(X=X, y=np.asarray(y), w=np.asarray(w), seed=seed)
+            return Stub()
+        p, m, feats, timer = C.train_predict_cb(cfg, F, PR, tr_mask, smp, 11, fit_fn=stub_fit)
+        x = F[17][tr_mask]
+        d = np.maximum(x.ghi_cs.to_numpy(dtype="float64") / 1000.0, P.CS_FLOOR)
+        assert seen["seed"] == 11 and len(seen["y"]) == int(tr_mask.sum()), "시드·학습 행 수"
+        assert np.array_equal(seen["y"], np.clip(x.y.to_numpy() / d, 0.0, P.CS_RATIO_MAX)), "목표 r = clip(y ÷ d, 0, 3)"
+        assert np.array_equal(seen["w"], P.weights(x, "smpkcap", smp) * d), "가중치 SMP × k × 설비용량 × d"
+        assert list(seen["X"].columns) == feats and (seen["X"].dtypes == "float32").all(), "입력 열·dtype"
+        dp = np.maximum(PR[17].ghi_cs.to_numpy(dtype="float64") / 1000.0, P.CS_FLOOR)
+        want = np.where(PR[17].elev.to_numpy() > 0, np.clip(0.5 * dp, 0.0, 1.2), 0.0) * PR[17].cap.to_numpy()
+        assert np.allclose(p, want, atol=1e-9), "예측 clip(p × d, 0, 1.2) × 설비용량, 야간 0"
+        assert (p[:50] == 0.0).all() and (p[50:] > 0.0).all(), "야간 행"
+        assert timer["fit"] >= 0 and timer["predict"] >= 0, "시간"
+        return passed("목표·가중치·입력 float32·클립·야간 0이 cs 경로와 같음")
+    record("P3: 목표·가중치·클립·야간 0", "통과", target_weight)
+
+    def formula():
+        assert abs(C.expected_reduction(1.0, 1.0)) < 1e-12, "x = 1, ρ = 1이면 이득 0"
+        assert abs(C.expected_reduction(1.0, 0.5) - C.n_model_reduction(0.5, 2)) < 1e-12, "n = 2, x = 1이면 두 식이 같음"
+        for x, rho in {1.00: 0.964, 1.05: 0.869, 1.10: 0.781, 1.20: 0.620, 1.30: 0.476}.items():
+            assert C.screen_pass(C.expected_dw(x, rho - 0.001)) and not C.screen_pass(C.expected_dw(x, rho + 0.001)), f"표 x {x}, ρ {rho}"
+        assert C.screen_pass(C.expected_dw(0.95, 0.999)), "x 0.95는 어떤 ρ든 통과"
+        assert not C.screen_pass(-1.2) and C.screen_pass(-1.2000001) and not C.screen_pass(-1.19), "경계는 불통과"
+        assert abs(-C.n_model_reduction(0.991, 4) * C.G2_MEAN_M - (-0.45)) < 0.01, "P1 검산"
+        assert abs(-C.expected_reduction(1.108, 0.90) * C.G2_MEAN_M - 3.6) < 0.05, "P2 검산"
+        assert abs(1.2 / C.G2_MEAN_M - 0.009098) < 1e-6 and C.THRESH_M == -1.2, "문턱"
+        return passed("예상 감소율 식, 설계 3장 표, 경계 불통과, P1 −0.45M·P2 +3.6M 검산")
+    record("P3: 예상 감소율과 문턱", "통과", formula)
+
+    def blend_order():
+        S, Co = np.array([10.0, 0.0, 4.0]), np.array([20.0, 0.0, 0.0])
+        got = C.blend(S, Co)
+        assert np.array_equal(got, [15.0, 0.0, 2.0]), f"{got}"
+        s_, t, tb = -0.01, np.array([3.0, 3.0, 5.0]), 1.0
+        a, b = C.dg_apply(got, s_, t, tb), C.blend(C.dg_apply(S, s_, t, tb), C.dg_apply(Co, s_, t, tb))
+        assert np.allclose(a, b, atol=1e-12), f"순서에 따라 값이 다름 {a} {b}"
+        assert C.dg_apply(np.array([1.0]), -2.0, np.array([3.0]), 1.0)[0] == 0.0, "0 미만을 자르지 않음"
+        for bad in (np.array([1.0, np.nan, 1.0]), np.array([1.0, 1.0])):
+            try:
+                C.blend(S, bad)
+            except ValueError:
+                continue
+            return "다름", "NaN이나 길이 차이가 통과함"
+        return passed("0.5·S + 0.5·C, 결합 뒤 DG와 DG 뒤 결합의 값이 같고 0 미만은 0, NaN·길이 차이는 멈춤")
+    record("P3: 결합과 DG 순서", "통과", blend_order)
+
+    def ratio():
+        assert C.BLEND_WEIGHT == 0.5, f"{C.BLEND_WEIGHT}"
+        with open(os.path.join(P.ROOT, "src", "cv3_p3.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+        bad = [a for a in args if any(k in a for k in ("weight", "ratio", "blend", "depth", "iter", "lr", "seed", "thresh"))]
+        assert not bad, f"비율·설정을 바꾸는 인자 {bad}"
+        return passed("비율 0.5 고정, 비율·설정·시드·문턱을 바꾸는 인자 없음")
+    record("P3: 비율·설정 인자 없음", "통과", ratio)
+
+    def seeds():
+        assert SETS["S1"] == [2024, 31337, 1234] and SETS["S2"] == [11, 99, 777], f"{SETS}"
+        assert (C.SCREEN_SET, C.SCREEN_FOLD, C.SCREEN_SEED) == ("S1", "fold3", 2024), "1단계 칸"
+        assert C.TAG == "E4csF1G2cb" and C.BASE_TAG == "E4csF1G2", "저장 이름"
+        return passed("S1·S2 시드, 1단계 칸 fold3·S1·시드 2024, 저장 이름이 설계와 같음")
+    record("P3: 시드 세트와 1단계 칸", "통과", seeds)
+
+    def repro():
+        with tempfile.TemporaryDirectory() as td:
+            a, b, c, e = (os.path.join(td, f"{n}.parquet") for n in "abce")
+            x = pd.DataFrame({"site_id": ["PV1", "PV2"], "kwh_2024": [1.0, 2.0]})
+            x.to_parquet(a, index=False)
+            x.to_parquet(b, index=False)
+            x.assign(kwh_2024=[1.0, 2.0000001]).to_parquet(c, index=False)
+            x.assign(other=[5.0, 6.0]).to_parquet(e, index=False)
+            got = [C.repro_result(a, p, "kwh_2024")[0] for p in (b, c, e)]
+            assert got == ["같음", "값 다름", "파일만 다름"], f"{got}"
+        C.stop_on_repro("같음", "")
+        for state in ("값 다름", "파일만 다름"):
+            try:
+                C.stop_on_repro(state, "")
+            except SystemExit:
+                continue
+            return "다름", f"{state}인데 멈추지 않음"
+        return passed("같은 파일은 같음, 값이 다르거나 파일만 다르면 잡아내 멈춤")
+    record("P3: 재현성 검사가 다른 파일을 잡아냄", "통과", repro)
+
+    def no_catboost():
+        had, old = "catboost" in sys.modules, sys.modules.get("catboost")
+        sys.modules["catboost"] = None               # import catboost가 ImportError를 내게 한다
+        try:
+            C.load_catboost()
+        except SystemExit as e:
+            assert "catboost를 불러올 수 없음" in str(e.code), f"{e.code}"
+            return passed("catboost가 없으면 안내 문구와 함께 멈춤")
+        finally:
+            if had:
+                sys.modules["catboost"] = old
+            else:
+                del sys.modules["catboost"]
+        return "다름", "멈추지 않음"
+    record("P3: catboost 없으면 명확히 중단", "통과", no_catboost)
+
+    def branch():
+        assert C.mode_of(2400.0) == C.MODE3 and C.mode_of(2401.0) == C.MODE1 and C.mode_of(2400.5) == C.MODE1 and C.mode_of(1.0) == C.MODE3, "40분 분기"
+        assert C.T1_MAX_SEC == 2400, f"{C.T1_MAX_SEC}"
+        return passed("40:00은 3시드, 40:01은 1시드")
+    record("P3: 40분 분기", "통과", branch)
+
+    def reuse():
+        feats = ["a", "b"]
+        now = C.meta_now(feats)
+        assert C.reuse_problems({**now, "resolved": {}}, now) == [], "같은 설정인데 막힘"
+        for k, bad in (("catboost", "1.2.9"), ("params", {**C.CB_PARAMS, "depth": 6}), ("n_feats", 3), ("feats_sha", C.feats_sha(["a", "c"]))):
+            assert C.reuse_problems({**now, k: bad}, now), f"{k} 차이를 못 잡음"
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "s.json")
+            try:
+                C.stage2_gate(p)
+            except SystemExit:
+                pass
+            else:
+                return "다름", "1단계 기록 없이 2단계가 시작됨"
+            for j, ok in (({"passed": True, "repro": "같음"}, True), ({"passed": False, "repro": "같음"}, False), ({"passed": True, "repro": "값 다름"}, False)):
+                with open(p, "w", encoding="utf-8") as fh:
+                    json.dump(j, fh)
+                try:
+                    C.stage2_gate(p)
+                    got = True
+                except SystemExit:
+                    got = False
+                assert got == ok, f"{j}: {got}"
+        return passed("설정·버전·피처가 다르면 재사용 안 함, 문턱 불통과·재현성 실패면 2단계 시작 안 함")
+    record("P3: 재사용·2단계 시작 검사", "통과", reuse)
+
+    def rule_words():
+        with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert C.rule_text() in text, f"문구 없음: {C.rule_text()}"
+        assert C.RULE_KEY_SCREEN in text and C.RULE_KEY in text, "규칙 머리"
+        assert C.CB_PARAMS == dict(loss_function="MAE", leaf_estimation_method="Exact", depth=8, iterations=1200, learning_rate=0.06, bootstrap_type="Bernoulli",
+                                   subsample=0.8, rsm=0.8, thread_count=8, allow_writing_files=False), "설정값"
+        assert C.PINS == {"catboost": "1.2.10", "numpy": "2.5.3", "pandas": "3.0.6", "lightgbm": "4.7.0"}, "버전"
+        try:
+            C.check_versions(get=lambda k: "0.0" if k == "catboost" else C.PINS[k])
+        except SystemExit:
+            return passed("설정값이 CLAUDE.md [P3-SCREEN] 문구와 같고, 버전이 다르면 멈춤")
+        return "다름", "버전이 달라도 통과함"
+    record("P3: CatBoost 설정이 규칙 문구와 같음", "통과", rule_words)
+
+    def untouched():
+        boom = RuntimeError("시험")
+
+        def bad_fit(X, y, w, seed):
+            raise boom
+        try:
+            C.train_predict_cb(cfg, F, PR, tr_mask, smp, 1, fit_fn=bad_fit)
+        except RuntimeError:
+            pass
+        assert P.fit is real_fit, "fit이 복구되지 않음"
+        for name in ("pipeline.py", "train_final.py", "cv3.py", "run_all.py", "gfs_features.py", "cv3_fx.py", "make_dg_submission.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            for n in ast.walk(tree):
+                mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                bad = [m for m in mods if m.split(".")[0] in ("catboost", "cv3_p3")]
+                assert not bad, f"{name}가 {bad}를 불러옴"
+        with open(os.path.join(P.ROOT, "requirements.txt"), encoding="utf-8") as fh:
+            assert "catboost" not in fh.read().lower(), "requirements.txt에 catboost가 들어감"
+        with open(os.path.join(P.ROOT, "src", "cv3_p3.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        top = [m for n in tree.body for m in ([x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else [])]
+        assert "catboost" not in top, "cv3_p3가 파일 맨 위에서 catboost를 불러옴 (제출 환경에서 selftest가 깨짐)"
+        return passed("학습 뒤(오류 포함) fit 복구, 제출 경로가 catboost를 불러오지 않음, requirements.txt 그대로")
+    record("P3: 기존 경로 불변", "통과", untouched)
+
+    def network():
+        bad = []
+        with open(os.path.join(P.ROOT, "src", "cv3_p3.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        for n in ast.walk(tree):
+            mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+            bad += [m for m in mods if m.split(".")[0] in ("http", "urllib", "socket", "requests", "ssl", "ftplib", "aiohttp")]
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and "smp.csv" in n.value:
+                bad.append(n.value)
+        return ("다름", str(bad)) if bad else passed("네트워크 import 없음, 평가 구간 smp.csv 경로 없음")
+    record("P3: 네트워크·평가 구간 SMP 읽기 없음", "통과", network)
+
+    def mid_stats():
+        t = pd.Series(pd.DatetimeIndex(["2024-07-01 10:00", "2024-07-01 11:00", "2024-07-01 13:00", "2024-07-01 15:00", "2024-07-01 16:00"], tz="Asia/Seoul"))
+        assert C.mid_mask(t).tolist() == [False, True, True, True, False], "한낮 칸"
+        a, g = np.array([9.0, 10.0, 20.0, 30.0, 9.0]), np.array([1e6, 11.0, 19.0, 33.0, -1e6])
+        assert abs(C.rho_mid(a + (g - a), g, a, t) - 1.0) < 1e-12, "같은 오차면 상관 1"
+        assert abs(C.rho_mid(a - (g - a), g, a, t) + 1.0) < 1e-12, "반대 오차면 상관 −1 (한낮 밖 큰 값은 무시)"
+        got = C.size_mid(g + 1.0, g, t)
+        assert abs(got - 1.0 / np.mean([11.0, 19.0, 33.0])) < 1e-12, f"{got}"
+        return passed("ts 시 11~15만 쓰고, 오차 상관·예측 차이 크기가 정의와 같음")
+    record("P3: 한낮 상관·차이 크기", "통과", mid_stats)
+
+    if importlib.util.find_spec("catboost") is None:
+        record("P3: 실제 CatBoost 학습 (합성)", "통과", lambda: passed("catboost 없음, 건너뜀 (제출 경로 환경). 실험 사전 확인은 버전 검사에서 멈춘다"))
+        return
+
+    def real_cb():
+        short = lambda X, y, w, seed: C.cb_fit(X, y, w, seed, iterations=30)
+        va, m, feats, timer, n = C.run_seed(cfg, 2024, F, gen, start, end, smp, fit_fn=short)
+        assert list(va.columns) == ["site_id", "ts", "energy", "kwh_2024"], f"저장 열 {list(va.columns)}"
+        assert n == int(tr_mask.sum()) and len(va) == int(sel.sum()), f"행 {n}, {len(va)}"
+        assert not va.kwh_2024.isna().any() and (va.kwh_2024 >= 0).all(), "예측 NaN·음수"
+        v2, *_ = C.run_seed(cfg, 2024, F, gen, start, end, smp, fit_fn=short)
+        assert np.array_equal(va.kwh_2024.to_numpy(), v2.kwh_2024.to_numpy()), "같은 시드 2회의 값이 다름"
+        v3, *_ = C.run_seed(cfg, 31337, F, gen, start, end, smp, fit_fn=short)
+        assert not np.array_equal(va.kwh_2024.to_numpy(), v3.kwh_31337.to_numpy()), "시드가 값을 바꾸지 않음"
+        quiet = lambda X, y, w, seed: C.load_catboost().CatBoostRegressor(**{**C.CB_PARAMS, "iterations": 30, "random_seed": seed, "verbose": False}).fit(X, np.asarray(y, dtype="float64"), sample_weight=w)
+        v4, *_ = C.run_seed(cfg, 2024, F, gen, start, end, smp, fit_fn=quiet)
+        assert np.array_equal(va.kwh_2024.to_numpy(), v4.kwh_2024.to_numpy()), "verbose가 값을 바꿈"
+        t = C.gain_table(m, feats)
+        assert len(t) == len(feats) and abs(t.share.sum() - 100.0) < 1e-6 and t["rank"].min() == 1, "중요도 표"
+        return passed(f"입력 {len(feats)}열로 학습·저장 형식, 같은 시드 2회 값 같음, 시드가 값을 바꿈, 진행 출력은 값에 영향 없음, 중요도 표")
+    record("P3: 실제 CatBoost 학습 (합성)", "통과", real_cb)
+
+    def resolved():
+        try:
+            msg = C.check_settings()
+        except SystemExit as e:
+            return "실패", str(e.code)
+        assert C.resolved_problems({**C.CB_RESOLVED}) == [], "자기 자신과 비교"
+        bad = C.resolved_problems({**C.CB_RESOLVED, "nan_mode": "Max"})
+        assert bad and "nan_mode" in bad[0], f"{bad}"
+        return passed(f"기본값으로 두는 항목까지 규칙과 같음: {msg}")
+    record("P3: CatBoost 기본값 확인", "통과", resolved)
+
+    def nan_min():
+        cb = C.load_catboost()
+        x = np.r_[np.full(1000, np.nan), np.arange(1000.0), np.arange(1000.0) + 1000.0]
+        y = np.r_[np.full(1000, 10.0), np.zeros(1000), np.full(1000, 10.0)]
+        X = pd.DataFrame({"x": x}).astype("float32")
+        m = cb.CatBoostRegressor(loss_function="MAE", leaf_estimation_method="Exact", depth=2, iterations=300, learning_rate=0.3, allow_writing_files=False, verbose=False,
+                                 random_seed=1, thread_count=2, bootstrap_type="No", random_strength=0).fit(X, y)
+        q = m.predict(pd.DataFrame({"x": [np.nan, 500.0, 1500.0]}).astype("float32"))
+        assert m.get_all_params()["nan_mode"] == "Min" and abs(q[0] - 10.0) < 1.0 and abs(q[1]) < 1.0 and abs(q[2] - 10.0) < 1.0, f"{q}"
+        return passed("nan_mode Min: NaN은 가장 작은 값 쪽이고, 최솟값과 NaN을 따로 가르는 경계를 만들 수 있음 (설계 2장)")
+    record("P3: 결측 처리 동작", "통과", nan_min)
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -1689,6 +1983,8 @@ def main() -> int:
     avail_tests(train_src, PR, sites)
     print("== GFS 피처 ==", flush=True)
     gfs_tests()
+    print("== P3 CatBoost ==", flush=True)
+    p3_tests(train_src)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)
