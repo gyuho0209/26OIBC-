@@ -119,7 +119,7 @@ def add_g4_to_cfg(cfg: dict, TR: dict, PR: dict) -> dict:
 # ---------------------------------------------------------------- [G5] 평균 일사 비율
 AVG_OUT = os.path.join(P.ROOT, "data", "external", "gefs_avg")
 AVG_RUNS = os.path.join(AVG_OUT, "runs")
-G5_MANIFEST_SHA256 = None            # 다운로드 뒤 --verify 값을 넣는다 ([G5] 정정 표시와 같다). None이면 저장본을 읽지 않는다
+G5_MANIFEST_SHA256 = "8E718E66F09E29B1DBD1814A7E27F9075ACD9F2767E12885AFFB4A55EEF503DE"     # 2026-11-05 --verify 값, [G5] 정정 표시와 같다. None이면 저장본을 읽지 않는다
 N_RUNS_G5 = 1882
 G5_SRC_MIN = -478                    # D-1 16:02 KST
 G5_FEATS = ["gefs_kt"]
