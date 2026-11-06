@@ -764,6 +764,31 @@ def screen_dw(par, mirror, cap, smp, smp_df) -> float:
     return rc["W"] - rb["W"]
 
 
+def gate_from_log(log: pd.DataFrame, remaining: int | None = None) -> tuple[bool, str]:
+    """[P8-SUB]·[SUB-1106] 생성 조건을 experiment_log로 확인한다: memo:증류 P8 판정의 판정 등급·가드 위반 문구 + 로그 4칸으로 다시 계산한 A(P8 − P3).
+    반환 (충족 여부, 설명). 기록이 없으면 충족 아님. remaining은 selftest에서만 넘긴다(기본은 submission_log로 센다)."""
+    import re
+    memo = log.loc[log.experiment == MEMO, "change"]
+    if memo.empty:
+        return False, f"{MEMO} 행 없음"
+    W = pd.to_numeric(log.set_index("experiment").val_W, errors="coerce")
+    names = [(f"cv3p8:P8:{s}:{f}", f"cv3p3:P3:{s}:{f}") for s in RUN_SETS for f in JUDGE]
+    miss = [n for pair in names for n in pair if n not in W.index]
+    if miss:
+        return False, f"로그 행 없음 {miss}"
+    a_m = float(np.mean([W[c] - W[b] for c, b in names])) / M_
+    txt = str(memo.iloc[-1])
+    m = re.search(r"판정 v2 fold2·3 → ([^,]+?), 최종", txt)
+    g = re.search(r"가드 위반 ([^.]+?)\.", txt)
+    if not (m and g):
+        return False, "판정 문구를 읽지 못함"
+    raw, bad = m.group(1), ([] if g.group(1) == "없음" else [g.group(1)])
+    rem = remaining_submissions() if remaining is None else remaining
+    thr = sub_threshold(rem)
+    return sub_gate(raw, bad, a_m, rem), (f"판정 {raw}, 가드 위반 {g.group(1)}, A {a_m:+.3f}M (로그 4칸), 남은 제출 {rem}회 → 기준 "
+                                          + ("새 후보에 쓰지 않음" if thr is None else f"A ≤ {thr}M"))
+
+
 def stage2_ok(par, mirror, cap, smp, smp_df) -> float:
     """2단계 시작 조건: CLAUDE.md [P8]에 사용자 승인 표시 + 1단계 저장본으로 다시 계산한 ΔW가 문턱 통과. 아니면 멈춘다."""
     with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:

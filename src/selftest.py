@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "run_all"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "run_all"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -2885,6 +2885,61 @@ def p8_tests(train_src: dict) -> None:
         assert not bad, f"cv3_p8 금지 import·경로: {bad}"
         return passed("제출·학습 공통 경로가 cv3_p8을 불러오지 않음(학생·추론 경로에 교사 코드 없음), cv3_p8은 catboost·네트워크를 직접 불러오지 않고 평가 구간 smp.csv·실측 경로 없음")
     record("P8: 기존 경로 불변·네트워크 없음", "통과", untouched)
+
+    def sub_gate_log():
+        from cv3_fx import RUN_SETS, JUDGE
+
+        def mk(a_m: float, guard: str = "없음", raw: str = "차이 없음(유지)", memo: bool = True) -> pd.DataFrame:
+            rows = []
+            for s in RUN_SETS:
+                for f in JUDGE:
+                    rows += [{"experiment": f"cv3p3:P3:{s}:{f}", "change": "", "val_W": 100e6}, {"experiment": f"cv3p8:P8:{s}:{f}", "change": "", "val_W": 100e6 + a_m * 1e6}]
+            if memo:
+                rows.append({"experiment": Q8.MEMO, "change": f"[P8] 학생(…, 정답만 교사 OOF: …) + CatBoost, 판정 v2 fold2·3 → {raw}, 최종 {raw}. A {a_m:+.3f}M, 가드 위반 {guard}. 참고", "val_W": "NA"})
+            return pd.DataFrame(rows)
+        got = {k: Q8.gate_from_log(lg, rem)[0] for k, (lg, rem) in {
+            "충족": (mk(-0.455), 12), "경계": (mk(-0.3), 12), "A 부족": (mk(-0.2), 12), "가드 위반": (mk(-0.9, "fold3"), 12), "기각": (mk(-3.0, raw="기각"), 12),
+            "남은 6회": (mk(-0.455), 6), "남은 2회": (mk(-2.0), 2), "기록 없음": (mk(-0.9, memo=False), 12)}.items()}
+        want = {"충족": True, "경계": True, "A 부족": False, "가드 위반": False, "기각": False, "남은 6회": False, "남은 2회": False, "기록 없음": False}
+        assert got == want, f"{got}"
+        return passed("기록의 판정·가드 문구와 로그 4칸 A로 [SUB-1106] 기준 적용: A −0.455M·12회 충족, 경계 −0.3M 포함, A 부족·가드 위반·기각·6회(−0.6M)·2회·기록 없음은 불충족")
+    record("P8 제출: 생성 조건을 기록에서 읽기", "통과", sub_gate_log)
+
+    def sub_path():
+        import check_fx_sub as CK
+        import diag_fx_gap as DG
+        import make_dg_submission as MD
+        import make_p8_submission as M8
+        import train_final as TF_
+        assert (M8.DST, M8.SEEDS, M8.TEACHER_SEED, M8.CB_SRC) == ("e4csfxgrdc5_mirror", [7, 42, 123, 2024, 31337], 7, "e4csfxgrc5_mirror"), "이름·시드"
+        assert M8.CB_SRC_SHA256 == CK.P8_CB_SHA256 and M8.G2_SRC_SHA256 == CK.P3_SRC_SHA256, "입력 해시"
+        assert M8.BEFORE == TF_.TRAIN_END + pd.Timedelta(hours=1) == pd.Timestamp("2025-06-01 01:00", tz=TZ), "교사 경계 = 평가 구간 첫 시각"
+        assert CK.PRESETS["P8"] == ("[P8-SUB]", "e4csfxgrc5_mirror_dg", 60094.2, True) and CK.REPRO_KEY["P8"][0] == "make_p8_submission", "check_fx_sub P8"
+        g = DG.PRESETS["P8"]
+        assert (g["cand_sub"], g["base_sub"], g["cand_log"], g["base_log"], g.get("p8")) == ("e4csfxgrdc5_mirror_dg", "e4csfxgrc5_mirror_dg", "cv3p8:P8:{}:fold3", "cv3p3:P3:{}:fold3", True), "diag_fx_gap P8"
+        assert MD.DG_SRC_BLEND[("cs", "F1", "G2", "P8")]["s_row"] == "cv3p8:P8:{}:fold3", "make_dg_submission P8"
+        with open(os.path.join(P.ROOT, "src", "make_p8_submission.py"), encoding="utf-8") as fh:
+            src = fh.read()
+        with open(os.path.join(P.ROOT, "src", "train_final.py"), encoding="utf-8") as fh:
+            tf_src = fh.read()
+        seed_line = 'c = {**cfg, "params": {**cfg.get("params", {}), "seed": sd}}'
+        assert seed_line in src and seed_line in tf_src and "P.train_predict(c, TR, PR, mask, smp)" in src and "P.train_predict(c, TR, PR, mask, smp)" in tf_src, "학생 학습이 train_final과 같은 호출이 아님"
+        tree = ast.parse(src)
+        args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+        assert sorted(args) == ["--check-only", "--no-other-training", "--resume"], f"인자 {args}"
+        bad = []
+        for n in ast.walk(tree):
+            mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+            bad += [m for m in mods if m.split(".")[0] in ("catboost", "xgboost", "http", "urllib", "socket", "requests", "ssl")]
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and "smp.csv" in n.value:
+                bad.append(n.value)
+        assert not bad, f"금지 import·경로 {bad}"
+        for need in ("Q8.student_cfg(cfg)", "Q8.frames_clean(TR)", "Q8.frames_clean(PR)", "P.check_no_leak(feats, cfg, TR, PR", "availability(cfg, TR, PR, mask",
+                     "Q8.teacher_frames(TR, sites, BEFORE)", "Q8.obs_check(", "Q8.gate_from_log(", "cb_share("):
+            assert need in src, f"제출 경로에 없음: {need}"
+        return passed("이름 e4csfxgrdc5_mirror(_dg)·학생 시드 5개·교사 시드 7·입력 해시 2개 고정, 교사 경계 = 2025-06-01 01:00, 학생 학습 = train_final과 같은 호출, "
+                      "학생 cfg·프레임 실측 열 없음·누출·가용성 검사 연결, check_fx_sub·diag_fx_gap·make_dg_submission에 P8 등록, 바꾸는 인자·catboost·네트워크 없음")
+    record("P8 제출: 경로·고정값", "통과", sub_path)
 
 
 # ---------------------------------------------------------------- 학습 가중치

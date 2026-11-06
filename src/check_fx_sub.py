@@ -10,6 +10,8 @@
     python src/check_fx_sub.py e4csfxgrb5_mirror_dg --preset P2   # P2 조건
     python src/check_fx_sub.py e4csfxgra5_mirror_dg --preset P1   # P1 조건
     python src/check_fx_sub.py e4csfxgrc5_mirror_dg --preset P3   # P3 조건 ([P3-SUB], 생성 기준·입력 해시 포함)
+    python src/check_fx_sub.py e4csfxgrdc5_mirror_dg --preset P8  # P8 조건 ([P8-SUB], 기준 e4csfxgrc5_mirror_dg 60,094.2 MWh, 차이 크기는 P8+DG vs P3+DG,
+                                                                  #   REPRODUCE 본문에 교사 정의·실측 열·정리 규칙·블록·OOF 절차·파일 해시, 생성 조건, 학생 메타)
     python src/check_fx_sub.py <폴더 경로> [--preset G1]           # 시험용
 
 조건 (모두 만족해야 제출한다. 하나라도 어긋나면 제출하지 않고 원인을 찾는다):
@@ -25,6 +27,9 @@
   8) (G5·P1·P3) experiment_log의 판정이 [G5-SUB]·[P1-SUB]·[P3-SUB] 생성 기준(리더보드 후보 + A ≤ −1.2M)을 넘음
   9) (P1) 입력 e4csfxgr5_mirror/forecast.csv 해시가 기록과 같고, 입력 4개의 구성과 (group, ts) 행이 같음
      (P3) 입력 e4csfxgr5_mirror/forecast.csv 해시가 기록과 같고, G2·결합·DG 뒤 파일의 구성과 (group, ts) 행이 같음
+  (P8) 3)의 기준은 e4csfxgrc5_mirror_dg(60,094.2 MWh), 6)은 P8+DG vs P3+DG. 7) 본문에 forecast 해시, make_p8_submission, 실측 13열 문구, 블록 4개·교사 시드 7·
+       B 실측 정리 구간·OOF 절차("블록 밖")·teacher_obs, 입력 G2·CatBoost 해시, DG 전 파일·교사 OOF 파일 해시. 8) [P8-SUB]·[SUB-1106] 생성 조건(cv3_p8.gate_from_log).
+       9) 입력 G2(6D58…)·CatBoost(e4csfxgrc5_mirror, 1C29…) 해시, 입력·결합·DG 뒤 구성과 (group, ts) 행. 10) 학생 시드 5개 메타: 피처 해시 = G2, 가용성 통과, 같은 교사 OOF(시드 7)
 종료 코드: 0 = 모두 통과, 1 = 하나라도 실패, 2 = 입력 오류.
 """
 from __future__ import annotations
@@ -38,9 +43,14 @@ PRESETS = {"F1": ("[FX-SUB]", "e4cs5_mirror_dg", 60578.6, False), "G1": ("[GFS-S
            "G3": ("[G3-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True), "G4": ("[G4-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True),
            "G5": ("[G5-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True),
            "P2": ("[P2-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True), "P1": ("[P1-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True),
-           "P3": ("[P3-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True)}
+           "P3": ("[P3-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True), "P8": ("[P8-SUB]", "e4csfxgrc5_mirror_dg", 60094.2, True)}
 REPRO_KEY = {"G2": ("gfs_kt_yeongnam", "권역 열 이름"), "H": ("lowdemand_kt", "저수요일 열 이름"), "G3": ("gfs_tcdc_yeongnam", "권역 전운량 열 이름"), "G4": ("gefs_tcdc_spr", "퍼짐 열 이름"),
-             "G5": ("gefs_kt", "평균 일사 비율 열 이름"), "P2": ("make_p2_submission", "P2 절차"), "P1": ("make_p1_submission", "P1 절차"), "P3": ("make_p3_submission", "P3 절차")}     # 7번: HEAD의 REPRODUCE에 있어야 하는 문자열
+             "G5": ("gefs_kt", "평균 일사 비율 열 이름"), "P2": ("make_p2_submission", "P2 절차"), "P1": ("make_p1_submission", "P1 절차"), "P3": ("make_p3_submission", "P3 절차"),
+             "P8": ("make_p8_submission", "P8 절차")}     # 7번: HEAD의 REPRODUCE에 있어야 하는 문자열
+P8_CB, P8_MADE = "e4csfxgrc5_mirror", "e4csfxgrdc5_mirror"        # 7·9번 (P8): CatBoost 몫을 만든 P3 파일, DG 전 파일
+P8_CB_SHA256 = "1C29DD94E19D5A382E26B4241854152EFA9F92B72A7E91586875D27CA0BEB554"     # 9번 (P8)
+P8_SEEDS = (7, 42, 123, 2024, 31337)
+P8_DOC_KEYS = {"블록 수": "블록 4개", "교사 시드": "교사 시드 7", "B 실측 정리 구간": "2021-11-01 01:00", "OOF 절차": "블록 밖", "교사 예외 플래그": "teacher_obs"}     # 7번 (P8)
 P3_SRC = "e4csfxgr5_mirror"                                       # 7·9번 (P3): G2 입력
 P3_SRC_SHA256 = "6D58DBACF8D0F6D907FE8A18158678E783D20377539BF79368259B999CFACC0D"     # 9번 (P3)
 P3_MADE = "e4csfxgrc5_mirror"                                     # 7·9번 (P3): DG 전 파일
@@ -129,7 +139,17 @@ def main() -> int:
         r7 = subprocess.run(["git", "-C", ROOT, "show", "HEAD:docs/REPRODUCE.md"], capture_output=True)
         doc = r7.stdout.decode("utf-8", errors="replace") if r7.returncode == 0 else ""
         extra_ok, extra_txt = True, ""
-        if a.preset == "P3":
+        if a.preset == "P8":
+            file_sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest().upper() if os.path.exists(p) else None
+            from cv3_p8 import OBS_TEXT                               # 이 preset에서만 필요한 무거운 import
+            need = {**P8_DOC_KEYS, "실측 열 13개": OBS_TEXT, "입력 G2 해시": P3_SRC_SHA256, "CatBoost 입력 해시": P8_CB_SHA256,
+                    f"{P8_MADE} 해시": file_sha(os.path.join(SUB, P8_MADE, "forecast.csv")),
+                    "교사 OOF 파일 해시": file_sha(os.path.join(ROOT, "data", "processed", f"p8_teacher_oof_final_{P8_MADE}.parquet"))}
+            miss = p3_doc_missing(doc, need)
+            doc = doc.split(P1_APPENDIX)[0]
+            extra_ok = not miss
+            extra_txt = f", 본문에 없는 항목 {miss if miss else '없음'}"
+        elif a.preset == "P3":
             file_sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest().upper() if os.path.exists(p) else None
             miss = p3_doc_missing(doc, p3_doc_needs(file_sha))
             doc = doc.split(P1_APPENDIX)[0]
@@ -171,6 +191,34 @@ def main() -> int:
             dg_same = pd.read_csv(files["composition"]).equals(cp[0]) and pd.read_csv(files["forecast"], dtype={"ts": str})[["group", "ts"]].equals(fr[0])
         res.append(("9) 입력 G2 해시 일치, G2·결합·DG 뒤 구성과 (group, ts) 행 같음", same and src_ok and dg_same,
                     f"입력 파일 {'있음' if have else '없음'}, G2 해시 {'일치' if src_ok else '다름'}, G2·결합 {'같음' if same else '다름'}, DG 뒤 {'같음' if dg_same else '다름'}"))
+    if a.preset == "P8":
+        import json
+        from cv3_p8 import gate_from_log as p8_gate             # 이 preset에서만 필요한 무거운 import
+        from cv3_p3 import FEATS_SHA
+        gate_ok, gate_txt = p8_gate(pd.read_csv(os.path.join(ROOT, "outputs", "experiment_log.csv")))
+        res.append(("8) [P8-SUB]·[SUB-1106] 생성 조건 (가드 위반 없음 + A ≤ 남은 횟수별 기준)", gate_ok, gate_txt))
+        paths = {n: os.path.join(SUB, n) for n in (P3_SRC, P8_CB, P8_MADE)}
+        have = all(os.path.exists(os.path.join(p, f"{k}.csv")) for p in paths.values() for k in ("forecast", "composition"))
+        same, hash_ok, dg_same = False, False, False
+        if have:
+            fr = [pd.read_csv(os.path.join(p, "forecast.csv"), dtype={"ts": str})[["group", "ts"]] for p in paths.values()]
+            cp = [pd.read_csv(os.path.join(p, "composition.csv")) for p in paths.values()]
+            same = all(fr[0].equals(x) for x in fr) and all(cp[0].equals(x) for x in cp)
+            sh = {n: hashlib.sha256(open(os.path.join(p, "forecast.csv"), "rb").read()).hexdigest().upper() for n, p in paths.items()}
+            hash_ok = sh[P3_SRC] == P3_SRC_SHA256 and sh[P8_CB] == P8_CB_SHA256
+            dg_same = pd.read_csv(files["composition"]).equals(cp[0]) and pd.read_csv(files["forecast"], dtype={"ts": str})[["group", "ts"]].equals(fr[0])
+        res.append(("9) 입력 G2·CatBoost(P3) 해시 일치, 입력·결합·DG 뒤 구성과 (group, ts) 행 같음", have and same and hash_ok and dg_same,
+                    f"입력 파일 {'있음' if have else '없음'}, 해시 {'일치' if hash_ok else '다름'}, 입력·결합 {'같음' if same else '다름'}, DG 뒤 {'같음' if dg_same else '다름'}"))
+        metas = []
+        for sd in P8_SEEDS:
+            mp = os.path.join(ROOT, "data", "processed", f"test_pred_ds_{P8_MADE}_seed{sd}.json")
+            metas.append(json.load(open(mp, encoding="utf-8")) if os.path.exists(mp) else None)
+        tp = os.path.join(ROOT, "data", "processed", f"p8_teacher_oof_final_{P8_MADE}.json")
+        tm = json.load(open(tp, encoding="utf-8")) if os.path.exists(tp) else {}
+        m_ok = (all(m is not None and m.get("feats_sha") == FEATS_SHA and m.get("availability_ok") is True and m.get("teacher_y_sha") == tm.get("y_teacher_sha")
+                    and m.get("teacher_seed") == 7 for m in metas) and tm.get("seed") == 7)
+        res.append(("10) 학생 시드 5개: 피처 해시 = G2(실측 열 없음), 가용성 검사 통과, 같은 교사 OOF(시드 7)", m_ok,
+                    f"시드 메타 {sum(m is not None for m in metas)}/5, 교사 메타 {'있음' if tm else '없음'}"))
     if a.preset == "P1":
         from cv3_p1 import gate_from_log, MODELS                # 이 preset에서만 필요한 무거운 import
         gate_ok, gate_txt = gate_from_log(pd.read_csv(os.path.join(ROOT, "outputs", "experiment_log.csv")))
