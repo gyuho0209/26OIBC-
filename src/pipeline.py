@@ -32,6 +32,8 @@
   관측소 단위 원천 시각: prep_station → 발전소 단위: site_src / src_maps → 프레임 dict의 "src" 키.
 원천 종류(평가 구간에 제공되는 데이터인지)는 site_kind / kind_maps 에 열 이름별로 등록하고,
   같은 지점(check_no_leak)에서 leakcheck.assert_kinds 로 검사한다. 실험 열은 cfg["extra_kind"].
+[P8] 교사 전용 예외: cfg["teacher_obs"] = {"cols": obs_ 실측 열, "before": fold 시작}가 있을 때만 그 열(종류 observed_weather)을
+  누출 검사에서 빼고, 학습·예측 프레임이 모두 before 이전 행인지 확인한다. 학생·G2·제출 경로 cfg에는 이 키가 없다 (cv3_p8).
 """
 from __future__ import annotations
 import os
@@ -386,10 +388,34 @@ def kind_map_for(cfg: dict) -> dict:
     return {**kind_maps()[key], **dict(cfg.get("extra_kind", {}))}
 
 
+OBS_PREFIX = "obs_"                                  # [P8] 교사 전용 실측 기상 열 이름 앞머리
+OBS_KIND = ("observed_weather",)                     # 금지 종류 그대로. 교사 예외 플래그로만 검사에서 빠진다
+
+
+def teacher_obs_cols(cfg: dict) -> list[str]:
+    """[P8] 교사 전용 예외 플래그 cfg["teacher_obs"] = {"cols": 실측 열, "before": fold 시작}가 있을 때만 그 열 목록, 없으면 [].
+    빼는 열은 모두 obs_로 시작하고 원천 종류가 정확히 ("observed_weather",)여야 한다. 아니면 AssertionError.
+    학생·G2·제출 경로의 cfg에는 이 키가 없어 누출 검사가 지금과 같다."""
+    t = cfg.get("teacher_obs")
+    if t is None:
+        return []
+    cols = list(t.get("cols", []))
+    if not cols or "before" not in t:
+        raise AssertionError("[교사 예외] teacher_obs에 cols·before가 없음")
+    kinds = kind_map_for(cfg)
+    bad = [c for c in cols if not c.startswith(OBS_PREFIX) or LC.kinds_of(kinds.get(c)) != OBS_KIND]
+    if bad:
+        raise AssertionError(f"[교사 예외] obs_로 시작하고 종류가 observed_weather인 열만 뺄 수 있음: {bad}")
+    return cols
+
+
 def check_no_leak(feats: list[str], cfg: dict, TR: dict, PR: dict | None = None, where: str = "") -> None:
     """학습(TR)·예측(PR) 프레임의 원천 시각으로 feats를 검사. 기준 = cfg["cutoff"] (기본 "17:00").
     TR에는 "src"가 반드시 있어야 하고, PR은 TR을 잘라 만든 경우 "src"가 없어도 된다 (같은 예보).
-    원천 시각 검사 뒤 원천 종류(kind_maps + cfg["extra_kind"])도 학습·예측 데이터마다 검사한다."""
+    원천 시각 검사 뒤 원천 종류(kind_maps + cfg["extra_kind"])도 학습·예측 데이터마다 검사한다.
+    [P8] cfg["teacher_obs"]가 있을 때만 그 실측 열을 검사에서 뺀다(teacher_obs_cols). 나머지 열은 그대로 검사한다."""
+    allow = set(teacher_obs_cols(cfg))
+    feats = [f for f in feats if f not in allow]
     cutoff = cfg.get("cutoff", "17:00")
     extra = dict(cfg.get("extra_src", {}))           # cfg["extra"]로 붙인 열의 원천 시각
     extra_kind = dict(cfg.get("extra_kind", {}))     # cfg["extra"]로 붙인 열의 원천 종류
@@ -541,6 +567,12 @@ def train_predict(cfg: dict, TR: dict, PR: dict, tr_mask: np.ndarray,
         raise ValueError("target=cskt는 분모 gfs_kt가 피처에 있어야 함 (누출 검사 범위)")
     require_nbr_frames(feats, TR, PR)
     check_no_leak(feats, cfg, TR, PR, where="train_predict")
+    if cfg.get("teacher_obs") is not None:           # [P8] 교사: 학습·예측 프레임 모두 fold 시작 이전 행만
+        before = cfg["teacher_obs"]["before"]
+        for name, D in (("학습", TR), ("예측", PR)):
+            for r in ROUNDS:
+                if len(D[r]) and (D[r].ts >= before).any():
+                    raise AssertionError(f"[교사 예외] {name} 프레임 round {r}에 fold 시작({before}) 이후 행이 있음")
     pairs = frame_pairs(cfg, TR, PR)
     preds, models = [], []
     for tr, pr in pairs:

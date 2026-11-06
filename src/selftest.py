@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "run_all"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "run_all"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -2684,6 +2684,190 @@ def p6_tests(train_src: dict) -> None:
     record("P6: 기존 경로 불변·네트워크 없음", "통과", untouched)
 
 
+def p8_tests(train_src: dict) -> None:
+    import ast
+    import cv3_p3 as C3
+    import cv3_p8 as Q8
+    smp = P.load_smp_train()
+    TZ = "Asia/Seoul"
+    base = {**E4, "target": "cs"}
+    F, _, start, _ = p3_frames(train_src, Q8.teacher_cfg(base, pd.Timestamp("2099-01-01", tz=TZ)))
+    T = {r: F[r][(F[r].ts < start).to_numpy()].reset_index(drop=True) for r in P.ROUNDS}
+    T["src"] = train_src
+    cfg_T = {**Q8.teacher_cfg(base, start), "n_rounds": 5}
+
+    def clean():
+        ts = pd.to_datetime(["2021-10-05 12:00", "2021-10-05 12:00", "2021-10-05 13:00", "2021-10-05 14:00"]).tz_localize(TZ).as_unit("us")
+        a = pd.DataFrame({"wa_station": "A1", "ts": ts, "wa_cloud": [10.0, 30.0, 150.0, 50.0], "wa_temp": [1.0, 3.0, 20.0, 20.0],
+                          "wa_humidity": 50.0, "wa_rain": 0.0, "wa_wind_speed": [1.0, 1.0, 9999.0, 2.0]})
+        ca, sa = Q8.clean_obs(a, "wa_station", Q8.OBS_A, "A")
+        assert sa["dup_keys"] == 1 and len(ca) == 3, f"중복 {sa['dup_keys']}, 행 {len(ca)}"
+        assert ca.obs_wa_cloud.iloc[0] == 20.0 and ca.obs_wa_temp.iloc[0] == 2.0, "중복 키 평균"
+        assert np.isnan(ca.obs_wa_cloud.iloc[1]) and np.isnan(ca.obs_wa_wind_speed.iloc[1]) and ca.obs_wa_temp.iloc[1] == 20.0, "범위 밖만 NaN"
+        assert ca.obs_wa_cloud.iloc[2] == 50.0 and sa["range_wa_cloud"] == 1 and sa["range_wa_wind_speed"] == 1, "범위 안 값 그대로"
+        tb = pd.to_datetime(["2021-11-01 00:00", "2021-11-01 01:00", "2021-11-20 12:00", "2021-12-01 00:00", "2021-12-01 01:00"]).tz_localize(TZ).as_unit("us")
+        b = pd.DataFrame({"wb_station": "B1", "ts": tb, **{c: 5.0 for c in Q8.OBS_B}})
+        cb, sb = Q8.clean_obs(b, "wb_station", Q8.OBS_B, "B")
+        nanrow = cb[[P.OBS_PREFIX + c for c in Q8.OBS_B]].isna().all(axis=1).tolist()
+        assert nanrow == [False, True, True, True, False], f"2021-11 B 구간: {nanrow}"
+        assert list(cb.columns) == ["wb_station", "ts"] + [P.OBS_PREFIX + c for c in Q8.OBS_B] and sb["b_window_rows"] == 3, "열 이름·구간 행 수"
+        return passed("A 중복 키 평균, 범위 밖(운량 150·풍속 9999)만 NaN, B 실측은 2021-11-01 01:00~12-01 00:00(양끝 포함)만 전체 NaN, 열 이름 obs_")
+    record("P8: 실측 정리", "통과", clean)
+
+    def blocks():
+        rng = np.random.default_rng(5)
+        d0 = np.arange(np.datetime64("2023-01-01"), np.datetime64("2023-03-02"))
+        days = np.repeat(d0, rng.integers(20, 30, len(d0)))
+        tr = rng.uniform(size=len(days)) > 0.05
+        b = Q8.block_bounds(days, tr)
+        blk = Q8.block_of(days, b)
+        cnt = Q8.block_check(blk, days, tr)
+        assert (pd.Series(blk).groupby(days).nunique() == 1).all(), "하루가 두 블록에 걸침"
+        u, n = np.unique(days[tr], return_counts=True)
+        before = np.concatenate([[0], np.cumsum(n)[:-1]]) / n.sum()
+        for k in range(1, 4):
+            i = int(np.searchsorted(u, b[k - 1]))
+            assert days[blk == k].min() == b[k - 1] and before[i] >= k / 4 > before[i - 1], f"경계 {k}"
+        days2 = np.concatenate([days, np.repeat(np.datetime64("2023-01-10"), 3000)])
+        tr2 = np.ones(len(days2), bool)
+        try:
+            Q8.block_check(Q8.block_of(days2, Q8.block_bounds(days2, tr2)), days2, tr2)
+        except AssertionError:
+            return passed(f"블록 4개, 날짜 단위·연속, 앞쪽 누적 비율이 k/4 이상인 첫날이 경계, 학습 행 {cnt}, 한 날에 몰려 4등분이 안 되면 멈춤")
+        return "다름", "치우친 블록을 통과시킴"
+    record("P8: OOF 블록 경계", "통과", blocks)
+
+    def oof_outside():
+        days = Q8.target_days(T[17].ts)
+        tr = (~T[17].exclude).to_numpy()
+        blk = Q8.block_of(days, Q8.block_bounds(days, tr))
+        calls, real = [], P.train_predict
+
+        def spy(cfg, TR, PR, tr_mask, smp_, return_models=False):
+            calls.append((set(TR[17].ts[tr_mask]), PR[17].ts.tolist()))
+            return real(cfg, TR, PR, tr_mask, smp_, return_models=return_models)
+        P.train_predict = spy
+        try:
+            kwh, info = Q8.teacher_oof(cfg_T, T, blk, tr, smp, 7, power=lambda: True)
+        finally:
+            P.train_predict = real
+        assert len(calls) == 4 and all(not (a & set(p)) for a, p in calls), "블록 학습 행과 예측 행이 겹침"
+        pred = sorted(t for _, p in calls for t in p)
+        assert pred == sorted(T[17].ts.tolist()) and len(pred) == len(set(pred)), "모든 행을 정확히 한 번 예측하지 않음"
+        assert not np.isnan(kwh).any() and len(info) == 4 and all(i["obs_gain_share"] is not None for i in info), "OOF 값·정보"
+        return passed(f"(c) 블록 4개 각각 블록 밖 행으로만 학습해 블록 행을 예측, 모든 행 정확히 한 번, 학습 행 {[i['train_rows'] for i in info]}")
+    record("P8 (c): 교사 OOF는 블록 밖 행만 학습", "통과", oof_outside)
+
+    def before_guard():
+        refused = []
+        sel_after = (F[17].ts >= start).to_numpy()
+        PR_after = {r: F[r][sel_after].reset_index(drop=True) for r in P.ROUNDS}
+        PR_in = {r: T[r].iloc[:50].reset_index(drop=True) for r in P.ROUNDS}
+        full = {**F, "src": train_src}
+        for lab, fn in (("학습 프레임에 fold 시작 이후 행", lambda: P.train_predict({**cfg_T, "params": {"seed": 7}}, full, PR_in, (full[17].ts < start).to_numpy(), smp)),
+                        ("예측 프레임에 fold 시작 이후 행", lambda: P.train_predict({**cfg_T, "params": {"seed": 7}}, T, PR_after, np.ones(len(T[17]), bool), smp))):
+            try:
+                fn()
+            except AssertionError:
+                refused.append(lab)
+        sites_s = pd.DataFrame({"site_id": ["PV1"], "wa_station": ["A1"], "wb_station": ["B1"]})
+        ts3 = pd.Series(pd.to_datetime(["2024-05-31 22:00", "2024-05-31 23:00", "2024-06-01 00:00"]).tz_localize(TZ).as_unit("us"))
+        bef = pd.Timestamp("2024-06-01 01:00", tz=TZ)
+        oa = pd.DataFrame({"wa_station": "A1", "ts": ts3.iloc[:2], **{P.OBS_PREFIX + c: [1.0, 2.0] for c in Q8.OBS_A}})
+        ob = pd.DataFrame({"wb_station": "B1", "ts": ts3, **{P.OBS_PREFIX + c: [3.0, 4.0, 5.0] for c in Q8.OBS_B}})
+        T17s = pd.DataFrame({"site_id": "PV1", "ts": ts3})
+        out = Q8.attach_obs(T17s, {"A": oa, "B": ob}, sites_s, bef)
+        assert list(out.columns) == ["site_id", "ts"] + Q8.OBS and out.obs_wa_cloud.tolist()[:2] == [1.0, 2.0] and np.isnan(out.obs_wa_cloud.iloc[2]), "실측 붙이기"
+        assert out.obs_wb_vis.tolist() == [3.0, 4.0, 5.0] and len(out) == 3, "B 실측 붙이기"
+        late = pd.Timestamp("2024-06-01 01:00", tz=TZ)
+        for lab, fn in (("교사 프레임에 fold 시작 이후 행", lambda: Q8.attach_obs(pd.DataFrame({"site_id": "PV1", "ts": pd.Series([late])}), {"A": oa, "B": ob}, sites_s, bef)),
+                        ("실측 표에 fold 시작 이후 행", lambda: Q8.attach_obs(T17s, {"A": oa, "B": pd.concat([ob, ob.iloc[[0]].assign(ts=late)])}, sites_s, bef))):
+            try:
+                fn()
+            except AssertionError:
+                refused.append(lab)
+        assert len(refused) == 4, f"거부한 경우 {refused}"
+        f3 = next(x for x in Q8.FOLDS if x[0] == "fold3")[1]
+        obs, st = Q8.load_obs(f3)
+        assert all(o.ts.max() < f3 for o in obs.values()) and all(pd.Timestamp(s["ts_max"]) < f3 for s in st.values()), "실제 실측 읽기에 fold 시작 이후 행"
+        for w, (_, _, cols) in Q8.OBS_FILES.items():
+            for c in cols:
+                v = obs[w][P.OBS_PREFIX + c].to_numpy(dtype="float64")
+                lo, hi = Q8.RANGE[c]
+                assert not (~np.isnan(v) & ((v < lo) | (v > hi))).any(), f"정리 뒤 범위 밖 {c}"
+        return passed(f"(d) 거부 {len(refused)}건({', '.join(refused)}), 실제 실측은 행 필터로 fold3 시작 전만 읽음(A 최대 {st['A']['ts_max']}), 정리 뒤 범위 밖 0")
+    record("P8 (d): 교사는 검증·평가 구간 행을 읽지 않음", "통과", before_guard)
+
+    def student_paths():
+        plan = C3.g2_cfg_plan()
+        f = P.feats_for(Q8.student_cfg(plan))
+        assert len(f) == C3.N_G2 and C3.feats_sha(f) == C3.FEATS_SHA, "(a) 학생 피처 해시 ≠ G2"
+        ct = Q8.teacher_cfg(plan, start)
+        fT = P.feats_for(ct)
+        assert fT[:C3.N_G2] == f and fT[C3.N_G2:] == Q8.OBS, "교사 피처 = G2 163열 + 실측 13열"
+        TR = {"src": train_src}
+        P.check_no_leak(fT, ct, TR, where="selftest 교사(플래그)")
+        noflag = {k: v for k, v in ct.items() if k != "teacher_obs"}
+        bad_kind = {**ct, "extra_kind": {**ct["extra_kind"], "obs_wa_cloud": ("forecast_A",)}}
+        lag = {**ct, "extra": ct["extra"] + ["energy_lag1"], "extra_src": {**ct["extra_src"], "energy_lag1": -1440},
+               "extra_kind": {**ct["extra_kind"], "energy_lag1": ("actual_energy",)}, "teacher_obs": {"cols": Q8.OBS + ["energy_lag1"], "before": start}}
+        cases = (("학생 cfg에 교사 플래그", lambda: Q8.student_cfg(ct)),
+                 ("학생 cfg에 실측 열", lambda: Q8.student_cfg({**plan, "extra": plan["extra"] + ["obs_wa_cloud"]})),
+                 ("플래그 없는 cfg의 실측 열", lambda: P.check_no_leak(fT, noflag, TR)),
+                 ("플래그에 obs_가 아닌 금지 열", lambda: P.check_no_leak(P.feats_for(lag), lag, TR)),
+                 ("실측 열 종류를 바꿈", lambda: P.check_no_leak(fT, bad_kind, TR)),
+                 ("학생 프레임에 실측 열", lambda: Q8.frames_clean({10: pd.DataFrame({"a": [1.0]}), 17: pd.DataFrame({"obs_wa_cloud": [1.0]})})))
+        refused = []
+        for lab, fn in cases:
+            try:
+                fn()
+            except (ValueError, AssertionError):
+                refused.append(lab)
+        assert len(refused) == len(cases), f"통과시킨 경우: {[l for l, _ in cases if l not in refused]}"
+        return passed(f"(a) 학생 피처 163개 해시 = G2, (b) 교사 플래그 있으면 통과·{len(refused)}가지 우회는 모두 멈춤({', '.join(refused)})")
+    record("P8 (a)(b): 학생 = G2 피처, 실측 열 없음", "통과", student_paths)
+
+    def fixed():
+        with open(os.path.join(P.ROOT, "src", "cv3_p8.py"), encoding="utf-8") as fh:
+            src = fh.read()
+        tree = ast.parse(src)
+        args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+        bad = [a for a in args if any(k in a for k in ("weight", "ratio", "blend", "seed", "thresh", "block", "obs", "fold", "-tag", "sub", "teacher", "range"))]
+        assert not bad, f"정의·비율·문턱을 바꾸는 인자 {bad}"
+        assert Q8.screen_pass(-600_000.0) and Q8.screen_pass(-600_001.0) and not Q8.screen_pass(-599_999.0) and not Q8.screen_pass(5.0), "문턱 ≤ −0.6M"
+        assert (Q8.TAG, Q8.G2_TAG, Q8.CB_TAG, Q8.RULE_COMMIT, Q8.N_BLOCKS, Q8.SCREEN_SET, Q8.SCREEN_FOLD, Q8.OBS_SRC) == \
+               ("E4csF1G2ds", "E4csF1G2", "E4csF1G2cb", "b15ac94", 4, "S1", "fold3", 1440), "이름·고정값"
+        assert Q8.teacher_seed("S1") == 2024 and Q8.teacher_seed("S2") == 11 and C3.BLEND_WEIGHT == 0.5 and len(Q8.OBS) == 13 and Q8.OBS_A == P.WA_BASE, "시드·비율·열"
+        with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert all(k in text for k in (Q8.RULE_KEY, Q8.RULE_KEY2, Q8.OBS_TEXT, Q8.SCREEN_TEXT)), "CLAUDE.md [P8-SCREEN]·[P8] 문구"
+        calls = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "load_obs"]
+        kw = [k.arg for n in ast.walk(calls[0]) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "read_parquet" for k in n.keywords]
+        assert "filters" in kw, "실측을 행 필터 없이 읽음"
+        return passed("문턱 ≤ −0.6M(경계 포함), 블록 4·교사 시드 S1 2024·S2 11·비율 50:50 고정, 바꾸는 인자 없음, CLAUDE.md 문구와 같음, 실측은 행 필터로 읽음")
+    record("P8: 고정값·인자 없음", "통과", fixed)
+
+    def untouched():
+        for name in ("pipeline.py", "train_final.py", "cv3.py", "run_all.py", "gfs_features.py", "cv3_fx.py", "make_dg_submission.py", "make_p3_submission.py",
+                     "cv3_p3.py", "cv3_p5.py", "cv3_p6.py", "cv3_seedsets.py", "check_availability.py", "validators.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            for n in ast.walk(tree):
+                mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                assert "cv3_p8" not in [m.split(".")[0] for m in mods], f"{name}가 cv3_p8을 불러옴"
+        with open(os.path.join(P.ROOT, "src", "cv3_p8.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        bad = []
+        for n in ast.walk(tree):
+            mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+            bad += [m for m in mods if m.split(".")[0] in ("catboost", "xgboost", "cv3_p4", "http", "urllib", "socket", "requests", "ssl")]
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and ("smp.csv" in n.value or ("observed" in n.value and "test" in n.value)):
+                bad.append(n.value)
+        assert not bad, f"cv3_p8 금지 import·경로: {bad}"
+        return passed("제출·학습 공통 경로가 cv3_p8을 불러오지 않음(학생·추론 경로에 교사 코드 없음), cv3_p8은 catboost·네트워크를 직접 불러오지 않고 평가 구간 smp.csv·실측 경로 없음")
+    record("P8: 기존 경로 불변·네트워크 없음", "통과", untouched)
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -2742,6 +2926,8 @@ def main() -> int:
     p5_tests(train_src)
     print("== P6 G2t 목표 정규화 ==", flush=True)
     p6_tests(train_src)
+    print("== P8 증류 ==", flush=True)
+    p8_tests(train_src)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)
