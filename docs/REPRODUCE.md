@@ -437,6 +437,75 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
   - **해시 비교:** 8개 폴더(`e4ens5_mirror`, `e4ens5_mirror_dg`, `e4cs5_mirror`, `e4cs5_mirror_dg`, `e4csfxgr5_mirror`, `e4csfxgr5_mirror_dg`, `e4csfxgrc5_mirror`, `e4csfxgrc5_mirror_dg`)의 `forecast.csv`·`composition.csv` 16개 파일이 5절 기대값과 모두 일치했다(Windows 원본 해시 기준, LF 해시도 같음). `run_all` 출력과 따로, 새 폴더와 원래 저장소의 16개 파일 SHA256 전체(64자)를 다시 계산해 모두 같음을 확인했다. P3는 `e4csfxgrc5_mirror` forecast `1C29DD94…B554`, `e4csfxgrc5_mirror_dg` forecast `7D26B6B1…FB5F`이다. 예측 합계 60,565.9 / 60,094.2 MWh도 [P3-SUB] 기록(60,094.2 MWh)과 같다. `forecast_kwh` 값의 최대 절대 차이는 따로 재지 않았다(바이트 단위로 같아 필요 없음). 전체 출력 `outputs/repro_20261106_run_all.log`, 진행 기록 `outputs/repro_20261106_progress.log`.
   - **한계:** Windows 한 대, 같은 CPU에서 한 번 실행한 결과다. GFS는 2026-11-04 새로 받기 재현에서 manifest가 일치했으므로 이번에는 복사했다. Windows 밖 실행, 다른 CPU, 배포 zip에서 새로 푼 `data/raw`로의 재현은 하지 않았다. 새 폴더의 `outputs/submission_log.csv`·`selftest_log.csv`·`p3_final_times.csv`에는 실행이 줄을 추가했지만 `run_all`은 원래 저장소의 파일을 건드리지 않았다(원래 저장소 `selftest_log.csv`의 2026-11-06 163줄은 재현 전에 selftest가 여는 파일을 확인하려고 원래 저장소에서 selftest를 한 번 돌린 기록이다). 새 폴더는 지우지 않고 두었다.
 
+### P8 경로 (손 실행, 2026-11-06 생성, `run_all` 미반영)
+
+`e4csfxgrdc5_mirror`는 증류 학생과 CatBoost의 50:50 결합이고, `e4csfxgrdc5_mirror_dg`는 그 뒤 [DG]를 적용한 파일이다. 규칙은 CLAUDE.md [P8-SCREEN]·[P8]·[P8-SUB]·[P8-LB], 설계는 `docs/PLAN_p8_20261106.md`다. 판정은 2026-11-06 판정 v2 차이 없음(유지)이다(A −0.455M, 가드 위반 없음, `outputs/experiment_log.csv`의 `memo:증류 P8 판정`). [SUB-1106] 생성 조건(남은 제출 12회 → A ≤ −0.3M)을 충족해 사용자 승인 뒤 만들었고 **이 기록을 쓴 시점에 미제출**이다. `run_all.py` 반영은 리더보드 결과를 본 뒤 정한다.
+
+**계산 순서:**
+
+1. **교사 OOF:** 학습 구간 전체(ts ≤ 2025-06-01 00:00)에서 교사를 블록 4개 OOF로 학습해 학습 행마다 ŷ_T(이용률, 0~1.2)를 만든다. 교사 시드 7.
+2. **학생 S:** G2와 같은 train_final 경로(`config/csfxg2_cfg.json`, 같은 프레임·같은 cfg·같은 학습 행·`pipeline.train_predict`)로 시드 5개(7, 42, 123, 2024, 31337)를 학습한다. 학습 정답 y만 ŷ_T로 바꾸고, 그 뒤 cs 변환(r = clip(ŷ_T ÷ d, 0, 3), 가중치 × d)은 그대로다. 발전소별 중앙값을 내어 구성 그대로 묶음 합을 낸다.
+3. **C:** CatBoost는 다시 학습하지 않는다. `e4csfxgrc5_mirror`를 만든 시드 5개 발전소별 중앙값(`data/processed/test_pred_sites_e4csfxgrc5_mirror.parquet`, SHA256 `FCA8AB9683AECFFFD0EC7612D5073F209AF64342DE17284B45E5B8AA0391C53F`)의 묶음 합이다. 쓰기 전에 두 가지를 확인한다. 시드 5개 저장본의 중앙값이 이 파일과 같아야 하고, 0.5 × `e4csfxgr5_mirror`(SHA256 `6D58DBACF8D0F6D907FE8A18158678E783D20377539BF79368259B999CFACC0D`) + 0.5 × 이 몫을 저장 경로로 다시 만든 `forecast.csv`가 `e4csfxgrc5_mirror/forecast.csv` 해시 `1C29DD94E19D5A382E26B4241854152EFA9F92B72A7E91586875D27CA0BEB554`와 같아야 한다.
+4. **B:** 0.5 × S + 0.5 × C (`cv3_p3.blend`, 비율 고정).
+5. **DG:** 예측 = max(0, B × (1 + s(t − t̄))). s −0.510%/년(기울기 대상 208곳), t̄ 4.392년(2024-05-23)이고 [DG-final] 값과 같다(`make_dg_submission.py`가 기존 cs+DG 파일로 확인).
+
+**교사 정의:** LightGBM, G2와 같은 설정(`pipeline.LGB_PARAMS`, 600그루, L1)·가중치(train SMP × k × 설비용량 × d)·cs 목표·mode both다. 피처는 G2 163열 + 실측 13열 = 176열이다. 실측 13열: obs_wa_cloud, obs_wa_temp, obs_wa_humidity, obs_wa_rain, obs_wa_wind_speed, obs_wb_cloud, obs_wb_temp, obs_wb_rel_hum, obs_wb_uv_idx, obs_wb_vis, obs_wb_wind_speed, obs_wb_dew_point, obs_wb_precip_1h.
+- **실측 열:** 값은 대상 시각의 실측 하나다. 파생(`_m2`·`_lead1`·일 요약·지점 평균)은 만들지 않고, A가 비었을 때 B로 채우지도 않는다.
+- **관측소 연결:** `data/raw/train/observed_wa.parquet`는 `sites.wa_station`, `observed_wb.parquet`는 `sites.wb_station`으로 붙인다.
+- **원천 종류:** 실측은 원천 종류 `observed_weather`(금지 종류 그대로), 원천 시각 대상일 24:00(+1440분)으로 등록한다. 교사 cfg에만 둔 예외 플래그 `teacher_obs`({"cols": 실측 13열, "before": 2025-06-01 01:00})가 있을 때만 `pipeline.check_no_leak`이 그 열을 검사에서 뺀다. 나머지 163열은 평소대로 검사한다. `pipeline.train_predict`는 플래그가 있으면 학습·예측 프레임이 모두 before 이전 행인지 확인한다.
+
+**실측 정리 규칙 (`cv3_p8.clean_obs`):**
+1. (관측소, ts) 중복 키는 평균한다. A 6개, B 0개다.
+2. 물리 범위 밖 값은 NaN으로 둔다: 운량 0~100, 습도 0~100, 기온 −50~50, 이슬점 −60~50, A 풍속 0~60 m/s, B 풍속 0~216 km/h, 자외선 지수 0~20, 시정 0~100 km, 강수량 0~200 mm. 해당 행은 A 풍속 14행, B 운량 433행, B 자외선 380행, B 풍속 206행이다.
+3. B 실측 8열 전체를 대상 시각 2021-11-01 01:00 ~ 2021-12-01 00:00(양끝 포함)에서 NaN으로 둔다. 해당 행은 52,560행이다.
+
+실측 파일은 pyarrow 행 필터(ts < before)로 읽는다. 평가 구간에는 실측 파일이 없다.
+
+**블록·OOF 절차 (`cv3_p8.block_bounds`·`teacher_oof`):**
+- **블록 나누기:** 대상일(ts − 1시간의 날짜) 순서로 연속한 블록 4개로 나눈다. 경계는 학습 행(exclude 아님) 수가 4등분되도록 날짜 단위로 정한다. 날짜별 행 수의 앞쪽 누적 합 ÷ 전체가 k/4 이상이 되는 첫 날짜가 블록 k+1의 첫날이고, 하루는 쪼개지 않는다.
+- **이번 블록:** 경계는 2023-07-14, 2024-05-29, 2024-11-22이고, 블록 학습 행은 547,401 / 547,703 / 546,055 / 545,440이다.
+- **OOF 학습:** 블록마다 블록 밖 학습 행(약 164만 행)으로 교사를 학습해 블록의 모든 행을 예측한다. 장애 표시 행도 예측은 한다. 모든 행은 정확히 한 번 예측된다.
+- **OOF 값:** 교사 kWh 예측 ÷ 설비용량을 0~1.2로 자른 값이 ŷ_T다.
+- **교사 OOF 파일:** `data/processed/p8_teacher_oof_final_e4csfxgrdc5_mirror.parquet`(2,190,128행, SHA256 `90AA9C07C8B01807972BC56A47E46EC3389771CB0BBFBDE8A93A2E23EF34F283`). ŷ_T 배열 바이트 해시 `990b5f00c5a7fb44e09bd48ed982700a8b70b5d1d81fff6c6966d3b2bc3b67f4`는 같은 이름 .json에 있다.
+- **교사 실측 열 gain 비중:** 블록별 19.1 / 21.6 / 17.2 / 22.6%.
+
+**학생 추론 경로:** 학생 cfg는 G2 cfg 그대로다.
+- **피처:** 163열 해시는 `cv3_p3.FEATS_SHA` `1223ec34…684b`이고, 교사 플래그는 없다.
+- **실측 열 없음:** 학생 학습·추론 프레임에 실측 열이 없다(`cv3_p8.student_cfg`·`frames_clean`).
+- **검사:** 누출 검사(기준 전일 17:00)와 평가 구간 가용성 검사를 학생 cfg로 했고, 실패 0·경고 0이다. 원천 종류는 observed_weather 0열, actual_energy 0열, smp 0열이다(`outputs/availability_report_e4csfxgrdc5_mirror.csv`).
+- **정답 교체:** 학생 학습 2,186,599행의 정답을 ŷ_T로 바꿨다. ŷ_T − y(설비용량 대비 %)는 평균 +0.173, 절댓값 평균 5.805, p5 −13.26, p95 +14.96이다.
+
+```powershell
+# 1)~11) 위 P3 경로까지 (e4csfxgr5_mirror·e4csfxgrc5_mirror와 CatBoost 시드 저장본 test_pred_cb_e4csfxgrc5_mirror_seed*.parquet가 있어야 한다)
+& $py src\make_p8_submission.py --no-other-training                      # 사전 확인 → 교사 OOF 4회 → 학생 시드 5개 → e4csfxgrdc5_mirror
+& $py src\make_dg_submission.py --src e4csfxgrdc5_mirror --name e4csfxgrdc5_mirror_dg   # [DG] 후처리
+& $py src\check_fx_sub.py e4csfxgrdc5_mirror_dg --preset P8               # [P8-SUB] 조건 검사
+```
+
+- **사전 확인 (`make_p8_submission`):**
+  - [P8-SUB] 생성 조건(`cv3_p8.gate_from_log`)
+  - 입력 해시 2개와 CatBoost 몫 재현
+  - 규칙·권역 표·버전·CatBoost 설정, GFS manifest, 전원
+  - selftest 205/205
+  - E4 시드 42 fold1 재현(차이 0원)
+  - 결측 위치, 학생 피처 해시 = G2·실측 열 없음
+  - 학생 누출·가용성 검사(실패·경고 없음)
+  - 실측 확인·교사 누출 검사(플래그 있으면 통과, 빼면 실패)·블록 확인
+- **소요 시간 (2026-11-06 실측, 전원 연결):** 교사 블록당 228~239초(4회 15분 41초), 학생 시드당 325~338초(5회 27분 22초)다(`outputs/p8_final_times.csv`). 사전 확인을 합친 전체는 22:15~23:02, 약 47분이다.
+- **[P8-SUB] 결과:**
+  - 입력 해시: G2 `6D58DBAC…CC0D`, CatBoost `1C29DD94…B554`가 일치하고, CatBoost 몫 재현 해시도 같다.
+  - check_submission·official_validator 종료 코드 0.
+  - 연간 합계 60,072.5 MWh: `e4csfxgrc5_mirror_dg` 60,094.2 MWh 대비 −0.036%, 기준 ±3%.
+  - 묶음별 최댓값 시각: G1·G2 모두 ts 13시.
+  - ts 21~5시 합계 0 kWh.
+  - 차이 크기: (1) fold3 S1·S2 평균 1.563%, (2) 평가 구간 1.258%, (2)÷(1) = 0.805배, 기준 0.5~2배.
+  - 학생 시드 5개 메타의 피처 해시 = G2이고, 가용성 통과, 같은 교사 OOF(시드 7)다.
+- **예측 합계 (MWh, DG 전):**
+  - 학생 60,562.2, CatBoost 60,526.2, 결합 60,544.2(G1 30,129.6 / G2 30,414.6).
+  - DG 뒤 60,072.5(G1 29,894.8 / G2 30,177.7).
+- **파일 해시 (원본, Windows):** `e4csfxgrdc5_mirror/forecast.csv` `760ED735F61E8E1FB8F0DD0EAF0B74667961A9D000196558AD879A272CFAF032`, `e4csfxgrdc5_mirror_dg/forecast.csv` `B41A651FB824833540E27D4D09E9E2ACCBE78DD9547E1C325BC0B71937FC6B72`, 두 `composition.csv` `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE`(다른 제출 파일과 같음). 학생 발전소별 중앙값 `data/processed/test_pred_sites_e4csfxgrdc5_mirror.parquet` `40988747F67722F0D8492B2C4E6D0B5005F6F3DAF7FB9698B89B4997050FBF5D`. LF 해시는 5절 표에 있다.
+- **재현 한계:** 이 파일은 한 번 만들었고 다시 만들어 해시를 대조하지 않았다. LightGBM `deterministic=True`, 같은 PC라 같은 값이 나와야 한다는 것은 추론이다. 교사 OOF는 G2와 같은 LightGBM 경로라 E4·G2 재현 확인과 같은 성질을 기대한다. `run_all.py`에는 없다(리더보드 결과를 본 뒤 정한다). 코드 제출 대상(리더보드 최고점)이 되면 `run_all.py`에 넣고 새 폴더에서 처음부터 다시 실행해 해시를 대조해야 한다.
+
 ## 4. 단계별 소요 시간 (2026-10-22 실측, 위 하드웨어, 전원 연결)
 
 | 단계 | 시간 | 비고 |
@@ -517,11 +586,16 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
 | `e4csfxgrc5_mirror/composition.csv` (`--with-p3`) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
 | `e4csfxgrc5_mirror_dg/forecast.csv` (`--with-p3`) | `7D26B6B13153EAC7E97E7E7CF77E775E7B3764995AB3C45D94EB5F688770FB5F` | `B2FC8A9454C68A0CA540FEB275585FECDACCA7F240BD90029FB0EC199FC0FC42` |
 | `e4csfxgrc5_mirror_dg/composition.csv` (`--with-p3`) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
+| `e4csfxgrdc5_mirror/forecast.csv` (P8, 손 실행) | `760ED735F61E8E1FB8F0DD0EAF0B74667961A9D000196558AD879A272CFAF032` | `B88BD1367A1250188A31385F3F893C3027F127D956722517DFB22B4D30BD6D20` |
+| `e4csfxgrdc5_mirror/composition.csv` (P8, 손 실행) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
+| `e4csfxgrdc5_mirror_dg/forecast.csv` (P8, 손 실행) | `B41A651FB824833540E27D4D09E9E2ACCBE78DD9547E1C325BC0B71937FC6B72` | `B50FEF1C23D270BAD963E99B45FED0A33144A623AE7CB7EB870BF23A523CAA28` |
+| `e4csfxgrdc5_mirror_dg/composition.csv` (P8, 손 실행) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
 
 cs 2종의 원본 해시는 2026-10-23 원래 저장소 `outputs/submissions`의 실제 파일과 같음을 확인했다.
 F1 2종의 원본 해시는 2026-11-03 `outputs/submissions`의 실제 파일과 같음을 확인했고, LF 해시는 그 파일에서 계산했다.
 G1 2종의 원본·LF 해시도 2026-11-03 `outputs/submissions`의 실제 파일에서 계산했다. **G1은 `run_all.py`가 비교하지 않으므로 손으로 대조한다.** (→ 2026-11-03 `--with-gfs`를 주면 `run_all.py`가 비교한다)
 G2 2종의 원본·LF 해시는 2026-11-04 `outputs/submissions`의 실제 파일에서 계산했다. 2026-11-03에 한 번 만든 파일의 값이고, 다시 만들어 대조하지는 않았다. **G2는 `run_all.py`가 비교하지 않으므로 손으로 대조한다.** (→ 2026-11-04 `--with-g2`를 주면 `run_all.py`가 비교한다)
+P8 2종은 2026-11-06에 `make_p8_submission.py`·`make_dg_submission.py`로 한 번 만든 파일의 값이다. **`run_all.py`가 비교하지 않으므로 손으로 대조한다**(3절 "P8 경로"). 이 기록을 쓴 시점에 미제출이다.
 P3 2종은 2026-11-05에 만든 파일(리더보드 8회차 제출)의 값이다. 2026-11-06 새 폴더에서 `run_all.py --with-cs --with-g2 --with-p3`로 다시 만들어 원본·LF 해시가 모두 같았다(`--with-p3`를 주면 `run_all.py`가 비교한다).
 
 전처리 결과 (`data/processed/`, parquet):
