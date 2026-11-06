@@ -354,6 +354,7 @@ VS Code, Claude Code, 터미널을 모두 닫고 진행한다 (폴더가 열려 
 Remove-Item -LiteralPath "C:\Users\Administrator\Desktop\OBIC 경진대회" -Recurse -Force   # data, .venv, zip, 출력 전부
 ```
 
+- [ ] `data\external\gefs_aod`(GEFS-Aerosols AOD 사각형 격자값, 2026-11-06 받음, git 제외)도 지운다. 위 명령이 프로젝트 폴더째 지우므로 함께 지워지고, 지운 뒤 `Test-Path "C:\Users\Administrator\Desktop\OBIC 경진대회\data\external\gefs_aod"`가 False인지 확인한다. 다른 곳에 복사해 둔 사본이 있으면 그것도 지운다.
 - [ ] **휴지통은 비우지 않는다.** 원래 주인의 파일이 들어 있을 수 있다. `Remove-Item`은 휴지통을 거치지 않으므로 비울 필요도 없다.
 - [ ] 다운로드 폴더에 남은 대회 자료(데이터 zip, 문제정의서 등)를 `Remove-Item -LiteralPath <경로>`로 삭제한다. 탐색기로 지워서 휴지통에 들어갔다면, 휴지통에서 내 파일만 골라 영구 삭제한다.
 - [ ] 직접 설치한 프로그램(Python, Git 등)을 제거할지 노트북 관리자에게 확인한다.
