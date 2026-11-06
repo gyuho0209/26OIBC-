@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "run_all"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "run_all"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -2400,6 +2400,172 @@ def p4_tests(train_src: dict) -> None:
     record("P4: 결측 처리 동작", "통과", nan_dir)
 
 
+def p5_tests(train_src: dict) -> None:
+    import ast, importlib.util, json
+    import cv3_p3 as C3
+    import cv3_p5 as Q5
+    from cv3 import FOLDS
+    from cv3_seedsets import SETS
+    from scoring import k_of, PENALTY_RATE
+    smp = P.load_smp_train()
+    cfg = {**E4, "target": "cs"}
+
+    def configs():
+        assert list(Q5.CONFIGS) == ["p3", "d6l3", "d6l10", "d8l3", "d8l10", "d10l3", "d10l10"], f"{list(Q5.CONFIGS)}"
+        assert C3.CB_PARAMS == dict(loss_function="MAE", leaf_estimation_method="Exact", depth=8, iterations=1200, learning_rate=0.06, bootstrap_type="Bernoulli",
+                                    subsample=0.8, rsm=0.8, thread_count=8, allow_writing_files=False), "P3 설정이 바뀜"
+        assert Q5.CONFIGS["p3"] == C3.CB_PARAMS and "l2_leaf_reg" not in Q5.CONFIGS["p3"], "기준 = 현재 P3 설정"
+        for n in Q5.CANDS:
+            c = Q5.CONFIGS[n]
+            diff = {k for k in set(c) | set(C3.CB_PARAMS) if c.get(k) != C3.CB_PARAMS.get(k)}
+            assert diff <= {"depth", "l2_leaf_reg", "iterations", "learning_rate"}, f"{n}: P3와 다른 항목 {diff}"
+            assert c["iterations"] == 2000 and c["learning_rate"] == 0.04 and n == f"d{c['depth']}l{c['l2_leaf_reg']}", n
+        assert {(Q5.CONFIGS[n]["depth"], Q5.CONFIGS[n]["l2_leaf_reg"]) for n in Q5.CANDS} == {(d, l) for d in (6, 8, 10) for l in (3, 10)}, "격자"
+        assert Q5.ORDER[0] == "p3" and len(Q5.ORDER) == 7 and len(Q5.CANDS) == 6, "학습 순서"
+        assert Q5.resolved_want("p3") == C3.CB_RESOLVED and Q5.resolved_want("d10l10")["l2_leaf_reg"] == 10 and Q5.resolved_want("d6l3")["depth"] == 6, "기본값 포함 설정"
+        assert Q5.tag_of("d8l10") == "E4csF1G2cb5d8l10" and Q5.G2_TAG == "E4csF1G2" and Q5.P3_CB_TAG == "E4csF1G2cb", "저장 이름"
+        return passed("후보 6개 = depth {6, 8, 10} × l2_leaf_reg {3, 10}, 2000회·0.04, 나머지 P3와 같음, 기준 p3 = cv3_p3 설정 그대로, 저장 이름")
+    record("P5: 설정 표", "통과", configs)
+
+    def rule_words():
+        with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert Q5.rule_text() in text, f"문구 없음: {Q5.rule_text()}"
+        assert Q5.RULE_KEY_SELECT in text and Q5.RULE_KEY in text, "규칙 머리"
+        with open(os.path.join(P.ROOT, "requirements.txt"), encoding="utf-8") as fh:
+            req = dict(l.split("#")[0].strip().split("==") for l in fh if "==" in l.split("#")[0])
+        Q5.check_versions(get=lambda k: req[k])
+        for fake in ({**req, "catboost": "1.2.9"}, {**req, "numpy": "0.0"}):
+            try:
+                Q5.check_versions(get=lambda k: fake[k])
+            except SystemExit:
+                continue
+            return "다름", "버전이 달라도 통과함"
+        return passed("설정이 CLAUDE.md [P5-SELECT] 문구와 같고, 버전이 다르면 멈춤")
+    record("P5: 설정이 규칙 문구와 같음", "통과", rule_words)
+
+    def fold1_def():
+        name, start, end = FOLDS[0]
+        assert (name, start, end) == ("fold1", pd.Timestamp("2022-06-01 01:00", tz="Asia/Seoul"), pd.Timestamp("2023-06-01 00:00", tz="Asia/Seoul")), f"{FOLDS[0]}"
+        assert Q5.fold_of("fold1") == FOLDS[0] and (Q5.SEL_SET, Q5.SEL_FOLD) == ("S1", "fold1"), "고르는 칸"
+        assert SETS["S1"] == [2024, 31337, 1234] and SETS["S2"] == [11, 99, 777], f"{SETS}"
+        return passed("고르는 fold = src/cv3.py fold1 (검증 2022-06-01 01:00~2023-06-01 00:00), 시드 S1 2024·31337·1234")
+    record("P5: 고르는 fold와 시드", "통과", fold1_def)
+
+    def select_rule():
+        w = {n: 100e6 for n in Q5.CONFIGS}
+        assert Q5.choose({**w, "p3": 1.0, "d8l10": 48e6, "d10l3": 48e6 + 0.5}) == "d8l10", "1원 이내 동률이면 depth 작은 쪽, 기준 p3는 고르지 않음"
+        assert Q5.choose({**w, "d10l10": 47e6, "d6l10": 47e6 + 0.9, "d6l3": 47e6 + 0.9}) == "d6l3", "동률이면 depth, 그다음 l2 작은 쪽"
+        assert Q5.choose({**w, "d10l10": 47e6, "d6l10": 47e6 + 1.5}) == "d10l10", "1원 넘게 차이 나면 낮은 쪽"
+        assert Q5.gate(49e6, 50e6) and not Q5.gate(49e6 + 1.0, 50e6) and Q5.gate(30e6, 50e6) and not Q5.gate(50e6, 50e6), "문턱 1.0M (경계는 통과)"
+        try:
+            Q5.choose({"d8l3": 1.0})
+        except ValueError:
+            return passed("가장 낮은 후보, 1원 이내 동률은 depth·l2 작은 쪽, P3 설정 대비 1.0M 이상 낮아야 통과(경계 통과)")
+        return "다름", "설정 구성이 달라도 통과함"
+    record("P5: 선택·동률·문턱", "통과", select_rule)
+
+    def fold1_blend():
+        ts = pd.Series(smp.index[5000:5003])
+        g = pd.DataFrame({"group": ["G1"] * 3 + ["G2"] * 3, "ts": pd.concat([ts, ts], ignore_index=True), "actual": [10.0, 20.0, 0.0, 5.0, 8.0, 1.0]})
+        S, C = np.array([12.0, 18.0, 0.0, 4.0, 10.0, 2.0]), np.array([9.0, 23.0, 1.0, 5.0, 6.0, 0.0])
+        smp_df = smp.rename("smp").reset_index()
+        r = Q5.blend_w(g.assign(forecast=S), g.assign(forecast=C), smp_df)
+        wt = PENALTY_RATE * g.ts.map(smp).to_numpy() * k_of(g.ts)
+        a = g.actual.to_numpy()
+        for key, fc in (("W_blend", 0.5 * S + 0.5 * C), ("W_cb", C), ("W_g2", S)):
+            assert abs(r[key] - float((wt * np.abs(fc - a)).sum())) < 1e-6, f"{key}: {r[key]}"
+        try:
+            Q5.blend_w(g.assign(forecast=S), g.assign(forecast=C, actual=a + 1.0), smp_df)
+        except SystemExit:
+            return passed("W = 0.1 × SMP × k × |0.5 × S + 0.5 × C − 실적| 합 (DG 없음), 단독 W도 같은 식, 실적이 다르면 멈춤")
+        return "다름", "실적이 달라도 통과함"
+    record("P5: fold1 결합 W (DG 없음)", "통과", fold1_blend)
+
+    def fixed():
+        with open(os.path.join(P.ROOT, "src", "cv3_p5.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+        bad = [a for a in args if any(k in a for k in ("weight", "ratio", "blend", "depth", "iter", "lr", "l2", "seed", "thresh", "margin", "config", "fold", "thread", "-tag", "choose"))]
+        assert not bad, f"설정·문턱을 바꾸는 인자 {bad}"
+        assert C3.BLEND_WEIGHT == 0.5 and Q5.MARGIN_M == 1.0 and Q5.TIE_WON == 1.0 and Q5.SUB_A_MAX == -1.2 and Q5.P3_MEAN_M == 129.914, "고정값"
+        return passed("비율 50:50·문턱 1.0M·동률 1원·[P5-SUB] −1.2M 고정, 설정·시드·문턱을 바꾸는 인자 없음")
+    record("P5: 설정·문턱 인자 없음", "통과", fixed)
+
+    def gates():
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "s.json")
+            cases = [(None, False), ({"passed": False, "chosen": "d8l10", "params": Q5.CONFIGS["d8l10"]}, False),
+                     ({"passed": True, "chosen": "p3", "params": Q5.CONFIGS["p3"]}, False),
+                     ({"passed": True, "chosen": "d8l10", "params": Q5.CONFIGS["d8l3"]}, False),
+                     ({"passed": True, "chosen": "d8l10", "params": Q5.CONFIGS["d8l10"]}, True)]
+            for j, ok in cases:
+                if j is not None:
+                    with open(p, "w", encoding="utf-8") as fh:
+                        json.dump(j, fh)
+                try:
+                    got = Q5.stage2_gate(p) == "d8l10"
+                except SystemExit:
+                    got = False
+                assert got == ok, f"{j}: {got}"
+        f = ["a", "b"]
+        assert C3.reuse_problems({**Q5.meta_now("d8l10", f), "seed": 1}, Q5.meta_now("d8l10", f)) == [], "같은 설정인데 막힘"
+        assert C3.reuse_problems(Q5.meta_now("d8l3", f), Q5.meta_now("d8l10", f)), "다른 설정을 재사용함"
+        assert C3.reuse_problems(Q5.meta_now("d8l10", ["a", "c"]), Q5.meta_now("d8l10", f)), "다른 피처를 재사용함"
+        assert Q5.sub_gate(Q5.CAP_TIER, -1.2) and not Q5.sub_gate(Q5.CAP_TIER, -1.19) and not Q5.sub_gate("차이 없음(유지)", -3.0), "[P5-SUB] 기준"
+        return passed("1단계 기록 없음·미달·기준 설정·설정 불일치면 2단계 시작 안 함, 설정·피처가 다르면 재사용 안 함, [P5-SUB] 기준")
+    record("P5: 2단계 시작·재사용 검사", "통과", gates)
+
+    def untouched():
+        for name in ("pipeline.py", "train_final.py", "cv3.py", "run_all.py", "gfs_features.py", "cv3_fx.py", "make_dg_submission.py",
+                     "make_p3_submission.py", "cv3_p3.py", "cv3_p4.py", "diag_p3_threads.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            for n in ast.walk(tree):
+                mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                assert "cv3_p5" not in [m.split(".")[0] for m in mods], f"{name}가 cv3_p5를 불러옴"
+        with open(os.path.join(P.ROOT, "src", "cv3_p5.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        mods = [m for n in ast.walk(tree) for m in ([x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else [])]
+        assert not [m for m in mods if m.split(".")[0] in ("catboost", "xgboost", "cv3_p4")], f"cv3_p5가 직접 불러옴: {mods}"
+        with open(os.path.join(P.ROOT, "requirements.txt"), encoding="utf-8") as fh:
+            pins = dict(l.split("#")[0].strip().split("==") for l in fh if "==" in l.split("#")[0])
+        assert len(pins) == 20 and pins.get("catboost") == "1.2.10" and "xgboost" not in pins, f"requirements.txt가 바뀜 {len(pins)}개"
+        return passed("제출 경로·P3·P4 모듈이 cv3_p5를 불러오지 않음, cv3_p5는 catboost를 cv3_p3로만 불러옴, requirements.txt 20개 그대로")
+    record("P5: 기존 경로 불변", "통과", untouched)
+
+    def network():
+        bad = []
+        with open(os.path.join(P.ROOT, "src", "cv3_p5.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        for n in ast.walk(tree):
+            mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+            bad += [m for m in mods if m.split(".")[0] in ("http", "urllib", "socket", "requests", "ssl", "ftplib", "aiohttp")]
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and "smp.csv" in n.value:
+                bad.append(n.value)
+        return ("다름", str(bad)) if bad else passed("네트워크 import 없음, 평가 구간 smp.csv 경로 없음")
+    record("P5: 네트워크·평가 구간 SMP 읽기 없음", "통과", network)
+
+    if importlib.util.find_spec("catboost") is None:
+        record("P5: 실제 CatBoost 학습 (합성)", "통과", lambda: passed("catboost 없음, 건너뜀 (제출 경로 환경). 실험 사전 확인은 버전 검사에서 멈춘다"))
+        return
+
+    def real_cb():
+        F, gen, start, end = p3_frames(train_src, cfg)
+        va, m, feats, timer, n = C3.run_seed(cfg, 2024, F, gen, start, end, smp, fit_fn=Q5.make_fit("d10l10", iterations=5))
+        assert list(va.columns) == ["site_id", "ts", "energy", "kwh_2024"], f"저장 열 {list(va.columns)}"
+        assert not va.kwh_2024.isna().any() and (va.kwh_2024 >= 0).all(), "예측 NaN·음수"
+        bad = C3.resolved_problems(C3.model_params(m), {**Q5.resolved_want("d10l10"), "iterations": 5, "random_seed": 2024})
+        assert not bad, f"설정 {bad}"
+        v2, *_ = C3.run_seed(cfg, 2024, F, gen, start, end, smp, fit_fn=Q5.make_fit("d10l10", iterations=5))
+        assert np.array_equal(va.kwh_2024.to_numpy(), v2.kwh_2024.to_numpy()), "같은 시드 2회의 값이 다름"
+        v3, *_ = C3.run_seed(cfg, 2024, F, gen, start, end, smp, fit_fn=Q5.make_fit("d6l10", iterations=5))
+        assert not np.array_equal(va.kwh_2024.to_numpy(), v3.kwh_2024.to_numpy()), "depth가 값을 바꾸지 않음"
+        msg = Q5.check_settings()
+        return passed(f"설정 d10l10으로 학습·저장 형식, 같은 시드 2회 값 같음, depth가 값을 바꿈, 7개 설정 기본값 확인: {msg[:60]}…")
+    record("P5: 실제 CatBoost 학습 (합성)", "통과", real_cb)
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -2454,6 +2620,8 @@ def main() -> int:
     p3_tests(train_src)
     print("== P4 XGBoost ==", flush=True)
     p4_tests(train_src)
+    print("== P5 CatBoost 설정 ==", flush=True)
+    p5_tests(train_src)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)
