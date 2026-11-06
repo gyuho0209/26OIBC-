@@ -2926,7 +2926,7 @@ def p8_tests(train_src: dict) -> None:
         assert seed_line in src and seed_line in tf_src and "P.train_predict(c, TR, PR, mask, smp)" in src and "P.train_predict(c, TR, PR, mask, smp)" in tf_src, "학생 학습이 train_final과 같은 호출이 아님"
         tree = ast.parse(src)
         args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
-        assert sorted(args) == ["--check-only", "--no-other-training", "--resume"], f"인자 {args}"
+        assert sorted(args) == ["--check-only", "--name", "--no-other-training", "--repro", "--resume"], f"인자 {args}"
         bad = []
         for n in ast.walk(tree):
             mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
@@ -2940,6 +2940,36 @@ def p8_tests(train_src: dict) -> None:
         return passed("이름 e4csfxgrdc5_mirror(_dg)·학생 시드 5개·교사 시드 7·입력 해시 2개 고정, 교사 경계 = 2025-06-01 01:00, 학생 학습 = train_final과 같은 호출, "
                       "학생 cfg·프레임 실측 열 없음·누출·가용성 검사 연결, check_fx_sub·diag_fx_gap·make_dg_submission에 P8 등록, 바꾸는 인자·catboost·네트워크 없음")
     record("P8 제출: 경로·고정값", "통과", sub_path)
+
+    def repro_p8():
+        import inspect, subprocess
+        import run_all as RA
+        import make_p8_submission as M8
+        assert RA.EXPECTED[("P8", "forecast")][0] == "760ED735F61E8E1FB8F0DD0EAF0B74667961A9D000196558AD879A272CFAF032", "P8 해시"
+        assert RA.EXPECTED[("P8DG", "forecast")][0] == "B41A651FB824833540E27D4D09E9E2ACCBE78DD9547E1C325BC0B71937FC6B72", "P8+DG 해시"
+        assert RA.EXPECTED[("P3", "forecast")][0] == M8.CB_SRC_SHA256 and RA.EXPECTED[("FXGR", "forecast")][0] == M8.G2_SRC_SHA256, "입력 해시가 G2·P3 기대 해시와 다름"
+        assert RA.P8_NEEDS == (M8.G2_SRC, M8.CB_SRC), "입력 폴더"
+        body = ast.parse(inspect.getsource(M8.check_core)).body[0].body[1:]    # 설명문을 뺀 코드만 본다
+        src = "\n".join(ast.unparse(n) for n in body)
+        assert all(x not in src for x in ("CLAUDE.md", "git", "experiment_log", "plan_regions", "check_rule")), "재현 경로 확인이 git·CLAUDE.md·기록에 기댐"
+
+        def dry(*opt):
+            r = subprocess.run([sys.executable, os.path.join(P.ROOT, "src", "run_all.py"), *opt, "--dry-run"], cwd=P.ROOT, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+            return r.returncode, r.stdout
+        rc, out = dry("--with-cs", "--with-g2", "--with-p3", "--with-p8")
+        assert rc == 0, f"종료 코드 {rc}"
+        p3dg = out.index("src/make_dg_submission.py --src e4csfxgrc5_mirror --name e4csfxgrc5_mirror_dg")
+        p8 = out.index("src/make_p8_submission.py --name e4csfxgrdc5_mirror --repro")
+        dg = out.index("src/make_dg_submission.py --src e4csfxgrdc5_mirror --name e4csfxgrdc5_mirror_dg")
+        assert p3dg < p8 < dg, "단계 순서"
+        assert out.count("src/fetch_gfs.py --verify") == 1 and "requirements.txt 20개 = 설치 버전" in out, "GFS 한 번·requirements 확인"
+        assert "14) 증류" in out and "16) 공식 검증기 official_validator (e4csfxgrdc5_mirror_dg)" in out, "단계 번호"
+        assert "make_p8" not in dry("--with-cs", "--with-g2", "--with-p3")[1], "--with-p8 없이 P8 단계가 들어감"
+        assert dry("--with-cs", "--with-g2", "--with-p3", "--with-p8", "--p3-name", "x")[0] != 0, "P3 이름이 기본값이 아닌데 멈추지 않음"
+        return passed("기대 해시 4개(P8·P8+DG), --with-cs --with-g2 --with-p3 --with-p8이 P3 뒤 14~16단계로 P8을 만들고 GFS는 한 번·requirements 확인, "
+                      "없으면 P8 단계 없음, P3 이름이 다르면 멈춤, 재현 경로 확인은 git·CLAUDE.md·기록에 기대지 않음")
+    record("P8 재현: run_all --with-p8", "통과", repro_p8)
 
 
 def p9_tests(train_src: dict) -> None:

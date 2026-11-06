@@ -8,6 +8,7 @@
 G1 (`e4csfxg5_*`, 2026-11-03 생성): **`run_all.py`에 G1 경로와 GFS 다운로드 단계는 아직 없다.** 지금은 3절 "G1 경로"의 명령을 손으로 실행해야 한다. G1은 외부 데이터 NOAA GFS를 쓴다 (1절). G1 제출 파일은 한 번 만들었고, 다시 만들어 해시를 대조하지는 않았다. (→ 2026-11-03 G1이 리더보드 최고점이 되어 11/23 전에 `run_all` 경로 추가와 재현 확인이 필요하다) (→ 2026-11-03 `--with-gfs`를 추가했다. 코드와 이 문서만 더했고 `--dry-run`과 읽기 전용 시험까지만 확인했다. **이 경로의 재현 실행은 아직 하지 않았다.** 아래 G1 기대 해시는 2026-11-03에 `train_final.py`·`make_dg_submission.py`를 직접 실행해 만든 파일(리더보드 6회차 제출)의 값이다)
 G2 (`e4csfxgr5_*`, 2026-11-03 생성, 이 기록을 쓴 2026-11-04 기준 **미제출** (→ 정정: 2026-11-04 04:52 리더보드 7회차 제출, S 6,457,043,299. 이 줄과 아래 표의 "미제출"은 이 기록을 쓴 시점의 상태다)): **`run_all.py`에 G2 경로는 아직 없다.** `--with-gfs`는 G1까지만 만들고, G2 폴더를 만들거나 G2 해시를 비교하는 인자는 없다. 지금은 3절 "G2 경로 (손 실행)"의 명령을 손으로 실행하고 5절 기대 해시와 손으로 대조해야 한다. G2 제출 파일은 한 번 만들었고, 다시 만들어 해시를 대조하지는 않았다. `run_all` 경로는 [G2-LB] 결과를 본 뒤에 추가한다. (→ 2026-11-04 `--with-g2`를 추가했다. 코드와 이 문서만 더했고 `--dry-run`과 읽기 전용 시험까지만 확인했다. **이 경로의 재현 실행은 아직 하지 않았다.** 아래 G2 기대 해시는 2026-11-03에 `train_final.py`·`make_dg_submission.py`를 직접 실행해 만든 파일(리더보드 7회차 제출)의 값이다) (→ 정정: 2026-11-04 재현 완료: 커밋 `abfdc91`, 새 폴더 clone, GFS 새로 받기, 12개 파일 해시 일치, manifest SHA256 일치, 실측 약 2시간 1분. 이 단락의 "경로는 아직 없다", "다시 만들어 해시를 대조하지는 않았다", "재현 실행은 아직 하지 않았다"는 이 기록을 쓴 시점의 상태다. 재현 기록은 3절 G2 경로의 "재현 실행 기록 (2026-11-04)")
 P3 (`e4csfxgrc5_*`, 2026-11-05 생성, 이 기록을 쓴 시점 기준 **미제출**): **`run_all.py`에 P3 경로는 없다.** 3절 "P3 경로"의 명령을 손으로 실행한다. 외부 소스로 CatBoost와 의존 패키지 10개를 더 쓴다(1절 둘째 표). 제출 파일은 한 번 만들었고, 다시 만들어 해시를 대조한 적이 없다. (→ 2026-11-06 01:21 리더보드 8회차 제출, S 6,459,975,945. 현재 최고점이자 운영 모델이다. 2026-11-06 `run_all.py --with-p3`를 추가했고 **새 폴더 재현은 아직 실행하지 않았다.** 이 줄의 앞부분은 기록을 쓴 시점의 상태다) (→ 2026-11-06 새 폴더 재현 완료: 커밋 `0947d19`, GFS 저장본 복사, `run_all.py --with-cs --with-g2 --with-p3` 종료 코드 0, 8개 폴더 16개 파일 해시 일치, manifest SHA256 일치, 단계 합계 149분 50초. 이 단락의 "다시 만들어 해시를 대조한 적이 없다"와 "새 폴더 재현은 아직 실행하지 않았다"는 쓴 시점의 상태다. 기록은 3절 P3 경로의 "재현 실행 기록 (2026-11-06)")
+P8 (`e4csfxgrdc5_*`, 2026-11-06 생성, 2026-11-06 23:15 리더보드 9회차 제출, S 6,460,152,986, **현재 최고점**): 2026-11-07 `run_all.py --with-p8`를 추가했다. 증류 학생(G2 경로, 정답 = 실측 기상 교사 OOF)과 P3의 CatBoost 몫을 50:50으로 결합한다. 새 외부 소스·패키지는 없다(`data/raw/train/observed_*.parquet`는 배포 데이터). **새 폴더 재현은 이 줄을 쓴 시점에 아직 실행하지 않았다.** 3절 "P8 경로".
 
 | 제출 폴더 | 내용 |
 |---|---|
@@ -23,6 +24,8 @@ P3 (`e4csfxgrc5_*`, 2026-11-05 생성, 이 기록을 쓴 시점 기준 **미제�
 | `e4csfxgr5_mirror_dg` (`--with-g2`) | `e4csfxgr5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 이 기록을 쓴 2026-11-04 기준 미제출 (→ 정정: 2026-11-04 04:52 리더보드 7회차 제출, S 6,457,043,299. 현재 최고점) |
 | `e4csfxgrc5_mirror` (`--with-p3`) | 0.5 × `e4csfxgr5_mirror` + 0.5 × CatBoost(G2와 같은 피처 163개, 시드 5개 중앙값). 구성 mirror (2026-11-05 생성) |
 | `e4csfxgrc5_mirror_dg` (`--with-p3`) | `e4csfxgrc5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 이 기록을 쓴 2026-11-05 기준 미제출 (→ 2026-11-06 01:21 리더보드 8회차 제출, S 6,459,975,945. 현재 최고점·운영 모델) |
+| `e4csfxgrdc5_mirror` (`--with-p8`) | 0.5 × 증류 학생(G2와 같은 피처 163개·설정, 학습 정답 = 실측 기상 교사 OOF, 시드 5개 중앙값) + 0.5 × CatBoost(`e4csfxgrc5_mirror`의 몫). 구성 mirror (2026-11-06 생성) |
+| `e4csfxgrdc5_mirror_dg` (`--with-p8`) | `e4csfxgrdc5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 2026-11-06 23:15 리더보드 9회차 제출, S 6,460,152,986 (현재 최고점) |
 
 제출하지 않은 실험(G3, G4, P2, P1, G5)은 문서 끝 "부록: 제출하지 않은 실험 (재현 대상 아님)"에 있고, 이 표와 5절 해시 표에는 넣지 않았다. P3(`e4csfxgrc5_*`)는 생성 기준을 넘어 [P3-SUB]대로 본문에 적었고, 이 기록을 쓴 2026-11-05 기준 리더보드에는 내지 않았다. (→ 2026-11-06 8회차로 제출했다)
 
@@ -261,6 +264,7 @@ data/raw/
 .venv\Scripts\python.exe src\run_all.py --with-cs --with-fx --with-gfs   # 8종 전부, 약 2시간 30분 (예상)
 .venv\Scripts\python.exe src\run_all.py --with-cs --with-g2    # 기본·cs 4종 + GFS 받기 + cs+F1+G2 2종(e4csfxgr5_mirror, e4csfxgr5_mirror_dg), 약 2시간 10분 (예상, → 정정: 2026-11-04 실측 약 2시간 1분, 4절). 받을 것이 있을 때만 인터넷 필요
 .venv\Scripts\python.exe src\run_all.py --with-cs --with-g2 --with-p3   # 위 + G2와 CatBoost 50:50 결합 2종(e4csfxgrc5_mirror, e4csfxgrc5_mirror_dg, 리더보드 8회차). 약 2시간 30분(GFS 복사) 또는 약 3시간 5분(새로 받기) (예상, 재현 실행 전. 3절 "P3 경로") (→ 정정: 2026-11-06 실측 약 2시간 30분(149분 50초, GFS 복사), 4절)
+.venv\Scripts\python.exe src\run_all.py --with-cs --with-g2 --with-p3 --with-p8   # 위 + 증류 학생과 CatBoost 50:50 결합 2종(e4csfxgrdc5_mirror, e4csfxgrdc5_mirror_dg, 리더보드 9회차·최고점). 약 3시간 20분(GFS 복사) (예상, 재현 실행 전. 3절 "P8 경로")
 .venv\Scripts\python.exe src\run_all.py --with-cs --with-fx --with-gfs --with-g2   # 10종 전부, 약 3시간 10분 (예상)
 ```
 
@@ -437,9 +441,9 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
   - **해시 비교:** 8개 폴더(`e4ens5_mirror`, `e4ens5_mirror_dg`, `e4cs5_mirror`, `e4cs5_mirror_dg`, `e4csfxgr5_mirror`, `e4csfxgr5_mirror_dg`, `e4csfxgrc5_mirror`, `e4csfxgrc5_mirror_dg`)의 `forecast.csv`·`composition.csv` 16개 파일이 5절 기대값과 모두 일치했다(Windows 원본 해시 기준, LF 해시도 같음). `run_all` 출력과 따로, 새 폴더와 원래 저장소의 16개 파일 SHA256 전체(64자)를 다시 계산해 모두 같음을 확인했다. P3는 `e4csfxgrc5_mirror` forecast `1C29DD94…B554`, `e4csfxgrc5_mirror_dg` forecast `7D26B6B1…FB5F`이다. 예측 합계 60,565.9 / 60,094.2 MWh도 [P3-SUB] 기록(60,094.2 MWh)과 같다. `forecast_kwh` 값의 최대 절대 차이는 따로 재지 않았다(바이트 단위로 같아 필요 없음). 전체 출력 `outputs/repro_20261106_run_all.log`, 진행 기록 `outputs/repro_20261106_progress.log`.
   - **한계:** Windows 한 대, 같은 CPU에서 한 번 실행한 결과다. GFS는 2026-11-04 새로 받기 재현에서 manifest가 일치했으므로 이번에는 복사했다. Windows 밖 실행, 다른 CPU, 배포 zip에서 새로 푼 `data/raw`로의 재현은 하지 않았다. 새 폴더의 `outputs/submission_log.csv`·`selftest_log.csv`·`p3_final_times.csv`에는 실행이 줄을 추가했지만 `run_all`은 원래 저장소의 파일을 건드리지 않았다(원래 저장소 `selftest_log.csv`의 2026-11-06 163줄은 재현 전에 selftest가 여는 파일을 확인하려고 원래 저장소에서 selftest를 한 번 돌린 기록이다). 새 폴더는 지우지 않고 두었다.
 
-### P8 경로 (손 실행, 2026-11-06 생성, `run_all` 미반영)
+### P8 경로 (2026-11-06 손 실행으로 생성, 2026-11-07 `run_all --with-p8` 추가)
 
-`e4csfxgrdc5_mirror`는 증류 학생과 CatBoost의 50:50 결합이고, `e4csfxgrdc5_mirror_dg`는 그 뒤 [DG]를 적용한 파일이다. 규칙은 CLAUDE.md [P8-SCREEN]·[P8]·[P8-SUB]·[P8-LB], 설계는 `docs/PLAN_p8_20261106.md`다. 판정은 2026-11-06 판정 v2 차이 없음(유지)이다(A −0.455M, 가드 위반 없음, `outputs/experiment_log.csv`의 `memo:증류 P8 판정`). [SUB-1106] 생성 조건(남은 제출 12회 → A ≤ −0.3M)을 충족해 사용자 승인 뒤 만들었고 **이 기록을 쓴 시점에 미제출**이다. `run_all.py` 반영은 리더보드 결과를 본 뒤 정한다.
+`e4csfxgrdc5_mirror`는 증류 학생과 CatBoost의 50:50 결합이고, `e4csfxgrdc5_mirror_dg`는 그 뒤 [DG]를 적용한 파일이다. 규칙은 CLAUDE.md [P8-SCREEN]·[P8]·[P8-SUB]·[P8-LB], 설계는 `docs/PLAN_p8_20261106.md`다. 판정은 2026-11-06 판정 v2 차이 없음(유지)이다(A −0.455M, 가드 위반 없음, `outputs/experiment_log.csv`의 `memo:증류 P8 판정`). [SUB-1106] 생성 조건(남은 제출 12회 → A ≤ −0.3M)을 충족해 사용자 승인 뒤 만들었고 **이 기록을 쓴 시점에 미제출**이다. `run_all.py` 반영은 리더보드 결과를 본 뒤 정한다. (→ 2026-11-06 23:15 리더보드 9회차 제출, S 6,460,152,986, 현재 최고점. 2026-11-07 `run_all.py --with-p8`를 추가했다. 아래 "한 번에 (새 PC)")
 
 **계산 순서:**
 
@@ -475,6 +479,19 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
 - **검사:** 누출 검사(기준 전일 17:00)와 평가 구간 가용성 검사를 학생 cfg로 했고, 실패 0·경고 0이다. 원천 종류는 observed_weather 0열, actual_energy 0열, smp 0열이다(`outputs/availability_report_e4csfxgrdc5_mirror.csv`).
 - **정답 교체:** 학생 학습 2,186,599행의 정답을 ŷ_T로 바꿨다. ŷ_T − y(설비용량 대비 %)는 평균 +0.173, 절댓값 평균 5.805, p5 −13.26, p95 +14.96이다.
 
+한 번에 (새 PC, 2026-11-07 추가):
+
+```powershell
+.venv\Scripts\python.exe src\run_all.py --with-cs --with-g2 --with-p3 --with-p8
+```
+
+- `--with-p8`만의 단계: 0)에서 `requirements.txt` 20개 = 설치 버전을 확인하고, `make_p8_submission`이 읽는 `e4csfxgr5_mirror`·`e4csfxgrc5_mirror`(와 CatBoost 시드 저장본)가 있거나 이번 실행에서 만들어지는지 학습 전에 확인한다. P3 폴더 이름이 기본값이 아니면 멈춘다.
+- 단계: 14) `make_p8_submission.py --name e4csfxgrdc5_mirror --repro`(교사 OOF 4회 → 학생 시드 5개 → 결합), 15) `make_dg_submission.py`, 16) 검증기 2종. 14)는 입력 해시 2개나 CatBoost 몫 재현 해시가 다르면 학습 전에 멈춘다.
+- `--repro`는 P3와 같은 원칙으로, 새 폴더에 없을 수 있는 것에 기대는 확인을 건너뛴다: 생성 조건(experiment_log), 규칙 문구·권역 표 커밋 대조(CLAUDE.md, git), selftest(DG 단계가 대신함), E4 재현(run_all 해시 비교가 대신함). 입력 해시·CatBoost 몫 재현, 권역 표 점검, 피처 해시, requirements, GFS manifest, 전원, 결측 위치, 학생 피처 = G2·실측 열 없음, 누출·가용성 검사, 실측 확인·교사 누출 검사·블록 확인은 그대로 한다.
+- `make_p8_submission.py --repro --check-only --name <새 이름>`은 학습 없이 사전 확인까지만 하고 파일을 만들지 않는다(2026-11-07 원래 저장소에서 통과).
+
+손으로 실행할 때:
+
 ```powershell
 # 1)~11) 위 P3 경로까지 (e4csfxgr5_mirror·e4csfxgrc5_mirror와 CatBoost 시드 저장본 test_pred_cb_e4csfxgrc5_mirror_seed*.parquet가 있어야 한다)
 & $py src\make_p8_submission.py --no-other-training                      # 사전 확인 → 교사 OOF 4회 → 학생 시드 5개 → e4csfxgrdc5_mirror
@@ -504,7 +521,7 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
   - 학생 60,562.2, CatBoost 60,526.2, 결합 60,544.2(G1 30,129.6 / G2 30,414.6).
   - DG 뒤 60,072.5(G1 29,894.8 / G2 30,177.7).
 - **파일 해시 (원본, Windows):** `e4csfxgrdc5_mirror/forecast.csv` `760ED735F61E8E1FB8F0DD0EAF0B74667961A9D000196558AD879A272CFAF032`, `e4csfxgrdc5_mirror_dg/forecast.csv` `B41A651FB824833540E27D4D09E9E2ACCBE78DD9547E1C325BC0B71937FC6B72`, 두 `composition.csv` `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE`(다른 제출 파일과 같음). 학생 발전소별 중앙값 `data/processed/test_pred_sites_e4csfxgrdc5_mirror.parquet` `40988747F67722F0D8492B2C4E6D0B5005F6F3DAF7FB9698B89B4997050FBF5D`. LF 해시는 5절 표에 있다.
-- **재현 한계:** 이 파일은 한 번 만들었고 다시 만들어 해시를 대조하지 않았다. LightGBM `deterministic=True`, 같은 PC라 같은 값이 나와야 한다는 것은 추론이다. 교사 OOF는 G2와 같은 LightGBM 경로라 E4·G2 재현 확인과 같은 성질을 기대한다. `run_all.py`에는 없다(리더보드 결과를 본 뒤 정한다). 코드 제출 대상(리더보드 최고점)이 되면 `run_all.py`에 넣고 새 폴더에서 처음부터 다시 실행해 해시를 대조해야 한다.
+- **재현 한계:** 이 파일은 한 번 만들었고 다시 만들어 해시를 대조하지 않았다. LightGBM `deterministic=True`, 같은 PC라 같은 값이 나와야 한다는 것은 추론이다. 교사 OOF는 G2와 같은 LightGBM 경로라 E4·G2 재현 확인과 같은 성질을 기대한다. `run_all.py`에는 없다(리더보드 결과를 본 뒤 정한다). 코드 제출 대상(리더보드 최고점)이 되면 `run_all.py`에 넣고 새 폴더에서 처음부터 다시 실행해 해시를 대조해야 한다. (→ 2026-11-07 9회차가 최고점이 되어 `run_all.py --with-p8`를 넣었다. 새 폴더 재현은 이 줄을 쓴 시점에 실행 전이다)
 
 ## 4. 단계별 소요 시간 (2026-10-22 실측, 위 하드웨어, 전원 연결)
 
@@ -545,6 +562,7 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
 | P3 `make_p3_submission`·DG (`--with-p3`) | 약 60분 (예상) | 학습 합 53분 20초는 2026-11-05 손 실행 실측이다. 사전 확인·결합·DG는 재지 않았다 (→ 정정: 2026-11-06 실측 59분 13초, 아래 행) |
 | `--with-cs --with-g2 --with-p3` 합계 (예상) | 약 2시간 30분(GFS 복사) 또는 약 3시간 5분(새로 받기) | 2026-11-04 `--with-cs --with-g2` 실측 121분 12초(받기 37분 56초 포함) + P3 약 60분. `run_all`로 잰 값이 아니다 (→ 정정: 2026-11-06 GFS 복사 실측 149분 50초, 아래 행) |
 | **`--with-cs --with-g2 --with-p3` 실측 합계 (2026-11-06, 새 폴더, GFS 복사)** | 약 2시간 30분 (149분 50초) | 종료 코드 0. 같은 하드웨어, 전원 연결. 새로 받으면 0a)에 약 33~38분이 더 든다(2026-11-03 약 33분, 11-04 37분 56초 받기 실측) |
+| `--with-cs --with-g2 --with-p3 --with-p8` 합계 (예상) | 약 3시간 20분(GFS 복사) | 위 P3 실측 149분 50초 + P8 약 50분(2026-11-06 실측: 교사 15분 41초, 학생 시드 5개 27분 22초, 프레임·검사 약 3분, DG·검증기 약 2분). `run_all`로 잰 값이 아니다 |
 | 〃 0a) GFS 받기 / 0b) `--verify` | 13초 / 2초 | 받을 실행 없음(1,891/1,891), 둘 다 종료 코드 0. 0c) manifest SHA256 일치 |
 | 〃 1) 전처리 | 14초 | 종료 코드 0 |
 | 〃 2) E4 train_final / 3) E4 DG | 26분 38초 / 1분 45초 | 종료 코드 0 / 0 |
@@ -586,16 +604,16 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
 | `e4csfxgrc5_mirror/composition.csv` (`--with-p3`) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
 | `e4csfxgrc5_mirror_dg/forecast.csv` (`--with-p3`) | `7D26B6B13153EAC7E97E7E7CF77E775E7B3764995AB3C45D94EB5F688770FB5F` | `B2FC8A9454C68A0CA540FEB275585FECDACCA7F240BD90029FB0EC199FC0FC42` |
 | `e4csfxgrc5_mirror_dg/composition.csv` (`--with-p3`) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
-| `e4csfxgrdc5_mirror/forecast.csv` (P8, 손 실행) | `760ED735F61E8E1FB8F0DD0EAF0B74667961A9D000196558AD879A272CFAF032` | `B88BD1367A1250188A31385F3F893C3027F127D956722517DFB22B4D30BD6D20` |
-| `e4csfxgrdc5_mirror/composition.csv` (P8, 손 실행) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
-| `e4csfxgrdc5_mirror_dg/forecast.csv` (P8, 손 실행) | `B41A651FB824833540E27D4D09E9E2ACCBE78DD9547E1C325BC0B71937FC6B72` | `B50FEF1C23D270BAD963E99B45FED0A33144A623AE7CB7EB870BF23A523CAA28` |
-| `e4csfxgrdc5_mirror_dg/composition.csv` (P8, 손 실행) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
+| `e4csfxgrdc5_mirror/forecast.csv` (`--with-p8`) | `760ED735F61E8E1FB8F0DD0EAF0B74667961A9D000196558AD879A272CFAF032` | `B88BD1367A1250188A31385F3F893C3027F127D956722517DFB22B4D30BD6D20` |
+| `e4csfxgrdc5_mirror/composition.csv` (`--with-p8`) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
+| `e4csfxgrdc5_mirror_dg/forecast.csv` (`--with-p8`) | `B41A651FB824833540E27D4D09E9E2ACCBE78DD9547E1C325BC0B71937FC6B72` | `B50FEF1C23D270BAD963E99B45FED0A33144A623AE7CB7EB870BF23A523CAA28` |
+| `e4csfxgrdc5_mirror_dg/composition.csv` (`--with-p8`) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
 
 cs 2종의 원본 해시는 2026-10-23 원래 저장소 `outputs/submissions`의 실제 파일과 같음을 확인했다.
 F1 2종의 원본 해시는 2026-11-03 `outputs/submissions`의 실제 파일과 같음을 확인했고, LF 해시는 그 파일에서 계산했다.
 G1 2종의 원본·LF 해시도 2026-11-03 `outputs/submissions`의 실제 파일에서 계산했다. **G1은 `run_all.py`가 비교하지 않으므로 손으로 대조한다.** (→ 2026-11-03 `--with-gfs`를 주면 `run_all.py`가 비교한다)
 G2 2종의 원본·LF 해시는 2026-11-04 `outputs/submissions`의 실제 파일에서 계산했다. 2026-11-03에 한 번 만든 파일의 값이고, 다시 만들어 대조하지는 않았다. **G2는 `run_all.py`가 비교하지 않으므로 손으로 대조한다.** (→ 2026-11-04 `--with-g2`를 주면 `run_all.py`가 비교한다)
-P8 2종은 2026-11-06에 `make_p8_submission.py`·`make_dg_submission.py`로 한 번 만든 파일의 값이다. **`run_all.py`가 비교하지 않으므로 손으로 대조한다**(3절 "P8 경로"). 이 기록을 쓴 시점에 미제출이다.
+P8 2종은 2026-11-06에 `make_p8_submission.py`·`make_dg_submission.py`로 한 번 만든 파일의 값이다. **`run_all.py`가 비교하지 않으므로 손으로 대조한다**(3절 "P8 경로"). 이 기록을 쓴 시점에 미제출이다. (→ 2026-11-06 23:15 리더보드 9회차 제출. 2026-11-07 `--with-p8`를 주면 `run_all.py`가 비교한다)
 P3 2종은 2026-11-05에 만든 파일(리더보드 8회차 제출)의 값이다. 2026-11-06 새 폴더에서 `run_all.py --with-cs --with-g2 --with-p3`로 다시 만들어 원본·LF 해시가 모두 같았다(`--with-p3`를 주면 `run_all.py`가 비교한다).
 
 전처리 결과 (`data/processed/`, parquet):

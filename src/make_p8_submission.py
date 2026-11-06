@@ -5,6 +5,13 @@
     python src/make_p8_submission.py --no-other-training --check-only    # 사전 확인까지만 (학습·파일 생성 없음)
     python src/make_dg_submission.py --src e4csfxgrdc5_mirror --name e4csfxgrdc5_mirror_dg   # 그다음 [DG-final]
     python src/check_fx_sub.py e4csfxgrdc5_mirror_dg --preset P8          # [P8-SUB] 조건 검사
+    python src/make_p8_submission.py --name e4csfxgrdc5_mirror --repro    # run_all --with-p8 재현 경로. 아래 "재현 경로" 참고
+    python src/make_p8_submission.py --repro --check-only --name <이름>    # 학습 없이 사전 확인까지만 (시험용, 파일을 만들지 않는다)
+재현 경로 (--repro, 2026-11-07 추가): 새 폴더에는 실험 기록·git이 없을 수 있어 그것에 기대는 확인을 건너뛴다: 생성 조건(experiment_log),
+  규칙 문구·권역 표 커밋 대조(CLAUDE.md, git), selftest(DG 단계가 대신함), E4 재현(run_all 해시 비교가 대신함). P3의 --repro와 같은 원칙이다.
+  입력 해시 2개와 CatBoost 몫 재현, 권역 표 점검(check_regions), 피처 해시, requirements.txt 20개 = 설치 버전, GFS manifest, 전원, 결측 위치,
+  학생 피처 해시 = G2·실측 열 없음, 누출 검사, 가용성 검사, 실측 확인·교사 누출 검사·블록 확인은 그대로 한다. --no-other-training은 없어도 된다
+  (run_all을 돌리는 사람이 다른 학습이 없음을 확인한다). 계산은 실험 경로와 같다(같은 함수·같은 시드).
 
 계산: forecast_kwh = 0.5 × 학생(시드 7·42·123·2024·31337의 발전소별 중앙값 → 구성 그대로 묶음 합)
                    + 0.5 × CatBoost(e4csfxgrc5_mirror를 만든 시드 5개 발전소별 중앙값 test_pred_sites_e4csfxgrc5_mirror.parquet → 묶음 합).
@@ -46,6 +53,7 @@ from cv3_blend_seedsets import on_ac_power, power_str
 from cv3_fx import REPRO_LOG, REPRO_REF_M, append_csv, start_watchdog
 from make_p3_submission import group_forecast, blend_forecast, file_upper_sha
 import cv3_p3 as C3
+import cv3_p5 as Q5
 import cv3_p8 as Q8
 import train_final as TF
 
@@ -116,26 +124,44 @@ def cb_share(comp: pd.Series, comp_df: pd.DataFrame, sites: pd.DataFrame) -> tup
                     f"0.5 × {G2_SRC} + 0.5 × CatBoost 몫 → {CB_SRC}/forecast.csv와 같은 해시 {got[:16]}…")
 
 
+def check_core() -> None:
+    """git·CLAUDE.md·실험 기록 없이 되는 확인 (재현 경로). 권역 표 점검, 피처 해시, requirements.txt 20개 = 설치 버전."""
+    from gfs_features import check_regions
+    from cv3_seedsets import SETS
+    print(f"[단계 완료] 권역 표: {check_regions()}", flush=True)
+    f = P.feats_for(C3.g2_cfg_plan())
+    if len(f) != C3.N_G2 or C3.feats_sha(f) != C3.FEATS_SHA or C3.BLEND_WEIGHT != 0.5 or SETS["S1"] != [2024, 31337, 1234]:
+        sys.exit(f"[사전 확인 실패] 구성이 규칙과 다름: 피처 {len(f)}개, 비율 {C3.BLEND_WEIGHT}")
+    print(f"[단계 완료] 구성 확인: 학생 피처 {len(f)}개(G2 해시), 교사 피처 {len(f) + len(Q8.OBS)}개, 비율 50:50, 학생 시드 {SEEDS}, 교사 시드 {TEACHER_SEED}", flush=True)
+    print(f"[단계 완료] 버전: {Q5.check_versions()}", flush=True)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--no-other-training", action="store_true", help="다른 세션의 학습이 없음을 확인했다는 표시 (필수)")
+    ap.add_argument("--name", default=DST, help="결합 제출 폴더 이름 (DG 전)")
+    ap.add_argument("--no-other-training", action="store_true", help="다른 세션의 학습이 없음을 확인했다는 표시 (실험 경로는 필수)")
     ap.add_argument("--resume", action="store_true", help="저장된 교사 OOF·학생 시드는 읽어서 쓰고 남은 것만 학습")
+    ap.add_argument("--repro", action="store_true", help="run_all 재현 경로: 실험 기록·git·selftest·E4 재현에 기대는 확인을 건너뜀")
     ap.add_argument("--check-only", action="store_true", help="사전 확인까지만 하고 학습하지 않음. 파일을 만들지 않는다")
     a = ap.parse_args()
-    name = DST
-    if not a.no_other_training:
+    name = a.name
+    if not (a.no_other_training or a.repro):
         print("[사전 확인 실패] --no-other-training 없음: 다른 세션의 학습이 없음을 먼저 확인한다")
         return 2
     why = precheck_files(name, a.resume)
     if why:
         print(f"[중단] {why}")
         return 2
-    log_df = pd.read_csv(f"{OUTD}/experiment_log.csv")
-    ok, txt = Q8.gate_from_log(log_df)
-    print(f"[P8-SUB] 생성 조건: {txt}", flush=True)
-    if not ok:
-        print("[중단] [P8-SUB]·[SUB-1106] 생성 조건 불충족 → 만들지 않음")
-        return 1
+    log_df = None
+    if a.repro:
+        print("[재현 경로] 생성 조건·규칙 문구·selftest·E4 재현을 건너뜀 (머리말 참고)", flush=True)
+    else:
+        log_df = pd.read_csv(f"{OUTD}/experiment_log.csv")
+        ok, txt = Q8.gate_from_log(log_df)
+        print(f"[P8-SUB] 생성 조건: {txt}", flush=True)
+        if not ok:
+            print("[중단] [P8-SUB]·[SUB-1106] 생성 조건 불충족 → 만들지 않음")
+            return 1
     for n_, want in ((G2_SRC, G2_SRC_SHA256), (CB_SRC, CB_SRC_SHA256)):
         got = file_upper_sha(os.path.join(SUB, n_, "forecast.csv"))
         if got != want:
@@ -151,21 +177,27 @@ def main() -> int:
         return 1
     _, cb, cb_txt = cb_share(comp, comp_df, sites)
     print(f"[단계 완료] {cb_txt}", flush=True)
-    Q8.check_rule()
+    if a.repro:
+        check_core()
+    else:
+        Q8.check_rule()
     Q8.check_store()
     gate = TF.power_gate(on_ac_power())
-    if gate != "진행":
+    if gate == "멈춤" and not a.check_only:
         print(f"[중단] 전원 상태: {power_str()} → 학습하지 않음")
         return 3
+    if gate == "경고":
+        print("[경고] 전원 상태를 알 수 없음 (Windows 밖 등) → 확인 없이 계속한다", flush=True)
     print(f"[단계 완료] 전원: {power_str()}", flush=True)
-    print("  자체 테스트 실행 (src/selftest.py)", flush=True)
-    r = subprocess.run([sys.executable, os.path.join(P.ROOT, "src", "selftest.py")], cwd=P.ROOT, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
-    last = [x for x in r.stdout.splitlines() if x.strip()][-1] if r.stdout.strip() else "(출력 없음)"
-    if r.returncode != 0:
-        print(f"[사전 확인 실패] selftest 종료 코드 {r.returncode}: {last}")
-        return 1
-    print(f"[단계 완료] selftest: {last}", flush=True)
+    if not a.repro:
+        print("  자체 테스트 실행 (src/selftest.py)", flush=True)
+        r = subprocess.run([sys.executable, os.path.join(P.ROOT, "src", "selftest.py")], cwd=P.ROOT, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        last = [x for x in r.stdout.splitlines() if x.strip()][-1] if r.stdout.strip() else "(출력 없음)"
+        if r.returncode != 0:
+            print(f"[사전 확인 실패] selftest 종료 코드 {r.returncode}: {last}")
+            return 1
+        print(f"[단계 완료] selftest: {last}", flush=True)
 
     with open(CFG, encoding="utf-8") as fh:
         spec = json.load(fh)
@@ -178,17 +210,18 @@ def main() -> int:
     TR = P.train_frames(gen, sites, P.load_forecasts("train"), smp)
     mask = ~TR[17].exclude.to_numpy()
     print(f"[단계 완료] 학습 프레임 준비 {fmt(time.time() - t0)}, 학습 {mask.sum():,}행 ({gen.ts.min()} ~ {gen.ts.max()})", flush=True)
-    gen_raw = pd.read_parquet(f"{P.RAW}/train/generation.parquet")
-    gen_raw["ts"] = gen_raw.ts.dt.as_unit("us")
-    fname, start, end = FOLDS[0]
-    tf = time.time()
-    W = settle(aggregate(model_fold(E4, TR, gen_raw, start, end, smp), mirror), smp_df)["W"]
-    ref = float(log_df.loc[log_df.experiment == REPRO_LOG, "val_W"].iloc[-1])
-    if abs(W - ref) >= 0.5 or round(ref / 1e6, 6) != REPRO_REF_M:
-        print(f"[사전 확인 실패] E4 시드 42 fold1 재현 실패 (차이 {W - ref:+,.3f}원)")
-        return 1
-    print(f"[단계 완료] E4 시드 42 fold1 재현: {W / 1e6:.6f}M, 로그와 차이 {W - ref:+.3f}원 ({fmt(time.time() - tf)})", flush=True)
-    del gen_raw
+    if not a.repro:                                  # E4 재현 (재현 경로는 run_all 해시 비교가 대신한다)
+        gen_raw = pd.read_parquet(f"{P.RAW}/train/generation.parquet")
+        gen_raw["ts"] = gen_raw.ts.dt.as_unit("us")
+        fname, start, end = FOLDS[0]
+        tf = time.time()
+        W = settle(aggregate(model_fold(E4, TR, gen_raw, start, end, smp), mirror), smp_df)["W"]
+        ref = float(log_df.loc[log_df.experiment == REPRO_LOG, "val_W"].iloc[-1])
+        if abs(W - ref) >= 0.5 or round(ref / 1e6, 6) != REPRO_REF_M:
+            print(f"[사전 확인 실패] E4 시드 42 fold1 재현 실패 (차이 {W - ref:+,.3f}원)")
+            return 1
+        print(f"[단계 완료] E4 시드 42 fold1 재현: {W / 1e6:.6f}M, 로그와 차이 {W - ref:+.3f}원 ({fmt(time.time() - tf)})", flush=True)
+        del gen_raw
 
     t1 = time.time()
     base, PR = TF.test_frames(sites)
