@@ -1,0 +1,8 @@
+[2026-11-07 진행 로그] P8 run_all --with-p8 새 폴더 재현. 사용자 지시(무인 실행 사전 승인) 기준.
+02:59 1) 전원 PowerOnline True, 디스크 C: 여유 813.3 GB, 다른 학습 없음(python 프로세스 없음, 세션 obic-44 idle), HEAD 5c47f85, 미커밋 0개. 지운 폴더 없음(OBIC_repro_20261104·20261106 그대로).
+02:59 2) git clone → C:/Users/Administrator/Desktop/OBIC_repro_20261107 (5c47f85, 미커밋 0개)
+03:01 3) data/raw 13개 0.29 GB 파일별 SHA256 일치, data/external/gfs 1,893개 0.05 GB 크기 일치, 복사한 manifest.csv SHA256 55449808…9673 일치 (outputs/repro_20261107_copy.log)
+03:01 3) 새 .venv Python 3.13.7, pip 25.2. pip --dry-run 설치 예정 20개 = requirements.txt 20개(더 있음·빠짐·버전 다름 없음) → 설치 종료 코드 0, pip list 20개 일치(pip 제외), pip check 이상 없음. 네트워크 접속은 PyPI(dry-run과 설치)뿐.
+03:01:58 4) run_all.py --with-cs --with-g2 --with-p3 --with-p8 시작 (새 폴더, 전원 연결, python 프로세스 0개, 로그 outputs/repro_20261107_run_all.log)
+06:27:00 4) run_all 종료 코드 0, 단계 합계 205분 01초 (벽시계 03:01:58 ~ 06:27:00)
+06:27 4) 결과: 20개 파일(16개 + P8 4개) 원본 해시 모두 일치, 새 폴더·원래 저장소 64자리 SHA256 따로 대조 20/20 같음, 0c manifest 일치, 검증기 2종 20회 종료 코드 0, selftest 210/210 5회(원래 저장소 212개 중 XGBoost 시험 2개는 xgboost가 requirements 밖이라 새 .venv에서 빠짐). P8 단계 48분 08초(교사 17분 44초, 학생 시드 5분 35초~6분 07초), 교사 gain 비중·ŷ_T − y 통계가 원래 생성과 같음.
