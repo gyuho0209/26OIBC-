@@ -1,0 +1,3 @@
+﻿fold,train_rows,kt_nan_pct,kt_mean,d_floor_pct,d_floor_only_pct,cs_floor_pct,r_clip3_pct,cs_r_clip3_pct,d_ratio_median
+fold2,478344,0.807,0.7098,10.219,3.579,6.642,0.079,0.0,0.8119
+fold3,1104047,0.35,0.6887,10.968,4.247,6.722,0.08,0.0,0.7905
