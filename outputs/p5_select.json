@@ -1,0 +1,157 @@
+{
+ "chosen": "d6l3",
+ "params": {
+  "loss_function": "MAE",
+  "leaf_estimation_method": "Exact",
+  "depth": 6,
+  "iterations": 2000,
+  "learning_rate": 0.04,
+  "bootstrap_type": "Bernoulli",
+  "subsample": 0.8,
+  "rsm": 0.8,
+  "thread_count": 8,
+  "allow_writing_files": false,
+  "l2_leaf_reg": 3
+ },
+ "passed": false,
+ "W_chosen": 51818617.26001515,
+ "W_base": 52058627.1721787,
+ "margin_m": 0.24000991216354817,
+ "threshold_m": 1.0,
+ "W_g2": 51721895.35988497,
+ "configs": {
+  "p3": {
+   "W_blend": 52058627.1721787,
+   "W_cb": 54097878.20862096,
+   "W_g2": 51721895.35988497,
+   "rho_mid": 0.9226600683572513,
+   "params": {
+    "loss_function": "MAE",
+    "leaf_estimation_method": "Exact",
+    "depth": 8,
+    "iterations": 1200,
+    "learning_rate": 0.06,
+    "bootstrap_type": "Bernoulli",
+    "subsample": 0.8,
+    "rsm": 0.8,
+    "thread_count": 8,
+    "allow_writing_files": false
+   }
+  },
+  "d6l3": {
+   "W_blend": 51818617.26001515,
+   "W_cb": 53657436.57981806,
+   "W_g2": 51721895.35988497,
+   "rho_mid": 0.9248208737920497,
+   "params": {
+    "loss_function": "MAE",
+    "leaf_estimation_method": "Exact",
+    "depth": 6,
+    "iterations": 2000,
+    "learning_rate": 0.04,
+    "bootstrap_type": "Bernoulli",
+    "subsample": 0.8,
+    "rsm": 0.8,
+    "thread_count": 8,
+    "allow_writing_files": false,
+    "l2_leaf_reg": 3
+   }
+  },
+  "d6l10": {
+   "W_blend": 51924539.98504462,
+   "W_cb": 53759695.449275285,
+   "W_g2": 51721895.35988497,
+   "rho_mid": 0.9278690413592195,
+   "params": {
+    "loss_function": "MAE",
+    "leaf_estimation_method": "Exact",
+    "depth": 6,
+    "iterations": 2000,
+    "learning_rate": 0.04,
+    "bootstrap_type": "Bernoulli",
+    "subsample": 0.8,
+    "rsm": 0.8,
+    "thread_count": 8,
+    "allow_writing_files": false,
+    "l2_leaf_reg": 10
+   }
+  },
+  "d8l3": {
+   "W_blend": 51992986.01071415,
+   "W_cb": 54034596.43178365,
+   "W_g2": 51721895.35988497,
+   "rho_mid": 0.9246956603038178,
+   "params": {
+    "loss_function": "MAE",
+    "leaf_estimation_method": "Exact",
+    "depth": 8,
+    "iterations": 2000,
+    "learning_rate": 0.04,
+    "bootstrap_type": "Bernoulli",
+    "subsample": 0.8,
+    "rsm": 0.8,
+    "thread_count": 8,
+    "allow_writing_files": false,
+    "l2_leaf_reg": 3
+   }
+  },
+  "d8l10": {
+   "W_blend": 52007980.542188436,
+   "W_cb": 53961421.664434746,
+   "W_g2": 51721895.35988497,
+   "rho_mid": 0.9247254308610543,
+   "params": {
+    "loss_function": "MAE",
+    "leaf_estimation_method": "Exact",
+    "depth": 8,
+    "iterations": 2000,
+    "learning_rate": 0.04,
+    "bootstrap_type": "Bernoulli",
+    "subsample": 0.8,
+    "rsm": 0.8,
+    "thread_count": 8,
+    "allow_writing_files": false,
+    "l2_leaf_reg": 10
+   }
+  },
+  "d10l3": {
+   "W_blend": 52393408.99805467,
+   "W_cb": 55454503.692781225,
+   "W_g2": 51721895.35988497,
+   "rho_mid": 0.8969284023195218,
+   "params": {
+    "loss_function": "MAE",
+    "leaf_estimation_method": "Exact",
+    "depth": 10,
+    "iterations": 2000,
+    "learning_rate": 0.04,
+    "bootstrap_type": "Bernoulli",
+    "subsample": 0.8,
+    "rsm": 0.8,
+    "thread_count": 8,
+    "allow_writing_files": false,
+    "l2_leaf_reg": 3
+   }
+  },
+  "d10l10": {
+   "W_blend": 52488554.77301544,
+   "W_cb": 55586463.97318231,
+   "W_g2": 51721895.35988497,
+   "rho_mid": 0.8989364424744907,
+   "params": {
+    "loss_function": "MAE",
+    "leaf_estimation_method": "Exact",
+    "depth": 10,
+    "iterations": 2000,
+    "learning_rate": 0.04,
+    "bootstrap_type": "Bernoulli",
+    "subsample": 0.8,
+    "rsm": 0.8,
+    "thread_count": 8,
+    "allow_writing_files": false,
+    "l2_leaf_reg": 10
+   }
+  }
+ },
+ "rule_commit": "57d0a8b"
+}

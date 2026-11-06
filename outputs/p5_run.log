@@ -1,0 +1,566 @@
+[단계 완료] 권역 표: 겹침 없음, 점 수 합 257, 시·도청 소재지 17곳 일치
+[단계 완료] 규칙·권역 표 확인: 피처 163개, 비율 50:50, 후보 6개 + 기준 p3, 시드 S1 [2024, 31337, 1234]·S2 [11, 99, 777], 설정이 규칙 문구와 같음
+[단계 완료] 버전: requirements.txt 20개 = 설치 버전 (catboost 1.2.10, numpy 2.5.3, pandas 3.0.6, lightgbm 4.7.0)
+0:	learn: 0.7572229	total: 142ms	remaining: 142ms
+1:	learn: 0.7146158	total: 143ms	remaining: 0us
+0:	learn: 0.7721269	total: 698us	remaining: 698us
+1:	learn: 0.7470141	total: 1.27ms	remaining: 0us
+0:	learn: 0.7721269	total: 653us	remaining: 653us
+1:	learn: 0.7470141	total: 1.26ms	remaining: 0us
+0:	learn: 0.7706142	total: 1.51ms	remaining: 1.51ms
+1:	learn: 0.7414149	total: 3ms	remaining: 0us
+0:	learn: 0.7706142	total: 1.57ms	remaining: 1.57ms
+1:	learn: 0.7414149	total: 3.02ms	remaining: 0us
+0:	learn: 0.7696771	total: 6.09ms	remaining: 6.09ms
+1:	learn: 0.7406861	total: 11.5ms	remaining: 0us
+0:	learn: 0.7696771	total: 5.76ms	remaining: 5.76ms
+1:	learn: 0.7406861	total: 11.1ms	remaining: 0us
+[단계 완료] CatBoost 설정 확인 (기본값 포함): 7개 설정 (p3: depth 8, l2 3, 1200회, 0.06, d6l3: depth 6, l2 3, 2000회, 0.04, d6l10: depth 6, l2 10, 2000회, 0.04, d8l3: depth 8, l2 3, 2000회, 0.04, d8l10: depth 8, l2 10, 2000회, 0.04, d10l3: depth 10, l2 3, 2000회, 0.04, d10l10: depth 10, l2 10, 2000회, 0.04)
+[단계 완료] 전원: 전원 연결
+  자체 테스트 실행 (src/selftest.py)
+[단계 완료] selftest: 일치 189/189
+[단계 완료] 기준 P3+DG W = 로그 cv3p3 4개 (1원 이내), 4칸 평균 129.914M
+[단계 완료] 저장본: GFS manifest SHA256 일치
+[단계 완료] 학습 프레임 준비 0분 39초
+[단계 완료] E4 시드 42 fold1 재현: 57.140587M, 로그와 차이 +0.000원 (0분 24초)
+[단계 완료] G2 열 생성·결측 위치 확인 (학습·평가 프레임) 0분 32초
+[단계 완료] 누출 검사 통과: 입력 163개, 외부 열 원천 시각 -665분 (기준 −420)
+[A] 원천 종류별 피처 수 (피처 163개, 여러 종류인 피처는 종류마다 셈)
+  forecast_A          56
+  forecast_B         121
+  site_static          9
+  calendar             9
+  solar_calc          13 [규정 확인 필요]
+  train_stat           0
+  external_gfs        12
+  external_gefs        0
+  holiday              0
+  actual_energy        0 (금지)
+  observed_weather     0 (금지)
+  smp                  0 (금지)
+  종류 조합별:
+     84  forecast_B
+     35  forecast_A+forecast_B
+     20  forecast_A
+      7  external_gfs+solar_calc
+      5  external_gfs
+      4  site_static+calendar+solar_calc
+      3  calendar
+      3  site_static
+      1  forecast_A+forecast_B+site_static+calendar+solar_calc
+      1  forecast_B+site_static+calendar+solar_calc
+  [규정 확인 필요] solar_calc 사용 피처 13개: ['elev', 'azim', 'cosz', 'ghi_cs', 'ghi_cs_clr_a', 'ghi_cs_clr_b', 'gfs_kt', 'gfs_kt_sudo', 'gfs_kt_gangwon', 'gfs_kt_chungcheong', 'gfs_kt_honam', 'gfs_kt_yeongnam', 'gfs_kt_jeju']
+  정적 검사: 통과
+[B] 동적 검사: 학습 2,186,599행, 평가 2,216,280행 (예측값 쓰는 태양고도>0 1,112,516행)
+  외부 자료 열 12개: 같은 시각 같은 값 검사 통과
+  보고서 저장: outputs\p5_availability_report.csv (163행)
+  상태: OK 163, 실패 0, 경고만 0 / 163개
+[OK] 평가 구간 동적 검사 (G2 설정)
+[단계 완료] 평가 구간 동적 검사 통과: 실패 없음, 경고 없음
+[단계 완료] G2 경로 확인: S1 fold2 시드 2024 재학습 = cv3g2 저장본 (최대 차이 0.0e+00 kWh, 1분 32초)
+  학습 시작: G2 S1 fold1 시드 [2024, 31337, 1234] (LightGBM) | 12:07:55 | 전원 연결
+[단계 완료] G2 S1 fold1 시드 3개 학습·저장 1분 54초, 전원 전원 연결→전원 연결
+  학습 시작: p3 S1 fold1 시드 2024 (select) | 12:09:50 | 전원 연결
+0:	learn: 0.2599836	total: 56.4ms	remaining: 1m 7s
+100:	learn: 0.1346754	total: 6.14s	remaining: 1m 6s
+200:	learn: 0.1254912	total: 12.3s	remaining: 1m 1s
+300:	learn: 0.1032031	total: 18.5s	remaining: 55.2s
+400:	learn: 0.0883900	total: 24.7s	remaining: 49.3s
+500:	learn: 0.0807159	total: 30.9s	remaining: 43.1s
+600:	learn: 0.0756174	total: 37.1s	remaining: 37s
+700:	learn: 0.0718344	total: 43.5s	remaining: 31s
+800:	learn: 0.0686183	total: 49.9s	remaining: 24.9s
+900:	learn: 0.0658636	total: 56.3s	remaining: 18.7s
+1000:	learn: 0.0636031	total: 1m 2s	remaining: 12.5s
+1100:	learn: 0.0616999	total: 1m 9s	remaining: 6.28s
+1199:	learn: 0.0601568	total: 1m 16s	remaining: 0us
+[단계 완료] p3 S1 fold1 시드 2024 (select) 저장: 학습+예측 1분 16초, 전체 1분 17초, 학습 143,256행, 전원 전원 연결→전원 연결
+  학습 시작: p3 S1 fold1 시드 31337 (select) | 12:11:07 | 전원 연결
+0:	learn: 0.2578082	total: 59.1ms	remaining: 1m 10s
+100:	learn: 0.1337717	total: 6.28s	remaining: 1m 8s
+200:	learn: 0.1243211	total: 12.4s	remaining: 1m 1s
+300:	learn: 0.1034590	total: 19.2s	remaining: 57.3s
+400:	learn: 0.0892117	total: 27.5s	remaining: 54.8s
+500:	learn: 0.0812556	total: 36.2s	remaining: 50.5s
+600:	learn: 0.0760365	total: 43.3s	remaining: 43.2s
+700:	learn: 0.0720360	total: 50.6s	remaining: 36s
+800:	learn: 0.0688288	total: 57.8s	remaining: 28.8s
+900:	learn: 0.0661131	total: 1m 4s	remaining: 21.5s
+1000:	learn: 0.0637865	total: 1m 11s	remaining: 14.3s
+1100:	learn: 0.0618184	total: 1m 18s	remaining: 7.05s
+1199:	learn: 0.0600740	total: 1m 25s	remaining: 0us
+[단계 완료] p3 S1 fold1 시드 31337 (select) 저장: 학습+예측 1분 25초, 전체 1분 26초, 학습 143,256행, 전원 전원 연결→전원 연결
+  학습 시작: p3 S1 fold1 시드 1234 (select) | 12:12:33 | 전원 연결
+0:	learn: 0.2597792	total: 57.3ms	remaining: 1m 8s
+100:	learn: 0.1332196	total: 6.94s	remaining: 1m 15s
+200:	learn: 0.1240541	total: 13.8s	remaining: 1m 8s
+300:	learn: 0.1024381	total: 21.4s	remaining: 1m 4s
+400:	learn: 0.0883974	total: 28.6s	remaining: 57s
+500:	learn: 0.0809744	total: 35.6s	remaining: 49.7s
+600:	learn: 0.0761320	total: 42.5s	remaining: 42.4s
+700:	learn: 0.0722770	total: 49.5s	remaining: 35.2s
+800:	learn: 0.0691167	total: 56.5s	remaining: 28.2s
+900:	learn: 0.0663023	total: 1m 3s	remaining: 21.1s
+1000:	learn: 0.0638403	total: 1m 10s	remaining: 14s
+1100:	learn: 0.0617197	total: 1m 17s	remaining: 7.01s
+1199:	learn: 0.0600186	total: 1m 25s	remaining: 0us
+[단계 완료] p3 S1 fold1 시드 1234 (select) 저장: 학습+예측 1분 25초, 전체 1분 26초, 학습 143,256행, 전원 전원 연결→전원 연결
+[단계 완료] p3 S1 fold1 세트 파일 저장: 시드 [2024, 31337, 1234]
+  학습 시작: d6l3 S1 fold1 시드 2024 (select) | 12:14:00 | 전원 연결
+0:	learn: 0.2627101	total: 32.9ms	remaining: 1m 5s
+100:	learn: 0.1437071	total: 4.23s	remaining: 1m 19s
+200:	learn: 0.1364298	total: 8.25s	remaining: 1m 13s
+300:	learn: 0.1317688	total: 12.2s	remaining: 1m 8s
+400:	learn: 0.1214352	total: 16.3s	remaining: 1m 4s
+500:	learn: 0.1095713	total: 20.3s	remaining: 1m
+600:	learn: 0.1023762	total: 24.4s	remaining: 56.7s
+700:	learn: 0.0970403	total: 28.4s	remaining: 52.7s
+800:	learn: 0.0929607	total: 32.4s	remaining: 48.5s
+900:	learn: 0.0900701	total: 36.5s	remaining: 44.5s
+1000:	learn: 0.0874518	total: 40.5s	remaining: 40.4s
+1100:	learn: 0.0853518	total: 44.6s	remaining: 36.4s
+1200:	learn: 0.0833818	total: 48.7s	remaining: 32.4s
+1300:	learn: 0.0814543	total: 53s	remaining: 28.5s
+1400:	learn: 0.0799054	total: 57.3s	remaining: 24.5s
+1500:	learn: 0.0784959	total: 1m 1s	remaining: 20.6s
+1600:	learn: 0.0772201	total: 1m 6s	remaining: 16.5s
+1700:	learn: 0.0760220	total: 1m 10s	remaining: 12.4s
+1800:	learn: 0.0749505	total: 1m 14s	remaining: 8.25s
+1900:	learn: 0.0739398	total: 1m 18s	remaining: 4.11s
+1999:	learn: 0.0730166	total: 1m 23s	remaining: 0us
+[단계 완료] d6l3 S1 fold1 시드 2024 (select) 저장: 학습+예측 1분 23초, 전체 1분 24초, 학습 143,256행, 전원 전원 연결→전원 연결
+  학습 시작: d6l3 S1 fold1 시드 31337 (select) | 12:15:25 | 전원 연결
+0:	learn: 0.2613202	total: 37.9ms	remaining: 1m 15s
+100:	learn: 0.1432031	total: 4.22s	remaining: 1m 19s
+200:	learn: 0.1350647	total: 8.36s	remaining: 1m 14s
+300:	learn: 0.1308375	total: 12.6s	remaining: 1m 10s
+400:	learn: 0.1207014	total: 17s	remaining: 1m 7s
+500:	learn: 0.1085472	total: 21.4s	remaining: 1m 4s
+600:	learn: 0.1013943	total: 25.7s	remaining: 59.9s
+700:	learn: 0.0962677	total: 30.1s	remaining: 55.8s
+800:	learn: 0.0921994	total: 34.4s	remaining: 51.5s
+900:	learn: 0.0892355	total: 38.8s	remaining: 47.4s
+1000:	learn: 0.0865025	total: 43.3s	remaining: 43.3s
+1100:	learn: 0.0844867	total: 47.6s	remaining: 38.9s
+1200:	learn: 0.0825919	total: 51.9s	remaining: 34.6s
+1300:	learn: 0.0809047	total: 56.3s	remaining: 30.2s
+1400:	learn: 0.0793279	total: 1m	remaining: 26s
+1500:	learn: 0.0780371	total: 1m 5s	remaining: 21.6s
+1600:	learn: 0.0768448	total: 1m 9s	remaining: 17.3s
+1700:	learn: 0.0756473	total: 1m 13s	remaining: 12.9s
+1800:	learn: 0.0746178	total: 1m 17s	remaining: 8.61s
+1900:	learn: 0.0735517	total: 1m 22s	remaining: 4.28s
+1999:	learn: 0.0725749	total: 1m 26s	remaining: 0us
+[단계 완료] d6l3 S1 fold1 시드 31337 (select) 저장: 학습+예측 1분 27초, 전체 1분 27초, 학습 143,256행, 전원 전원 연결→전원 연결
+  학습 시작: d6l3 S1 fold1 시드 1234 (select) | 12:16:52 | 전원 연결
+0:	learn: 0.2625920	total: 39.2ms	remaining: 1m 18s
+100:	learn: 0.1439987	total: 4.17s	remaining: 1m 18s
+200:	learn: 0.1351378	total: 8.31s	remaining: 1m 14s
+300:	learn: 0.1314446	total: 12.3s	remaining: 1m 9s
+400:	learn: 0.1206398	total: 16.5s	remaining: 1m 5s
+500:	learn: 0.1086522	total: 20.7s	remaining: 1m 1s
+600:	learn: 0.1016629	total: 24.7s	remaining: 57.5s
+700:	learn: 0.0964800	total: 28.7s	remaining: 53.3s
+800:	learn: 0.0923128	total: 32.7s	remaining: 49s
+900:	learn: 0.0891384	total: 36.8s	remaining: 44.9s
+1000:	learn: 0.0866840	total: 40.9s	remaining: 40.8s
+1100:	learn: 0.0845180	total: 44.9s	remaining: 36.7s
+1200:	learn: 0.0826185	total: 48.8s	remaining: 32.5s
+1300:	learn: 0.0810132	total: 52.8s	remaining: 28.4s
+1400:	learn: 0.0794594	total: 56.7s	remaining: 24.3s
+1500:	learn: 0.0780656	total: 1m	remaining: 20.2s
+1600:	learn: 0.0768642	total: 1m 4s	remaining: 16.1s
+1700:	learn: 0.0757666	total: 1m 8s	remaining: 12s
+1800:	learn: 0.0746316	total: 1m 12s	remaining: 8s
+1900:	learn: 0.0736788	total: 1m 16s	remaining: 3.98s
+1999:	learn: 0.0727458	total: 1m 20s	remaining: 0us
+[단계 완료] d6l3 S1 fold1 시드 1234 (select) 저장: 학습+예측 1분 20초, 전체 1분 21초, 학습 143,256행, 전원 전원 연결→전원 연결
+[단계 완료] d6l3 S1 fold1 세트 파일 저장: 시드 [2024, 31337, 1234]
+  학습 시작: d6l10 S1 fold1 시드 2024 (select) | 12:18:14 | 전원 연결
+0:	learn: 0.2627101	total: 32.3ms	remaining: 1m 4s
+100:	learn: 0.1437071	total: 3.7s	remaining: 1m 9s
+200:	learn: 0.1364298	total: 7.32s	remaining: 1m 5s
+300:	learn: 0.1317603	total: 11s	remaining: 1m 1s
+400:	learn: 0.1214927	total: 14.8s	remaining: 58.9s
+500:	learn: 0.1092717	total: 18.6s	remaining: 55.6s
+600:	learn: 0.1024515	total: 22.2s	remaining: 51.7s
+700:	learn: 0.0968720	total: 25.8s	remaining: 47.8s
+800:	learn: 0.0929633	total: 29.5s	remaining: 44.1s
+900:	learn: 0.0899626	total: 33.1s	remaining: 40.4s
+1000:	learn: 0.0874693	total: 36.7s	remaining: 36.7s
+1100:	learn: 0.0853038	total: 40.4s	remaining: 33s
+1200:	learn: 0.0831981	total: 44s	remaining: 29.3s
+1300:	learn: 0.0813809	total: 47.7s	remaining: 25.6s
+1400:	learn: 0.0796664	total: 51.3s	remaining: 21.9s
+1500:	learn: 0.0782766	total: 55s	remaining: 18.3s
+1600:	learn: 0.0769533	total: 58.7s	remaining: 14.6s
+1700:	learn: 0.0755787	total: 1m 2s	remaining: 11s
+1800:	learn: 0.0745315	total: 1m 6s	remaining: 7.29s
+1900:	learn: 0.0734467	total: 1m 9s	remaining: 3.63s
+1999:	learn: 0.0725049	total: 1m 13s	remaining: 0us
+[단계 완료] d6l10 S1 fold1 시드 2024 (select) 저장: 학습+예측 1분 13초, 전체 1분 14초, 학습 143,256행, 전원 전원 연결→전원 연결
+  학습 시작: d6l10 S1 fold1 시드 31337 (select) | 12:19:29 | 전원 연결
+0:	learn: 0.2613202	total: 36.1ms	remaining: 1m 12s
+100:	learn: 0.1432718	total: 3.65s	remaining: 1m 8s
+200:	learn: 0.1351482	total: 7.31s	remaining: 1m 5s
+300:	learn: 0.1309311	total: 11s	remaining: 1m 1s
+400:	learn: 0.1206234	total: 15s	remaining: 59.9s
+500:	learn: 0.1084269	total: 19s	remaining: 56.8s
+600:	learn: 0.1013292	total: 23s	remaining: 53.5s
+700:	learn: 0.0957947	total: 26.9s	remaining: 49.9s
+800:	learn: 0.0921810	total: 30.8s	remaining: 46.2s
+900:	learn: 0.0889577	total: 34.7s	remaining: 42.4s
+1000:	learn: 0.0865270	total: 38.7s	remaining: 38.6s
+1100:	learn: 0.0844498	total: 42.7s	remaining: 34.9s
+1200:	learn: 0.0826566	total: 46.7s	remaining: 31.1s
+1300:	learn: 0.0809877	total: 50.8s	remaining: 27.3s
+1400:	learn: 0.0794519	total: 54.7s	remaining: 23.4s
+1500:	learn: 0.0780533	total: 58.8s	remaining: 19.5s
+1600:	learn: 0.0769164	total: 1m 2s	remaining: 15.6s
+1700:	learn: 0.0757207	total: 1m 6s	remaining: 11.7s
+1800:	learn: 0.0746055	total: 1m 10s	remaining: 7.78s
+1900:	learn: 0.0736348	total: 1m 14s	remaining: 3.86s
+1999:	learn: 0.0727358	total: 1m 18s	remaining: 0us
+[단계 완료] d6l10 S1 fold1 시드 31337 (select) 저장: 학습+예측 1분 18초, 전체 1분 19초, 학습 143,256행, 전원 전원 연결→전원 연결
+  학습 시작: d6l10 S1 fold1 시드 1234 (select) | 12:20:48 | 전원 연결
+0:	learn: 0.2625920	total: 32ms	remaining: 1m 3s
+100:	learn: 0.1439987	total: 3.93s	remaining: 1m 13s
+200:	learn: 0.1351378	total: 7.78s	remaining: 1m 9s
+300:	learn: 0.1314446	total: 11.6s	remaining: 1m 5s
+400:	learn: 0.1206398	total: 15.6s	remaining: 1m 2s
+500:	learn: 0.1090817	total: 19.7s	remaining: 58.8s
+600:	learn: 0.1023014	total: 23.6s	remaining: 54.9s
+700:	learn: 0.0967509	total: 27.6s	remaining: 51.1s
+800:	learn: 0.0926719	total: 31.5s	remaining: 47.2s
+900:	learn: 0.0893566	total: 35.5s	remaining: 43.3s
+1000:	learn: 0.0867645	total: 39.6s	remaining: 39.5s
+1100:	learn: 0.0846901	total: 43.6s	remaining: 35.6s
+1200:	learn: 0.0828040	total: 47.7s	remaining: 31.7s
+1300:	learn: 0.0811318	total: 51.7s	remaining: 27.8s
+1400:	learn: 0.0795507	total: 55.6s	remaining: 23.8s
+1500:	learn: 0.0781249	total: 59.6s	remaining: 19.8s
+1600:	learn: 0.0769806	total: 1m 3s	remaining: 15.9s
+1700:	learn: 0.0757666	total: 1m 7s	remaining: 11.9s
+1800:	learn: 0.0746405	total: 1m 11s	remaining: 7.93s
+1900:	learn: 0.0736524	total: 1m 15s	remaining: 3.95s
+1999:	learn: 0.0727467	total: 1m 19s	remaining: 0us
+[단계 완료] d6l10 S1 fold1 시드 1234 (select) 저장: 학습+예측 1분 20초, 전체 1분 21초, 학습 143,256행, 전원 전원 연결→전원 연결
+[단계 완료] d6l10 S1 fold1 세트 파일 저장: 시드 [2024, 31337, 1234]
+  학습 시작: d8l3 S1 fold1 시드 2024 (select) | 12:22:09 | 전원 연결
+0:	learn: 0.2624937	total: 53.8ms	remaining: 1m 47s
+100:	learn: 0.1383471	total: 7.35s	remaining: 2m 18s
+200:	learn: 0.1295486	total: 14.7s	remaining: 2m 11s
+300:	learn: 0.1237365	total: 22s	remaining: 2m 3s
+400:	learn: 0.1110131	total: 29.4s	remaining: 1m 57s
+500:	learn: 0.0966216	total: 36.5s	remaining: 1m 49s
+600:	learn: 0.0883924	total: 43.6s	remaining: 1m 41s
+700:	learn: 0.0828221	total: 51.1s	remaining: 1m 34s
+800:	learn: 0.0786755	total: 58.6s	remaining: 1m 27s
+900:	learn: 0.0753689	total: 1m 6s	remaining: 1m 20s
+1000:	learn: 0.0725056	total: 1m 13s	remaining: 1m 13s
+1100:	learn: 0.0700868	total: 1m 21s	remaining: 1m 6s
+1200:	learn: 0.0678712	total: 1m 29s	remaining: 59.4s
+1300:	learn: 0.0661073	total: 1m 36s	remaining: 52s
+1400:	learn: 0.0644337	total: 1m 44s	remaining: 44.5s
+1500:	learn: 0.0630980	total: 1m 51s	remaining: 37.1s
+1600:	learn: 0.0616944	total: 1m 59s	remaining: 29.7s
+1700:	learn: 0.0605131	total: 2m 6s	remaining: 22.3s
+1800:	learn: 0.0594728	total: 2m 14s	remaining: 14.8s
+1900:	learn: 0.0583842	total: 2m 22s	remaining: 7.4s
+1999:	learn: 0.0573488	total: 2m 29s	remaining: 0us
+[단계 완료] d8l3 S1 fold1 시드 2024 (select) 저장: 학습+예측 2분 30초, 전체 2분 30초, 학습 143,256행, 전원 전원 연결→전원 연결
+  학습 시작: d8l3 S1 fold1 시드 31337 (select) | 12:24:40 | 전원 연결
+0:	learn: 0.2610405	total: 65.1ms	remaining: 2m 10s
+100:	learn: 0.1385378	total: 7.31s	remaining: 2m 17s
+200:	learn: 0.1293064	total: 14.2s	remaining: 2m 7s
+300:	learn: 0.1239072	total: 21.2s	remaining: 1m 59s
+400:	learn: 0.1110141	total: 28.3s	remaining: 1m 52s
+500:	learn: 0.0965326	total: 35.6s	remaining: 1m 46s
+600:	learn: 0.0882830	total: 42.9s	remaining: 1m 39s
+700:	learn: 0.0826571	total: 50.1s	remaining: 1m 32s
+800:	learn: 0.0786817	total: 57.3s	remaining: 1m 25s
+900:	learn: 0.0753467	total: 1m 4s	remaining: 1m 18s
+1000:	learn: 0.0727738	total: 1m 11s	remaining: 1m 11s
+1100:	learn: 0.0703424	total: 1m 18s	remaining: 1m 4s
+1200:	learn: 0.0684123	total: 1m 25s	remaining: 56.9s
+1300:	learn: 0.0666099	total: 1m 32s	remaining: 49.8s
+1400:	learn: 0.0650106	total: 1m 39s	remaining: 42.7s
+1500:	learn: 0.0635471	total: 1m 47s	remaining: 35.6s
+1600:	learn: 0.0622857	total: 1m 54s	remaining: 28.5s
+1700:	learn: 0.0610651	total: 2m 1s	remaining: 21.4s
+1800:	learn: 0.0598632	total: 2m 8s	remaining: 14.2s
+1900:	learn: 0.0588010	total: 2m 16s	remaining: 7.09s
+1999:	learn: 0.0577502	total: 2m 23s	remaining: 0us
+[단계 완료] d8l3 S1 fold1 시드 31337 (select) 저장: 학습+예측 2분 24초, 전체 2분 25초, 학습 143,256행, 전원 전원 연결→전원 연결
+  학습 시작: d8l3 S1 fold1 시드 1234 (select) | 12:27:06 | 전원 연결
+0:	learn: 0.2623588	total: 58ms	remaining: 1m 56s
+100:	learn: 0.1379917	total: 7.27s	remaining: 2m 16s
+200:	learn: 0.1283785	total: 14.5s	remaining: 2m 9s
+300:	learn: 0.1233836	total: 21.7s	remaining: 2m 2s
+400:	learn: 0.1102554	total: 29.4s	remaining: 1m 57s
+500:	learn: 0.0961427	total: 37s	remaining: 1m 50s
+600:	learn: 0.0880522	total: 44.3s	remaining: 1m 43s
+700:	learn: 0.0820379	total: 51.7s	remaining: 1m 35s
+800:	learn: 0.0780986	total: 58.8s	remaining: 1m 28s
+900:	learn: 0.0749080	total: 1m 6s	remaining: 1m 20s
+1000:	learn: 0.0723129	total: 1m 13s	remaining: 1m 13s
+1100:	learn: 0.0702774	total: 1m 20s	remaining: 1m 5s
+1200:	learn: 0.0681530	total: 1m 27s	remaining: 58.3s
+1300:	learn: 0.0662886	total: 1m 34s	remaining: 51s
+1400:	learn: 0.0645835	total: 1m 41s	remaining: 43.5s
+1500:	learn: 0.0631079	total: 1m 48s	remaining: 36.1s
+1600:	learn: 0.0617594	total: 1m 55s	remaining: 28.8s
+1700:	learn: 0.0605597	total: 2m 2s	remaining: 21.5s
+1800:	learn: 0.0594635	total: 2m 9s	remaining: 14.3s
+1900:	learn: 0.0584365	total: 2m 16s	remaining: 7.1s
+1999:	learn: 0.0574793	total: 2m 23s	remaining: 0us
+[단계 완료] d8l3 S1 fold1 시드 1234 (select) 저장: 학습+예측 2분 24초, 전체 2분 25초, 학습 143,256행, 전원 전원 연결→전원 연결
+[단계 완료] d8l3 S1 fold1 세트 파일 저장: 시드 [2024, 31337, 1234]
+  학습 시작: d8l10 S1 fold1 시드 2024 (select) | 12:29:31 | 전원 연결
+0:	learn: 0.2624937	total: 57.5ms	remaining: 1m 54s
+100:	learn: 0.1383579	total: 7.25s	remaining: 2m 16s
+200:	learn: 0.1295900	total: 14.3s	remaining: 2m 8s
+300:	learn: 0.1237614	total: 21.2s	remaining: 1m 59s
+400:	learn: 0.1112020	total: 28.4s	remaining: 1m 53s
+500:	learn: 0.0970196	total: 35.6s	remaining: 1m 46s
+600:	learn: 0.0882802	total: 42.9s	remaining: 1m 39s
+700:	learn: 0.0828731	total: 50.1s	remaining: 1m 32s
+800:	learn: 0.0787330	total: 57.5s	remaining: 1m 26s
+900:	learn: 0.0754202	total: 1m 5s	remaining: 1m 19s
+1000:	learn: 0.0727377	total: 1m 12s	remaining: 1m 12s
+1100:	learn: 0.0704440	total: 1m 19s	remaining: 1m 4s
+1200:	learn: 0.0683476	total: 1m 26s	remaining: 57.9s
+1300:	learn: 0.0664681	total: 1m 34s	remaining: 50.6s
+1400:	learn: 0.0648939	total: 1m 41s	remaining: 43.4s
+1500:	learn: 0.0633286	total: 1m 48s	remaining: 36.1s
+1600:	learn: 0.0619945	total: 1m 55s	remaining: 28.9s
+1700:	learn: 0.0607698	total: 2m 2s	remaining: 21.6s
+1800:	learn: 0.0594840	total: 2m 10s	remaining: 14.4s
+1900:	learn: 0.0583435	total: 2m 17s	remaining: 7.14s
+1999:	learn: 0.0573120	total: 2m 23s	remaining: 0us
+[단계 완료] d8l10 S1 fold1 시드 2024 (select) 저장: 학습+예측 2분 24초, 전체 2분 25초, 학습 143,256행, 전원 전원 연결→전원 연결
+  학습 시작: d8l10 S1 fold1 시드 31337 (select) | 12:31:57 | 전원 연결
+0:	learn: 0.2610405	total: 58.7ms	remaining: 1m 57s
+100:	learn: 0.1385378	total: 6.99s	remaining: 2m 11s
+200:	learn: 0.1293064	total: 13.7s	remaining: 2m 2s
+300:	learn: 0.1238952	total: 20.5s	remaining: 1m 55s
+400:	learn: 0.1109102	total: 27.6s	remaining: 1m 50s
+500:	learn: 0.0962187	total: 34.9s	remaining: 1m 44s
+600:	learn: 0.0879482	total: 42.2s	remaining: 1m 38s
+700:	learn: 0.0828288	total: 49.2s	remaining: 1m 31s
+800:	learn: 0.0783498	total: 56.3s	remaining: 1m 24s
+900:	learn: 0.0749484	total: 1m 3s	remaining: 1m 17s
+1000:	learn: 0.0723347	total: 1m 10s	remaining: 1m 10s
+1100:	learn: 0.0699772	total: 1m 18s	remaining: 1m 3s
+1200:	learn: 0.0681072	total: 1m 25s	remaining: 56.7s
+1300:	learn: 0.0663099	total: 1m 32s	remaining: 49.8s
+1400:	learn: 0.0647217	total: 1m 39s	remaining: 42.7s
+1500:	learn: 0.0632681	total: 1m 47s	remaining: 35.6s
+1600:	learn: 0.0619853	total: 1m 54s	remaining: 28.5s
+1700:	learn: 0.0607846	total: 2m 1s	remaining: 21.4s
+1800:	learn: 0.0595607	total: 2m 8s	remaining: 14.2s
+1900:	learn: 0.0585499	total: 2m 16s	remaining: 7.09s
+1999:	learn: 0.0575983	total: 2m 23s	remaining: 0us
+[단계 완료] d8l10 S1 fold1 시드 31337 (select) 저장: 학습+예측 2분 24초, 전체 2분 24초, 학습 143,256행, 전원 전원 연결→전원 연결
+  학습 시작: d8l10 S1 fold1 시드 1234 (select) | 12:34:21 | 전원 연결
+0:	learn: 0.2623588	total: 58ms	remaining: 1m 56s
+100:	learn: 0.1379917	total: 7.2s	remaining: 2m 15s
+200:	learn: 0.1283785	total: 14.3s	remaining: 2m 8s
+300:	learn: 0.1233877	total: 21.2s	remaining: 1m 59s
+400:	learn: 0.1101545	total: 28.4s	remaining: 1m 53s
+500:	learn: 0.0961372	total: 35.6s	remaining: 1m 46s
+600:	learn: 0.0878453	total: 42.7s	remaining: 1m 39s
+700:	learn: 0.0826102	total: 49.6s	remaining: 1m 31s
+800:	learn: 0.0787424	total: 56.7s	remaining: 1m 24s
+900:	learn: 0.0756144	total: 1m 3s	remaining: 1m 17s
+1000:	learn: 0.0729019	total: 1m 11s	remaining: 1m 10s
+1100:	learn: 0.0704618	total: 1m 18s	remaining: 1m 3s
+1200:	learn: 0.0683390	total: 1m 25s	remaining: 56.9s
+1300:	learn: 0.0664734	total: 1m 32s	remaining: 49.8s
+1400:	learn: 0.0648281	total: 1m 40s	remaining: 42.8s
+1500:	learn: 0.0632717	total: 1m 47s	remaining: 35.6s
+1600:	learn: 0.0619504	total: 1m 54s	remaining: 28.5s
+1700:	learn: 0.0607220	total: 2m 1s	remaining: 21.4s
+1800:	learn: 0.0595468	total: 2m 8s	remaining: 14.2s
+1900:	learn: 0.0584646	total: 2m 15s	remaining: 7.08s
+1999:	learn: 0.0574721	total: 2m 22s	remaining: 0us
+[단계 완료] d8l10 S1 fold1 시드 1234 (select) 저장: 학습+예측 2분 23초, 전체 2분 24초, 학습 143,256행, 전원 전원 연결→전원 연결
+[단계 완료] d8l10 S1 fold1 세트 파일 저장: 시드 [2024, 31337, 1234]
+  학습 시작: d10l3 S1 fold1 시드 2024 (select) | 12:36:46 | 전원 연결
+0:	learn: 0.2624300	total: 171ms	remaining: 5m 40s
+100:	learn: 0.1302930	total: 20.3s	remaining: 6m 22s
+200:	learn: 0.1207486	total: 40.6s	remaining: 6m 3s
+300:	learn: 0.1138969	total: 1m	remaining: 5m 42s
+400:	learn: 0.0990604	total: 1m 20s	remaining: 5m 20s
+500:	learn: 0.0841200	total: 1m 39s	remaining: 4m 59s
+600:	learn: 0.0749988	total: 2m	remaining: 4m 39s
+700:	learn: 0.0688174	total: 2m 20s	remaining: 4m 19s
+800:	learn: 0.0641531	total: 2m 40s	remaining: 4m
+900:	learn: 0.0605877	total: 3m 1s	remaining: 3m 40s
+1000:	learn: 0.0574391	total: 3m 21s	remaining: 3m 21s
+1100:	learn: 0.0548734	total: 3m 42s	remaining: 3m 1s
+1200:	learn: 0.0526680	total: 4m 3s	remaining: 2m 41s
+1300:	learn: 0.0507005	total: 4m 23s	remaining: 2m 21s
+1400:	learn: 0.0488331	total: 4m 43s	remaining: 2m 1s
+1500:	learn: 0.0473422	total: 5m 3s	remaining: 1m 40s
+1600:	learn: 0.0458543	total: 5m 23s	remaining: 1m 20s
+1700:	learn: 0.0446356	total: 5m 43s	remaining: 1m
+1800:	learn: 0.0435868	total: 6m 4s	remaining: 40.2s
+1900:	learn: 0.0426145	total: 6m 24s	remaining: 20s
+1999:	learn: 0.0416481	total: 6m 45s	remaining: 0us
+[단계 완료] d10l3 S1 fold1 시드 2024 (select) 저장: 학습+예측 6분 47초, 전체 6분 48초, 학습 143,256행, 전원 전원 연결→전원 연결
+  학습 시작: d10l3 S1 fold1 시드 31337 (select) | 12:43:34 | 전원 연결
+0:	learn: 0.2610041	total: 178ms	remaining: 5m 56s
+100:	learn: 0.1313231	total: 20.7s	remaining: 6m 29s
+200:	learn: 0.1214953	total: 40.8s	remaining: 6m 5s
+300:	learn: 0.1144099	total: 1m	remaining: 5m 42s
+400:	learn: 0.0991566	total: 1m 20s	remaining: 5m 20s
+500:	learn: 0.0835172	total: 1m 39s	remaining: 4m 59s
+600:	learn: 0.0747624	total: 1m 59s	remaining: 4m 38s
+700:	learn: 0.0687429	total: 2m 19s	remaining: 4m 18s
+800:	learn: 0.0642868	total: 2m 39s	remaining: 3m 59s
+900:	learn: 0.0608102	total: 3m	remaining: 3m 39s
+1000:	learn: 0.0576914	total: 3m 20s	remaining: 3m 20s
+1100:	learn: 0.0550149	total: 3m 41s	remaining: 3m 1s
+1200:	learn: 0.0526397	total: 4m 2s	remaining: 2m 41s
+1300:	learn: 0.0506277	total: 4m 22s	remaining: 2m 21s
+1400:	learn: 0.0489053	total: 4m 41s	remaining: 2m
+1500:	learn: 0.0473766	total: 4m 59s	remaining: 1m 39s
+1600:	learn: 0.0460677	total: 5m 17s	remaining: 1m 19s
+1700:	learn: 0.0448398	total: 5m 35s	remaining: 59.1s
+1800:	learn: 0.0436646	total: 5m 55s	remaining: 39.3s
+1900:	learn: 0.0426307	total: 6m 13s	remaining: 19.5s
+1999:	learn: 0.0416430	total: 6m 31s	remaining: 0us
+[단계 완료] d10l3 S1 fold1 시드 31337 (select) 저장: 학습+예측 6분 33초, 전체 6분 34초, 학습 143,256행, 전원 전원 연결→전원 연결
+  학습 시작: d10l3 S1 fold1 시드 1234 (select) | 12:50:08 | 전원 연결
+0:	learn: 0.2620352	total: 163ms	remaining: 5m 25s
+100:	learn: 0.1309304	total: 18s	remaining: 5m 38s
+200:	learn: 0.1208744	total: 35.6s	remaining: 5m 18s
+300:	learn: 0.1144197	total: 52.9s	remaining: 4m 58s
+400:	learn: 0.0990695	total: 1m 10s	remaining: 4m 41s
+500:	learn: 0.0839193	total: 1m 28s	remaining: 4m 23s
+600:	learn: 0.0756458	total: 1m 45s	remaining: 4m 4s
+700:	learn: 0.0696501	total: 2m 2s	remaining: 3m 46s
+800:	learn: 0.0646016	total: 2m 19s	remaining: 3m 28s
+900:	learn: 0.0608952	total: 2m 36s	remaining: 3m 11s
+1000:	learn: 0.0580365	total: 2m 54s	remaining: 2m 53s
+1100:	learn: 0.0554055	total: 3m 11s	remaining: 2m 36s
+1200:	learn: 0.0532009	total: 3m 29s	remaining: 2m 19s
+1300:	learn: 0.0512027	total: 3m 46s	remaining: 2m 1s
+1400:	learn: 0.0494128	total: 4m 4s	remaining: 1m 44s
+1500:	learn: 0.0479179	total: 4m 22s	remaining: 1m 27s
+1600:	learn: 0.0465694	total: 4m 39s	remaining: 1m 9s
+1700:	learn: 0.0451968	total: 4m 56s	remaining: 52.1s
+1800:	learn: 0.0440247	total: 5m 13s	remaining: 34.7s
+1900:	learn: 0.0429653	total: 5m 30s	remaining: 17.2s
+1999:	learn: 0.0419806	total: 5m 48s	remaining: 0us
+[단계 완료] d10l3 S1 fold1 시드 1234 (select) 저장: 학습+예측 5분 49초, 전체 5분 50초, 학습 143,256행, 전원 전원 연결→전원 연결
+[단계 완료] d10l3 S1 fold1 세트 파일 저장: 시드 [2024, 31337, 1234]
+  학습 시작: d10l10 S1 fold1 시드 2024 (select) | 12:55:59 | 전원 연결
+0:	learn: 0.2624300	total: 167ms	remaining: 5m 33s
+100:	learn: 0.1302930	total: 17.6s	remaining: 5m 30s
+200:	learn: 0.1207526	total: 35s	remaining: 5m 13s
+300:	learn: 0.1138974	total: 52.5s	remaining: 4m 56s
+400:	learn: 0.0989303	total: 1m 9s	remaining: 4m 37s
+500:	learn: 0.0835071	total: 1m 26s	remaining: 4m 19s
+600:	learn: 0.0750564	total: 1m 43s	remaining: 4m 1s
+700:	learn: 0.0689284	total: 2m	remaining: 3m 43s
+800:	learn: 0.0643961	total: 2m 17s	remaining: 3m 26s
+900:	learn: 0.0608447	total: 2m 35s	remaining: 3m 9s
+1000:	learn: 0.0577197	total: 2m 52s	remaining: 2m 51s
+1100:	learn: 0.0550014	total: 3m 9s	remaining: 2m 34s
+1200:	learn: 0.0528129	total: 3m 26s	remaining: 2m 17s
+1300:	learn: 0.0508012	total: 3m 44s	remaining: 2m
+1400:	learn: 0.0490601	total: 4m 1s	remaining: 1m 43s
+1500:	learn: 0.0476275	total: 4m 19s	remaining: 1m 26s
+1600:	learn: 0.0462999	total: 4m 37s	remaining: 1m 9s
+1700:	learn: 0.0450594	total: 4m 54s	remaining: 51.8s
+1800:	learn: 0.0438835	total: 5m 12s	remaining: 34.5s
+1900:	learn: 0.0428978	total: 5m 29s	remaining: 17.2s
+1999:	learn: 0.0419070	total: 5m 46s	remaining: 0us
+[단계 완료] d10l10 S1 fold1 시드 2024 (select) 저장: 학습+예측 5분 48초, 전체 5분 48초, 학습 143,256행, 전원 전원 연결→전원 연결
+  학습 시작: d10l10 S1 fold1 시드 31337 (select) | 13:01:48 | 전원 연결
+0:	learn: 0.2610041	total: 159ms	remaining: 5m 16s
+100:	learn: 0.1313200	total: 16.4s	remaining: 5m 7s
+200:	learn: 0.1214956	total: 32.5s	remaining: 4m 51s
+300:	learn: 0.1143834	total: 48.7s	remaining: 4m 34s
+400:	learn: 0.0989143	total: 1m 4s	remaining: 4m 19s
+500:	learn: 0.0831049	total: 1m 21s	remaining: 4m 4s
+600:	learn: 0.0743862	total: 1m 38s	remaining: 3m 48s
+700:	learn: 0.0686546	total: 1m 55s	remaining: 3m 33s
+800:	learn: 0.0644184	total: 2m 12s	remaining: 3m 18s
+900:	learn: 0.0609249	total: 2m 30s	remaining: 3m 3s
+1000:	learn: 0.0575763	total: 2m 48s	remaining: 2m 47s
+1100:	learn: 0.0549374	total: 3m 5s	remaining: 2m 31s
+1200:	learn: 0.0525519	total: 3m 22s	remaining: 2m 14s
+1300:	learn: 0.0506263	total: 3m 39s	remaining: 1m 58s
+1400:	learn: 0.0487636	total: 3m 56s	remaining: 1m 41s
+1500:	learn: 0.0472662	total: 4m 14s	remaining: 1m 24s
+1600:	learn: 0.0459061	total: 4m 31s	remaining: 1m 7s
+1700:	learn: 0.0446285	total: 4m 48s	remaining: 50.7s
+1800:	learn: 0.0435174	total: 5m 6s	remaining: 33.8s
+1900:	learn: 0.0425267	total: 5m 23s	remaining: 16.9s
+1999:	learn: 0.0415370	total: 5m 41s	remaining: 0us
+[단계 완료] d10l10 S1 fold1 시드 31337 (select) 저장: 학습+예측 5분 42초, 전체 5분 43초, 학습 143,256행, 전원 전원 연결→전원 연결
+  학습 시작: d10l10 S1 fold1 시드 1234 (select) | 13:07:31 | 전원 연결
+0:	learn: 0.2620352	total: 160ms	remaining: 5m 18s
+100:	learn: 0.1309304	total: 17.7s	remaining: 5m 32s
+200:	learn: 0.1208853	total: 34.8s	remaining: 5m 11s
+300:	learn: 0.1144229	total: 51.8s	remaining: 4m 52s
+400:	learn: 0.0991756	total: 1m 8s	remaining: 4m 34s
+500:	learn: 0.0844391	total: 1m 25s	remaining: 4m 17s
+600:	learn: 0.0756748	total: 1m 43s	remaining: 4m
+700:	learn: 0.0694773	total: 2m	remaining: 3m 43s
+800:	learn: 0.0648482	total: 2m 17s	remaining: 3m 26s
+900:	learn: 0.0611345	total: 2m 35s	remaining: 3m 9s
+1000:	learn: 0.0580287	total: 2m 53s	remaining: 2m 52s
+1100:	learn: 0.0551992	total: 3m 10s	remaining: 2m 35s
+1200:	learn: 0.0529930	total: 3m 28s	remaining: 2m 18s
+1300:	learn: 0.0509895	total: 3m 46s	remaining: 2m 1s
+1400:	learn: 0.0492396	total: 4m 3s	remaining: 1m 44s
+1500:	learn: 0.0476483	total: 4m 20s	remaining: 1m 26s
+1600:	learn: 0.0461598	total: 4m 37s	remaining: 1m 9s
+1700:	learn: 0.0448681	total: 4m 55s	remaining: 51.9s
+1800:	learn: 0.0438537	total: 5m 12s	remaining: 34.5s
+1900:	learn: 0.0427743	total: 5m 30s	remaining: 17.2s
+1999:	learn: 0.0418049	total: 5m 47s	remaining: 0us
+[단계 완료] d10l10 S1 fold1 시드 1234 (select) 저장: 학습+예측 5분 49초, 전체 5분 49초, 학습 143,256행, 전원 전원 연결→전원 연결
+[단계 완료] d10l10 S1 fold1 세트 파일 저장: 시드 [2024, 31337, 1234]
+
+=== [P5-SELECT] fold1·S1 (시드 [2024, 31337, 1234]), 0.5 × G2 + 0.5 × CatBoost, DG 없음 ===
+    설정  depth  l2_leaf_reg  iterations  learning_rate   결합 W (원)  결합 − P3 설정 (원)  CatBoost 단독 W (원)  G2 단독 W (원)  결합 − G2 (원)  한낮 오차 상관 (CatBoost·G2) 고름
+    p3      8            3        1200         0.0600 52,058,627          0.0000         54,097,878   51,721,895      336,732                  0.9227   
+  d6l3      6            3        2000         0.0400 51,818,617        -240,010         53,657,437   51,721,895       96,722                  0.9248  ◀
+ d6l10      6           10        2000         0.0400 51,924,540        -134,087         53,759,695   51,721,895      202,645                  0.9279   
+  d8l3      8            3        2000         0.0400 51,992,986         -65,641         54,034,596   51,721,895      271,091                  0.9247   
+ d8l10      8           10        2000         0.0400 52,007,981         -50,647         53,961,422   51,721,895      286,085                  0.9247   
+ d10l3     10            3        2000         0.0400 52,393,409         334,782         55,454,504   51,721,895      671,514                  0.8969   
+d10l10     10           10        2000         0.0400 52,488,555         429,928         55,586,464   51,721,895      766,659                  0.8989   
+
+고른 설정: d6l3 (결합 W 51,818,617원), P3 설정 결합 W 52,058,627원, 차이 +0.240M (문턱: P3 설정보다 1.0M 이상 낮음, 경계는 통과)
+[P5-SELECT] 문턱 미달: P5를 닫고 기록만 남긴다. 설정을 바꿔 다시 시도하지 않는다
+
+(참고) 학습+예측 시간(시드 평균): p3 1분 22초, d6l3 1분 23초, d6l10 1분 17초, d8l3 2분 26초, d8l10 2분 24초, d10l3 6분 23초, d10l10 5분 46초 | 1단계 전체 65분 24초
+
+C:\Users\Administrator\Desktop\OBIC 경진대회\outputs/p5_select.json, C:\Users\Administrator\Desktop\OBIC 경진대회\outputs/p5_fold1.csv 저장
+(experiment_log 기록 안 함)
+[단계 완료] 1단계 보고
+
+=== [P5-SELECT] fold1·S1 (시드 [2024, 31337, 1234]), 0.5 × G2 + 0.5 × CatBoost, DG 없음 ===
+    설정  depth  l2_leaf_reg  iterations  learning_rate   결합 W (원)  결합 − P3 설정 (원)  CatBoost 단독 W (원)  G2 단독 W (원)  결합 − G2 (원)  한낮 오차 상관 (CatBoost·G2) 고름
+    p3      8            3        1200         0.0600 52,058,627          0.0000         54,097,878   51,721,895      336,732                  0.9227   
+  d6l3      6            3        2000         0.0400 51,818,617        -240,010         53,657,437   51,721,895       96,722                  0.9248  ◀
+ d6l10      6           10        2000         0.0400 51,924,540        -134,087         53,759,695   51,721,895      202,645                  0.9279   
+  d8l3      8            3        2000         0.0400 51,992,986         -65,641         54,034,596   51,721,895      271,091                  0.9247   
+ d8l10      8           10        2000         0.0400 52,007,981         -50,647         53,961,422   51,721,895      286,085                  0.9247   
+ d10l3     10            3        2000         0.0400 52,393,409         334,782         55,454,504   51,721,895      671,514                  0.8969   
+d10l10     10           10        2000         0.0400 52,488,555         429,928         55,586,464   51,721,895      766,659                  0.8989   
+
+고른 설정: d6l3 (결합 W 51,818,617원), P3 설정 결합 W 52,058,627원, 차이 +0.240M (문턱: P3 설정보다 1.0M 이상 낮음, 경계는 통과)
+[P5-SELECT] 문턱 미달: P5를 닫고 기록만 남긴다. 설정을 바꿔 다시 시도하지 않는다
+
+(참고) 학습+예측 시간(시드 평균): p3 1분 22초, d6l3 1분 23초, d6l10 1분 17초, d8l3 2분 26초, d8l10 2분 24초, d10l3 6분 23초, d10l10 5분 46초 | 1단계 전체 65분 24초
+
+C:\Users\Administrator\Desktop\OBIC 경진대회\outputs/p5_select.json, C:\Users\Administrator\Desktop\OBIC 경진대회\outputs/p5_fold1.csv 저장
+experiment_log에 memo:CatBoost 설정 P5 선택 추가
+[단계 완료] 1단계 보고
