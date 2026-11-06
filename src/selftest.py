@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "run_all"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "run_all"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -2942,6 +2942,126 @@ def p8_tests(train_src: dict) -> None:
     record("P8 제출: 경로·고정값", "통과", sub_path)
 
 
+def p9_tests(train_src: dict) -> None:
+    import ast
+    import lightgbm as lgb_
+    import cv3_p9 as Q9
+    smp = P.load_smp_train()
+
+    def synth():
+        res = Q9.synthetic_check()
+        return passed("⓪ " + " / ".join(x.split(":")[0] for x in res) + " — 가중치 2배 행 grad·hess 2배, 엔진 잎 값 = Σw·sign ÷ Σw × 학습률, 시작값 래퍼")
+    record("P9 ⓪: 가중치 합성 시험", "통과", synth)
+
+    def alpha_def():
+        rng = np.random.default_rng(4)
+        n = 600
+        k = rng.integers(0, 40, n)
+        capd, r, w = rng.uniform(1, 50, n), rng.uniform(0, 3, n), rng.uniform(1, 9, n)
+        preds = rng.uniform(0, 3, n)
+        e = capd * (preds - r)
+        E = np.bincount(k, weights=e, minlength=40)
+        g0, h0 = Q9.make_fobj(k, 40, capd, r, w, 0.0)(preds, None)
+        g1, _ = Q9.make_fobj(k, 40, capd, r, w, 1.0)(preds, None)
+        g5, h5 = Q9.make_fobj(k, 40, capd, r, w, 0.5)(preds, None)
+        assert np.array_equal(g0, w * np.sign(e)) and np.array_equal(h0, w) and np.array_equal(h5, w), "α = 0·헤시안"
+        assert np.array_equal(g1, w * np.sign(E[k])), "α = 1 = 묶음 부호"
+        assert np.allclose(g5, w * (0.5 * np.sign(e) + 0.5 * np.sign(E[k])), rtol=0, atol=1e-12), "α = 0.5"
+        same = pd.Series(np.sign(g1 / w)).groupby(k).nunique()
+        assert (same == 1).all(), "같은 칸의 묶음 부호가 다름"
+        assert Q9.weighted_median(np.array([1.0, 2.0, 3.0]), np.array([1.0, 1.0, 5.0])) == 3.0 and Q9.weighted_median(np.array([3.0, 1.0, 2.0]), np.ones(3)) == 2.0, "가중 중앙값"
+        return passed("α = 0 = w·sign(e), α = 1 = w·sign(E_칸), α = 0.5 = 반반, hess = w, 같은 칸은 묶음 부호 같음, 가중 중앙값(보간 없음)")
+    record("P9: 목적함수 정의", "통과", alpha_def)
+
+    def renew_diff():
+        rng = np.random.default_rng(8)
+        n = 2000
+        X = pd.DataFrame(rng.normal(size=(n, 3)), columns=list("abc")).astype("float32")
+        r, w = rng.uniform(0, 3, n), rng.uniform(1, 5, n)
+        ex = {"bagging_fraction": 1.0, "bagging_freq": 0, "feature_fraction": 1.0, "min_data_in_leaf": 100}
+        m = Q9.fit_mix(X, r, w, 7, 0.0, np.arange(n), n, np.ones(n), n_rounds=1, params_extra=ex)
+        b = lgb_.train({**P.LGB_PARAMS, "seed": 7, **ex, "objective": "l1"}, lgb_.Dataset(X, r, weight=w), num_boost_round=1)
+        mine, theirs = m.predict(X), b.predict(X)
+        assert not np.allclose(mine, theirs, rtol=1e-6, atol=1e-9), "내장 L1과 사용자 정의 α = 0의 첫 그루가 같음 (잎 보정이 빠지지 않음?)"
+        return passed(f"내장 L1(잎 보정·시작값 있음)과 사용자 정의 α = 0의 첫 그루 예측이 다름 (최대 차이 {np.abs(mine - theirs).max():.3f}) → 1단계 α = 0 대조군으로 구현 손실을 잼")
+    record("P9: 내장 L1 잎 보정 차이 기록", "통과", renew_diff)
+
+    def index_path():
+        cfg = {**E4, "target": "cs", "n_rounds": 5}
+        F, _, start, end = p3_frames(train_src, cfg)
+        ts = F[17].ts
+        tr_mask = (ts < start).to_numpy()
+        sel = ((ts >= start) & (ts <= end)).to_numpy()
+        PR = {r: F[r][sel].reset_index(drop=True) for r in P.ROUNDS}
+        mirror = pd.Series({"PV1": "G1"})
+        real = P.fit
+        p, m, feats, timer = Q9.train_predict_mix(cfg, F, PR, tr_mask, smp, 7, 0.5, mirror)
+        assert P.fit is real and isinstance(m, Q9.Mixed) and len(p) == len(PR[17]) and (p >= 0).all(), "학습 뒤 fit 복귀·예측"
+        assert "칸" in timer["check"], "학습 직전 색인·목적함수 확인이 돌지 않음"
+        try:
+            Q9.train_predict_mix(cfg, F, PR, tr_mask, smp, 7, 0.5, pd.Series({"PVX": "G1"}))
+        except AssertionError:
+            pass
+        else:
+            return "다름", "mirror에 없는 발전소를 통과시킴"
+        assert P.fit is real, "예외 뒤 fit이 복귀하지 않음"
+        site = F[17].site_id.to_numpy()
+        ti = F[17].ts.dt.tz_localize(None).to_numpy().astype("datetime64[us]").view("int64")
+        idx = np.flatnonzero(tr_mask)
+        k, K = Q9.bundle_keys(idx, tr_mask, site, ti, mirror)
+        assert K == len(np.unique(ti[idx])) and len(k) == len(idx), "칸 수 = 학습 시각 수 (발전소 1곳·묶음 1개)"
+        try:
+            Q9.bundle_keys(idx[::-1], tr_mask, site, ti, mirror)
+        except AssertionError:
+            return passed(f"X.index = 학습 행 위치로 (묶음, ts) 칸 {K}개, 학습 직전 확인({timer['check'][:30]}…), 학습·예외 뒤 pipeline.fit 복귀, 행 순서가 바뀌거나 mirror에 없으면 멈춤")
+        return "다름", "행 순서가 바뀐 색인을 통과시킴"
+    record("P9: 학습 행 색인·fit 복귀", "통과", index_path)
+
+    def base_and_gate():
+        real = Q9.pred_path
+        Q9.pred_path = lambda *a_: os.path.join(tempfile.gettempdir(), "p9_none.parquet")
+        try:
+            Q9.check_p8_base({}, None, None, None, None, pd.DataFrame())
+        except SystemExit:
+            pass
+        else:
+            return "다름", "기준 저장본이 없어도 멈추지 않음"
+        finally:
+            Q9.pred_path = real
+        assert Q9.screen_pass(-300_001.0) and not Q9.screen_pass(-300_000.0) and not Q9.screen_pass(-299_999.0) and not Q9.screen_pass(1.0), "문턱 < −0.3M(경계 불통과)"
+        return passed("기준 P8+DG 저장본이 없으면 멈춤, 문턱 −300,001원 통과·−300,000원 이상 불통과")
+    record("P9: 기준 P8+DG 확인·문턱", "통과", base_and_gate)
+
+    def fixed():
+        with open(os.path.join(P.ROOT, "src", "cv3_p9.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+        bad = [a_ for a_ in args if any(x in a_ for x in ("alpha", "weight", "ratio", "blend", "seed", "thresh", "fold", "-tag", "sub", "base"))]
+        assert not bad, f"α·비율·기준을 바꾸는 인자 {bad}"
+        assert (Q9.ALPHA, Q9.TAGS, Q9.RULE_COMMIT, Q9.P8_MEAN_M, Q9.SCREEN_THR, Q9.ST_TAG, Q9.CB_TAG) == \
+               (0.5, {0.0: "E4csF1G2j0", 0.5: "E4csF1G2j5"}, "9f51d73", 129.459, -300_000.0, "E4csF1G2ds", "E4csF1G2cb"), "고정값"
+        assert Q9.STAGE2_CELLS == [("S2", "fold3"), ("S1", "fold2"), ("S2", "fold2")], "2단계 칸"
+        with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert all(x in text for x in (Q9.RULE_KEY, Q9.RULE_KEY2, Q9.OBJ_TEXT, Q9.SCREEN_TEXT, Q9.STAGE2_TEXT)), "CLAUDE.md [P9] 문구"
+        bad = []
+        for n in ast.walk(tree):
+            mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+            bad += [m for m in mods if m.split(".")[0] in ("catboost", "xgboost", "http", "urllib", "socket", "requests", "ssl")]
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and "smp.csv" in n.value:
+                bad.append(n.value)
+        assert not bad, f"금지 import·경로 {bad}"
+        for name in ("pipeline.py", "train_final.py", "cv3.py", "run_all.py", "cv3_seedsets.py", "check_availability.py", "validators.py", "cv3_p3.py", "cv3_p8.py",
+                     "make_p8_submission.py", "make_p3_submission.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                t2 = ast.parse(fh.read())
+            for n in ast.walk(t2):
+                mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                assert "cv3_p9" not in [m.split(".")[0] for m in mods], f"{name}가 cv3_p9를 불러옴"
+        return passed("α 0.5·대조군 0·문턱 −0.3M·기준 P8(129.459M)·2단계 칸 고정, 바꾸는 인자 없음, CLAUDE.md 문구(사전 승인 포함)와 같음, 공통 경로가 cv3_p9를 불러오지 않음, catboost·네트워크·평가 SMP 없음")
+    record("P9: 고정값·인자 없음·경로 불변", "통과", fixed)
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -3002,6 +3122,8 @@ def main() -> int:
     p6_tests(train_src)
     print("== P8 증류 ==", flush=True)
     p8_tests(train_src)
+    print("== P9 혼합 손실 ==", flush=True)
+    p9_tests(train_src)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)
