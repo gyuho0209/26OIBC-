@@ -2847,6 +2847,25 @@ def p8_tests(train_src: dict) -> None:
         return passed("문턱 ≤ −0.6M(경계 포함), 블록 4·교사 시드 S1 2024·S2 11·비율 50:50 고정, 바꾸는 인자 없음, CLAUDE.md 문구와 같음, 실측은 행 필터로 읽음")
     record("P8: 고정값·인자 없음", "통과", fixed)
 
+    def stage2():
+        from cv3_fx import RUN_SETS, JUDGE
+        cells = list(Q8.STAGE2_CELLS) + [(Q8.SCREEN_SET, Q8.SCREEN_FOLD)]
+        assert len(Q8.STAGE2_CELLS) == 3 and sorted(cells) == sorted((s, f) for s in RUN_SETS for f in JUDGE), f"2단계 칸 {Q8.STAGE2_CELLS}"
+        with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert Q8.STAGE2_TEXT in text and text.index(Q8.STAGE2_TEXT) > text.index(Q8.RULE_KEY2), "CLAUDE.md [P8]에 사용자 승인 표시 없음"
+        with open(os.path.join(P.ROOT, "src", "cv3_p8.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        run_fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "run")
+        blk = next(n for n in ast.walk(run_fn) if isinstance(n, ast.If) and isinstance(n.test, ast.Attribute) and n.test.attr == "train2")
+        calls = sorted((n.lineno, n.func.id) for n in ast.walk(blk) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+                       and n.func.id in ("stage2_ok", "precheck", "train_cell"))
+        order = [c for _, c in calls]
+        assert order == ["stage2_ok", "precheck", "train_cell"], f"2단계 순서 {order}"
+        assert Q8.MEMO == "memo:증류 P8 판정", "기록 이름"
+        return passed("2단계 = 나머지 세 칸(fold3·S2, fold2·S1, fold2·S2) + 1단계 칸 = 4칸, CLAUDE.md [P8]에 승인 표시, 승인·문턱 확인 → 사전 확인 → 학습 순서")
+    record("P8: 2단계 칸·승인 표시", "통과", stage2)
+
     def untouched():
         for name in ("pipeline.py", "train_final.py", "cv3.py", "run_all.py", "gfs_features.py", "cv3_fx.py", "make_dg_submission.py", "make_p3_submission.py",
                      "cv3_p3.py", "cv3_p5.py", "cv3_p6.py", "cv3_seedsets.py", "check_availability.py", "validators.py"):

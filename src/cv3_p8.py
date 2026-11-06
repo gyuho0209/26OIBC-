@@ -1,10 +1,14 @@
-"""[P8] 실측 기상 교사 → 예보 학생 증류, 학생 + CatBoost(P3 저장 예측) 50:50 결합, 그 뒤 DG. 이 파일은 1단계 선별(fold3·S1)까지다.
+"""[P8] 실측 기상 교사 → 예보 학생 증류, 학생 + CatBoost(P3 저장 예측) 50:50 결합, 그 뒤 DG. 1단계 선별(fold3·S1)과 2단계 판정 v2.
 규칙: CLAUDE.md [P8-SCREEN]·[P8]·[P8-SUB]·[P8-LB] (2026-11-06 19:40 실행 전 고정, 커밋 b15ac94). 설계·계산 순서: 그 커밋의 docs/PLAN_p8_20261106.md.
-2단계(나머지 세 칸 학습·판정 v2)는 1단계 결과를 본 사용자의 승인 뒤에 더한다(계산 순서는 설계 4-2 그대로).
+2단계(설계 4-2)는 1단계 통과와 CLAUDE.md [P8]의 사용자 승인 표시(STAGE2_TEXT)가 있을 때만 학습한다. 2단계 코드는 승인 뒤에 더했고 계산 순서는 설계 그대로다.
 
     python src/cv3_p8.py --screen --no-other-training             # 사전 확인 → 교사 OOF 4회 → 학생 3회 → 선별 보고 (experiment_log 기록 없음)
     python src/cv3_p8.py --screen --no-other-training --resume    # 저장된 교사 OOF·학생 시드는 읽어서 쓰고 남은 것만 학습 (사전 확인은 다시 함)
     python src/cv3_p8.py --screen-report                          # 저장본으로 선별 보고만
+    python src/cv3_p8.py --train2 --no-other-training             # 2단계: 사전 확인 → 나머지 세 칸(교사 12회·학생 9회) → 판정 v2 보고 (기록 없음)
+    python src/cv3_p8.py --train2 --no-other-training --resume    # 2단계 이어서
+    python src/cv3_p8.py --report-only                            # 저장본으로 판정 v2 보고만
+    python src/cv3_p8.py --report-only --log                      # 판정 v2 보고 + experiment_log 기록 (cv3p8:P8:<세트>:<fold>, memo:증류 P8 판정)
     python src/cv3_p8.py --check-only                             # 규칙 문구·고정값·버전만 확인 (학습 없음)
 
 교사 T: G2 163열 + 학습 구간 실측 13열(OBS, 대상 시각 값), LightGBM·가중치·cs 목표·mode both는 G2와 같다. 그 fold 학습 구간(ts < 시작)만 쓰고
@@ -17,7 +21,7 @@
 --no-other-training: 다른 세션의 학습이 없음을 세션 목록과 실행 중인 python 프로세스로 확인했다는 표시. 없으면 학습하지 않는다.
 학습 중: 15초마다 전원을 확인하고, 끊기면 종료 코드 3으로 끝낸다. 끝난 저장본은 남는다 (--resume).
 저장 (덮어쓰지 않음): data/processed/p8_teacher_oof_<세트>_<fold>.parquet·.json, cv3_seedpred_E4csF1G2ds_<세트>_<fold>_seed<시드>.parquet·.json과 세트 파일,
-  outputs/p8_fold_times.csv, p8_screen.txt, p8_status.txt, p8_run.log, p8_availability_report.csv.
+  outputs/p8_fold_times.csv, p8_screen.txt, p8_report.txt, p8_status.txt, p8_run.log, p8_availability_report.csv.
 """
 from __future__ import annotations
 import argparse, datetime, gc, hashlib, json, os, subprocess, sys, time, traceback
@@ -27,20 +31,21 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pipeline as P
 from scoring import k_of, PENALTY_RATE, settle
-from validate import OUTD, aggregate
+from validate import OUTD, aggregate, log_experiment
 from cv3 import FOLDS, E4, model_fold
 from cv3_seedsets import SETS, fmt, load_saved, pred_path, run_fold
 from cv3_blend_seedsets import on_ac_power, power_str
 from cv3_bc import bundles, day_w
 from cv3_dg import years
-from cv3_fx import (FX_FEATS, RUN_SETS, JUDGE, BANDS, REPRO_LOG, REPRO_REF_M, TRAIN_END, EXIT_WARN,
+from cv3_fx import (FX_FEATS, RUN_SETS, JUDGE, CAP_TIER, BANDS, REF_FROM, REF_TO, REPRO_LOG, REPRO_REF_M, TRAIN_END, EXIT_WARN,
                     Tee, append_csv, attach_fx, dg_params, make_cfg as fx_make_cfg, start_watchdog)
 from cv3_g2 import plan_regions
 from cv3_p2 import dg_apply
 import cv3_p3 as C3
 from cv3_p3 import FEATS_SHA, N_G2, feats_sha, meta_path, rho_mid
 import cv3_p5 as Q5
-from rejudge_tiers import check_log
+from cv3_p6 import sub_threshold, sub_gate, remaining_submissions
+from rejudge_tiers import v2_stats, tier_v2, check_log
 from validators import print_result
 import gfs_features as GF
 from gfs_features import G2_REGIONS, G2_FEATS, GFS_SRC_MIN, MANIFEST_SHA256, add_g2_to_cfg, add_to_cfg, check_regions, manifest_sha
@@ -62,6 +67,9 @@ OBS_TEXT = "실측 13열: " + ", ".join(OBS)
 SCREEN_TEXT = "ΔW = P8+DG − P3+DG ≤ −0.6M일 때만 2단계([P8])로 간다"
 SCREEN_THR = -600_000.0               # 원. 이하(≤)면 통과 (사용자 지시 "−0.6M 이하")
 SCREEN_SET, SCREEN_FOLD = "S1", "fold3"
+STAGE2_TEXT = "(→ 2026-11-06 사용자 승인으로 2단계 실행"                 # CLAUDE.md [P8]의 승인 표시 (없으면 2단계 학습 안 함)
+STAGE2_CELLS = [("S2", "fold3"), ("S1", "fold2"), ("S2", "fold2")]       # 설계 4-2: 나머지 세 칸 (fold3·S1은 1단계 저장본)
+MEMO = "memo:증류 P8 판정"
 N_BLOCKS, BLOCK_TOL = 4, 0.10
 OBS_SRC = 1440                        # 대상일 24:00 (대상 시각 실측의 보수적 원천 시각)
 YT_MAX = 1.2
@@ -75,6 +83,7 @@ G2_CHECK_SEED = 2024
 
 TIMES = f"{OUTD}/p8_fold_times.csv"
 SCREEN_OUT = f"{OUTD}/p8_screen.txt"
+REPORT_OUT = f"{OUTD}/p8_report.txt"
 STATUS = f"{OUTD}/p8_status.txt"
 AV_REPORT = f"{OUTD}/p8_availability_report.csv"
 RUNLOG = f"{OUTD}/p8_run.log"
@@ -746,6 +755,184 @@ def screen_report(par, mirror, cap, smp, smp_df, log) -> None:
     print(f"\n기록: {SCREEN_OUT} (experiment_log 기록 안 함, 2단계 판정 때만)", flush=True)
 
 
+# ---------------------------------------------------------------- 2단계 (설계 4-2, 사용자 승인 뒤)
+def screen_dw(par, mirror, cap, smp, smp_df) -> float:
+    """1단계 저장본으로 S1·fold3 ΔW(P8+DG − P3+DG, 원)를 다시 계산한다 (2단계 시작 조건 확인용)."""
+    set_meta_ok(SCREEN_SET, SCREEN_FOLD)
+    rb = C3.bundle_w_p3(SCREEN_SET, SCREEN_FOLD, par, mirror, cap, smp, smp_df)[2]
+    rc = bundle_w_p8(SCREEN_SET, SCREEN_FOLD, par, mirror, cap, smp, smp_df)[2]
+    return rc["W"] - rb["W"]
+
+
+def stage2_ok(par, mirror, cap, smp, smp_df) -> float:
+    """2단계 시작 조건: CLAUDE.md [P8]에 사용자 승인 표시 + 1단계 저장본으로 다시 계산한 ΔW가 문턱 통과. 아니면 멈춘다."""
+    with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
+        if STAGE2_TEXT not in fh.read():
+            sys.exit("[중단] CLAUDE.md [P8]에 2단계 사용자 승인 표시가 없음 → 2단계 학습 안 함")
+    dw = screen_dw(par, mirror, cap, smp, smp_df)
+    if not screen_pass(dw):
+        sys.exit(f"[중단] 1단계 ΔW {dw / M_:+.3f}M가 문턱을 넘지 못함 → 2단계 학습 안 함")
+    done(f"2단계 시작 조건: 사용자 승인 표시 있음, 1단계 저장본 ΔW {dw / M_:+.3f}M (문턱 ≤ {SCREEN_THR / M_:+.1f}M)")
+    return dw
+
+
+def report2(par, mirror, cap, smp, smp_df, log, write_log: bool) -> None:
+    """판정 v2 (fold2·3, S1·S2, 기준 P3+DG) + 참고 출력. write_log면 experiment_log 기록."""
+    pd.set_option("display.width", 240)
+    lines = []
+
+    def out(x: str = "") -> None:
+        print(x, flush=True)
+        lines.append(x)
+
+    W, D, RES, BD, SW, CBW, G2W, CORR, SPREAD, TW, DIFF, TSEED = ({} for _ in range(12))
+    rows = []
+    gen_raw = gen_raw_cache()
+    for f in JUDGE:
+        for s in RUN_SETS:
+            tm = set_meta_ok(s, f)
+            TSEED[(s, f)] = tm["seed"]
+            gb, fb, rb, db, Cold = C3.bundle_w_p3(s, f, par, mirror, cap, smp, smp_df)
+            gs, fc, rc, dc, S, C = bundle_w_p8(s, f, par, mirror, cap, smp, smp_df)
+            Q5.same_rows(gb, gs)
+            if not np.array_equal(C, Cold):
+                sys.exit("[중단] P8의 CatBoost 묶음 합이 P3와 다름")
+            W[("base", s, f)], W[("cand", s, f)] = rb["W"], rc["W"]
+            D[("base", s, f)], D[("cand", s, f)] = db, dc
+            RES[(s, f)] = rc
+            wt = PENALTY_RATE * gb.ts.map(smp).to_numpy() * k_of(gb.ts)
+            a = gb.actual.to_numpy(dtype="float64")
+            dw = wt * (np.abs(fc - a) - np.abs(fb - a))
+            h = gb.ts.dt.hour.to_numpy()
+            BD[(s, f)] = {lab: float(dw[np.isin(h, hrs)].sum()) for lab, hrs in BANDS}
+            if abs(sum(BD[(s, f)].values()) - (rc["W"] - rb["W"])) >= 1.0 or abs(dc.sum() - rc["W"]) >= 1.0:
+                sys.exit("[중단] 시간대·일 단위 합계 ≠ fold ΔW")
+            s_, tb, _ = par[f]
+            t = years(gb.ts)
+            base = gb[["group", "ts", "actual"]]
+            fS, fC, fG = (dg_apply(v, s_, t, tb) for v in (S, C, gb.forecast.to_numpy(dtype="float64")))
+            SW[(s, f)], CBW[(s, f)], G2W[(s, f)] = (settle(base.assign(forecast=v), smp_df)["W"] for v in (fS, fC, fG))
+            CORR[(s, f)] = {"학생·CatBoost": rho_mid(fS, fC, a, gb.ts), "G2·CatBoost": rho_mid(fG, fC, a, gb.ts), "학생·G2": rho_mid(fS, fG, a, gb.ts)}
+            SPREAD[(s, f)] = 0.5 * (SW[(s, f)] + CBW[(s, f)]) - rc["W"]
+            TW[(s, f)] = teacher_w(s, f, gen_raw, mirror, smp_df)[0]["W"]
+            DIFF[(s, f)] = diff_stats(s, f)
+            rows.append({"세트": s, "fold": f, "기준 P3+DG W (원)": f"{rb['W']:,.0f}", "P8+DG W (원)": f"{rc['W']:,.0f}",
+                         "ΔW (원)": f"{rc['W'] - rb['W']:+,.0f}", "ΔW ÷ 기준 %": f"{(rc['W'] - rb['W']) / rb['W'] * 100:+.3f}"})
+    check_log({(s, f): W[("base", s, f)] for s in RUN_SETS for f in JUDGE},
+              {(s, f): f"cv3p3:P3:{s}:{f}" for s in RUN_SETS for f in JUDGE}, log, "기준 P3+DG")
+    check_log({(s, f): G2W[(s, f)] for s in RUN_SETS for f in JUDGE},
+              {(s, f): f"cv3g2:G2:{s}:{f}" for s in RUN_SETS for f in JUDGE}, log, "단독 G2+DG")
+    out(f"===== [P8] 판정 v2 {datetime.datetime.now():%Y-%m-%d %H:%M:%S} =====")
+    out(f"후보: 0.5 × 학생(저장 예측 {TAG}, 정답 = 교사 OOF, 교사 시드 S1 {teacher_seed('S1')}·S2 {teacher_seed('S2')}) + 0.5 × CatBoost(저장 예측 {CB_TAG}), "
+        f"그 뒤 DG | 기준 P3+DG W = 로그 cv3p3 (1원 이내)")
+    out("s·t̄: " + ", ".join(f"{f} {v[0] * 100:+.3f}%/년, {v[1]:.3f}년 ({v[2]}곳)" for f, v in par.items()))
+    out("\n=== 세트·fold별 W와 ΔW (후보 − 기준) ===\n" + pd.DataFrame(rows).to_string(index=False))
+    dws = {s: {f: W[("cand", s, f)] - W[("base", s, f)] for f in JUDGE} for s in RUN_SETS}
+    dmean = {f: float(np.mean([dws[s][f] for s in RUN_SETS])) for f in JUDGE}
+    for s in RUN_SETS:
+        out(f"  {s}: " + " / ".join(f"{dws[s][f] / M_:+.3f}" for f in JUDGE) + f" | 2 fold 평균 {np.mean(list(dws[s].values())) / M_:+.3f} 백만 원")
+    out("  두 세트 평균: " + " / ".join(f"{dmean[f] / M_:+.3f}" for f in JUDGE) + f" | A {np.mean(list(dmean.values())) / M_:+.3f} 백만 원")
+
+    st = v2_stats(W, D, folds=JUDGE)
+    raw = tier_v2(st)
+    final = CAP_TIER if raw == "채택" else raw
+    bad = [f for f, v in st["guard_lo"].items() if v > 0]
+    ok_set = all(v < 0 for v in st["R_set"].values())
+    out("\n=== 판정 v2 (fold2·3, 시드 세트 S1·S2, 기준 P3+DG) ===")
+    out(f"A = {st['A']:+.3f} 백만 원")
+    out(f"R = {st['R'] * 100:+.3f}% (fold별 r: " + ", ".join(f"{f} {v * 100:+.3f}%" for f, v in st["r"].items()) + ")")
+    out(f"R_S1 = {st['R_set']['S1'] * 100:+.3f}%, R_S2 = {st['R_set']['S2'] * 100:+.3f}%")
+    out(f"R 80번째 백분위 = {st['R_q80'] * 100:+.3f}%, R 95번째 백분위 = {st['R_q95'] * 100:+.3f}%")
+    out("fold 가드 하한 (두 세트 평균 ΔW 부트스트랩 5번째 백분위, 백만 원): " + ", ".join(f"{f} {v:+.3f}" for f, v in st["guard_lo"].items())
+        + f" → 위반 {','.join(bad) if bad else '없음'}")
+    out(f"[J1 채택] A ≤ −2M: {st['A'] <= -2} | R 95번째 < 0: {st['R_q95'] < 0} | R_S1·R_S2 < 0: {ok_set} | 가드 위반 없음: {not bad}")
+    out(f"[J2 리더보드 후보] R 80번째 < 0: {st['R_q80'] < 0} | R_S1·R_S2 < 0: {ok_set} | 가드 위반 없음: {not bad}")
+    out(f"[J3/J4] |A| < 2M: {abs(st['A']) < 2}")
+    out(f"판정 v2: {raw} → 최종 (CAP 적용): {final}. 운영 모델은 바꾸지 않음 ([P8-LB]를 따름)")
+    rem = remaining_submissions()
+    thr = sub_threshold(rem)
+    sg = sub_gate(raw, bad, st["A"], rem)
+    out(f"[P8-SUB]·[SUB-1106] 판정 시점 남은 제출 {rem}회 → A 기준 {('새 후보에 쓰지 않음' if thr is None else f'≤ {thr}M')} | 가드 위반 없음 {not bad}, 기각 아님 {raw != '기각'}, "
+        f"A {st['A']:+.3f}M → " + ("생성 조건 충족 → 생성 여부는 사용자가 정함 (이번 실행에서는 만들지 않음)" if sg else "생성 조건 불충족 → 제출 파일을 만들지 않음"))
+
+    # 참고 출력 (판정에 안 씀)
+    ref, ndays = {}, 0
+    for s in RUN_SETS:
+        x = D[("cand", s, "fold3")] - D[("base", s, "fold3")]
+        sel = [REF_FROM <= d <= REF_TO for d in x.index]
+        ref[s] = float(x[sel].sum())
+        ndays = int(np.sum(sel))
+    ref_mean = float(np.mean(list(ref.values())))
+    out(f"\n=== (참고) fold3 대상일 {REF_FROM}~{REF_TO} ΔW ({ndays}일) ===")
+    out(f"S1 {ref['S1'] / M_:+.3f}, S2 {ref['S2'] / M_:+.3f}, 두 세트 평균 {ref_mean / M_:+.3f} 백만 원")
+    brows = []
+    for lab, _ in BANDS:
+        row = {"시간대(ts 시)": lab}
+        for f in JUDGE:
+            for s in RUN_SETS:
+                row[f"{f} {s}"] = f"{BD[(s, f)][lab] / M_:+.3f}"
+        row["4개 평균"] = f"{np.mean([BD[(s, f)][lab] for s in RUN_SETS for f in JUDGE]) / M_:+.3f}"
+        brows.append(row)
+    out("\n=== (참고) 시간대별 ΔW (백만 원) ===\n" + pd.DataFrame(brows).to_string(index=False))
+    out("\n=== (참고) 학생 단독 + DG, 한낮 오차 상관, 분산 효과, 교사 OOF W (4칸) ===")
+    orows = [{"세트": s, "fold": f, "교사 시드": TSEED[(s, f)], "학생+DG W": f"{SW[(s, f)]:,.0f}", "G2+DG W": f"{G2W[(s, f)]:,.0f}",
+              "학생 − G2 (백만 원)": f"{(SW[(s, f)] - G2W[(s, f)]) / M_:+.3f}", "CatBoost+DG W": f"{CBW[(s, f)]:,.0f}",
+              "한낮 상관 학생·CatBoost": f"{CORR[(s, f)]['학생·CatBoost']:.4f}", "한낮 상관 G2·CatBoost": f"{CORR[(s, f)]['G2·CatBoost']:.4f}",
+              "한낮 상관 학생·G2": f"{CORR[(s, f)]['학생·G2']:.4f}", "분산 효과 (백만 원)": f"{SPREAD[(s, f)] / M_:+.3f}",
+              "교사 OOF 학습 구간 W (백만 원)": f"{TW[(s, f)] / M_:.3f}"} for f in JUDGE for s in RUN_SETS]
+    out(pd.DataFrame(orows).to_string(index=False))
+    sg2 = {f: float(np.mean([SW[(s, f)] - G2W[(s, f)] for s in RUN_SETS])) / M_ for f in JUDGE}
+    out("학생 단독+DG ΔW (두 세트 평균, G2+DG 대비, 백만 원): " + ", ".join(f"{f} {v:+.3f}" for f, v in sg2.items()) + f" | 평균 {np.mean(list(sg2.values())):+.3f}")
+    corr_m = {k: float(np.mean([CORR[c][k] for c in CORR])) for k in next(iter(CORR.values()))}
+    out("한낮 오차 상관 평균: " + ", ".join(f"{k} {v:.3f}" for k, v in corr_m.items()) + " (P3 판정 때 G2·CatBoost 0.960)")
+    spread_v = float(np.mean(list(SPREAD.values()))) / M_
+    out(f"분산 효과 0.5 × (W_학생 + W_CatBoost) − W_P8 평균 {spread_v:+.3f}M (P3 때 +1.562M, P6 때 +2.054M)")
+    out("교사 OOF는 같은 블록 G2 기준선이 없어 절대값만 본다 (fold 학습 구간 길이·발전소 수가 달라 fold끼리도 비교하지 않는다).")
+    drows = []
+    for f in JUDGE:
+        for s in RUN_SETS:
+            tab, blk = DIFF[(s, f)]
+            al, md = tab.iloc[0], tab.iloc[1]
+            drows.append({"세트": s, "fold": f, "학습 행": al["행 수"], "p1": al.p1, "p5": al.p5, "p25": al.p25, "p50": al.p50, "p75": al.p75,
+                          "p95": al.p95, "p99": al.p99, "평균": al["평균"], "절댓값 평균": al["절댓값 평균"],
+                          "한낮 평균": md["평균"], "한낮 절댓값 평균": md["절댓값 평균"], "블록별 절댓값 평균": "/".join(str(v) for v in blk)})
+    out("\n=== (참고) ŷ_T − y (설비용량 대비 %, 학생 학습 행) ===\n" + pd.DataFrame(drows).to_string(index=False))
+    tm_txt = ""
+    if os.path.exists(TIMES):
+        tmx = pd.read_csv(TIMES, encoding="utf-8-sig")
+        out("\n=== (참고) 학습 시간 ===\n" + tmx.to_string(index=False))
+        tm_txt = f"학습+예측 합 {fmt(pd.to_numeric(tmx.t_sec, errors='coerce').sum())}"
+        out(tm_txt)
+    with open(REPORT_OUT, "a", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n\n")
+    print(f"\n보고: {REPORT_OUT}", flush=True)
+
+    if not write_log:
+        print("(experiment_log 기록 안 함)", flush=True)
+        return
+    names = [f"cv3p8:P8:{s}:{f}" for s in RUN_SETS for f in JUDGE]
+    if log.experiment.isin(names + [MEMO]).any():
+        sys.exit("[중단] experiment_log에 cv3p8 또는 memo:증류 P8 판정 행이 이미 있음 → 추가 안 함")
+    text0 = ("[P8] 0.5 × 학생(G2 163열·설정 그대로, 정답만 교사 OOF: G2 163열 + 학습 구간 실측 13열 LightGBM, 블록 4개 OOF, 세트 시드 3개 중앙값) "
+             "+ 0.5 × CatBoost(cv3p3 저장 예측), 결합 뒤 DG")
+    log_experiment([(f"cv3p8:P8:{s}:{f}", f"3구간 {f} | {text0}, 시드세트 {s} {SETS[s]} (교사 시드 {teacher_seed(s)}) × (1 + s(t − t̄)), "
+                     f"s {par[f][0] * 100:+.3f}%/년, t̄ {par[f][1]:.3f}년 | 구성 mirror",
+                     RES[(s, f)]["S"], RES[(s, f)]["W"], RES[(s, f)]["R"], RES[(s, f)]["AE"]) for s in RUN_SETS for f in JUDGE])
+    memo = (f"{text0}, src/cv3_p8.py: 기준 P3+DG(cv3p3), 판정 v2 fold2·3 → {raw}, 최종 {final}. A {st['A']:+.3f}M, R {st['R'] * 100:+.3f}%, "
+            f"R 80번째 {st['R_q80'] * 100:+.3f}%, R 95번째 {st['R_q95'] * 100:+.3f}%, R_S1 {st['R_set']['S1'] * 100:+.3f}%, "
+            f"R_S2 {st['R_set']['S2'] * 100:+.3f}%, 가드 위반 {','.join(bad) if bad else '없음'}. "
+            f"ΔW(fold2/fold3) S1 " + "/".join(f"{dws['S1'][f] / M_:+.3f}" for f in JUDGE) + ", S2 " + "/".join(f"{dws['S2'][f] / M_:+.3f}" for f in JUDGE)
+            + f". 1단계 [P8-SCREEN] S1·fold3 ΔW {dws['S1']['fold3'] / M_:+.3f}M로 통과(문턱 −0.6M), 2단계는 사용자 승인 뒤. "
+            f"참고(판정에 안 씀) fold3 2025-01~05 S1 {ref['S1'] / M_:+.3f}M, S2 {ref['S2'] / M_:+.3f}M, 두 세트 평균 {ref_mean / M_:+.3f}M, "
+            f"학생 단독+DG ΔW G2 대비 " + "/".join(f"{sg2[f]:+.3f}" for f in JUDGE) + ", 한낮 오차 상관 평균 " + ", ".join(f"{k} {v:.3f}" for k, v in corr_m.items())
+            + f", 분산 효과 평균 {spread_v:+.3f}M" + (f", {tm_txt}" if tm_txt else "") + ". "
+            f"[P8-SUB]·[SUB-1106] 판정 시점 남은 제출 {rem}회 → 기준 {('없음(새 후보에 안 씀)' if thr is None else f'A ≤ {thr}M')}, 생성 조건 {'충족' if sg else '불충족'}, "
+            f"제출 파일은 만들지 않음(생성은 사용자 승인 뒤). 비율 50:50·교사 정의·실측 열·블록은 고정이다. "
+            f"사전 확인 모두 통과, 동적 검사 실패·경고 없음. 규칙은 CLAUDE.md [P8-SCREEN]·[P8] 2026-11-06 19:40 실행 전 고정(커밋 {RULE_COMMIT}). 운영 모델 변경 없음.")
+    log_experiment([(MEMO, memo, "NA", "NA", "NA", "NA")])
+    print(f"\nexperiment_log에 cv3p8 행 {len(names)}개와 {MEMO} 추가", flush=True)
+
+
 _GEN = {}
 
 
@@ -770,6 +957,30 @@ def run(a) -> None:
         check_store()
         return
     par = dg_params(sites, cap)
+    if a.train2 or a.report_only:
+        if a.train2:
+            if not a.no_other_training:
+                sys.exit("[사전 확인 실패] --no-other-training 없음: 다른 세션의 학습이 없음을 먼저 확인한다")
+            stage2_ok(par, mirror, cap, smp, smp_df)
+            exist = [p for s, f in STAGE2_CELLS for p in [teacher_path(s, f), pred_path(TAG, s, f)] + [seed_path(s, f, sd) for sd in SETS[s]]
+                     if os.path.exists(p)]
+            if exist and not a.resume:
+                sys.exit(f"이미 있는 저장본 (덮어쓰지 않음, 이어서 하려면 --resume): {exist}")
+            F, gen_raw, cfg = precheck(sites, cap, mirror, smp, smp_df, log, par)
+            _GEN["g"] = gen_raw
+            stop = start_watchdog(check=power_ok, note=False)
+            g2_path_check(cfg, F, gen_raw, smp)
+            set_meta_ok(SCREEN_SET, SCREEN_FOLD)
+            done(f"1단계 저장본 재사용: 학생 {SCREEN_SET} {SCREEN_FOLD} 세트 파일·교사 OOF 설정이 현재와 같음")
+            for s, f in STAGE2_CELLS:
+                train_cell(cfg, F, gen_raw, sites, smp, s, f, a.resume)
+            stop.set()
+            del F
+            gc.collect()
+            done("2단계 학습")
+        report2(par, mirror, cap, smp, smp_df, log, a.log and not a.train2)
+        done("판정 v2 보고")
+        return
     if a.screen:
         if not a.no_other_training:
             sys.exit("[사전 확인 실패] --no-other-training 없음: 다른 세션의 학습이 없음을 먼저 확인한다")
@@ -794,19 +1005,24 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--screen", action="store_true", help="사전 확인 → 교사 OOF 4회 → 학생 3회 → 선별 보고 (기록은 p8_screen.txt만)")
     ap.add_argument("--screen-report", action="store_true", help="저장본으로 선별 보고만")
+    ap.add_argument("--train2", action="store_true", help="2단계: 사전 확인 → 나머지 세 칸 학습 → 판정 v2 보고 (기록 없음, 사용자 승인 표시 필요)")
+    ap.add_argument("--report-only", action="store_true", help="저장본으로 판정 v2 보고만")
+    ap.add_argument("--log", action="store_true", help="--report-only와 함께: experiment_log 기록")
     ap.add_argument("--no-other-training", action="store_true", help="다른 세션의 학습이 없음을 확인했다는 표시 (학습할 때 필수)")
     ap.add_argument("--resume", action="store_true", help="저장된 교사 OOF·학생 시드는 읽어서 쓰고 남은 것만 학습")
     ap.add_argument("--check-only", action="store_true", help="규칙 문구·고정값·버전만 확인 (학습 없음)")
     a = ap.parse_args()
-    if sum([a.screen, a.screen_report, a.check_only]) != 1:
-        ap.error("--screen, --screen-report, --check-only 중 하나만")
+    if sum([a.screen, a.screen_report, a.train2, a.report_only, a.check_only]) != 1:
+        ap.error("--screen, --screen-report, --train2, --report-only, --check-only 중 하나만")
+    if a.log and not a.report_only:
+        ap.error("--log는 --report-only와 함께만")
     if a.check_only:
         run(a)
         print("검사 통과")
         return
     sys.stdout = Tee(sys.__stdout__, open(RUNLOG, "a", encoding="utf-8"))
     print(f"\n===== cv3_p8 시작 {datetime.datetime.now():%Y-%m-%d %H:%M:%S} | 인자 {vars(a)} =====", flush=True)
-    status("시작 (" + ("1단계 학습" if a.screen else "보고") + (", 이어서" if a.resume else "") + ")")
+    status("시작 (" + ("1단계 학습" if a.screen else "2단계 학습" if a.train2 else "보고") + (", 이어서" if a.resume else "") + (", 기록" if a.log else "") + ")")
     try:
         run(a)
     except SystemExit as e:
