@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "run_all"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "run_all"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -2566,6 +2566,124 @@ def p5_tests(train_src: dict) -> None:
     record("P5: 실제 CatBoost 학습 (합성)", "통과", real_cb)
 
 
+# ---------------------------------------------------------------- [P6] G2t 목표 정규화 (합성 값, 대회 데이터 학습 없음)
+def p6_tests(train_src: dict) -> None:
+    import ast, json
+    import cv3_p3 as C3
+    import cv3_p6 as Q6
+    import gfs_features as GF
+    smp = P.load_smp_train()
+
+    def denom():
+        d = pd.DataFrame({"ghi_cs": [0.0, 30.0, 200.0, 800.0, 800.0, 800.0, 30.0],
+                          "gfs_kt": np.array([np.nan, 2.0, 0.5, 1.0, 0.0, 3.0, np.nan], dtype="float32")})
+        got = P.cskt_denom(d)
+        want = np.array([0.05, 0.06, 0.1, 0.8, 0.05, 2.4, 0.05])
+        assert np.allclose(got, want, rtol=0, atol=1e-12), f"{got}"
+        cs = P.cs_denom(d)
+        assert np.array_equal(got[[0, 3, 6]], cs[[0, 3, 6]]), "kt NaN·1인 행이 cs 분모와 비트 단위로 다름"
+        assert got[1] == 0.06 and np.maximum(30.0 / 1000.0, 0.05) * 2.0 == 0.1, "하한은 곱한 뒤 한 번만"
+        assert P.TARGET_DENOM == {"cs": P.cs_denom, "cskt": P.cskt_denom} and (P.CS_FLOOR, P.CS_RATIO_MAX) == (0.05, 3.0), "목표 표"
+        return passed("d' = max(ghi_cs/1000 × kt, 0.05), kt NaN → 1(cs 분모와 비트 단위로 같음), 하한은 곱한 뒤 한 번")
+    record("P6: 목표 분모 수식", "통과", denom)
+
+    def same_as_cs():
+        kinds = {"gfs_kt": GF.GFS_KINDS["gfs_kt"]}
+        cfg_c = {**E4, "target": "cs", "extra": ["gfs_kt"], "extra_src": {"gfs_kt": GF.GFS_SRC_MIN}, "extra_kind": kinds}
+        cfg_k = {**cfg_c, "target": "cskt"}
+        F, _, start, end = p3_frames(train_src, cfg_c)
+        ts = F[17].ts
+        tr_mask = (ts < start).to_numpy()
+        sel = ((ts >= start) & (ts <= end)).to_numpy()
+
+        def pred(cfg, kt):
+            for r in P.ROUNDS:
+                F[r]["gfs_kt"] = np.asarray(kt, dtype="float32")
+            PR = {r: F[r][sel].reset_index(drop=True) for r in P.ROUNDS}
+            PR[17].loc[PR[17].index[:30], "elev"] = -5.0
+            PR[10].loc[PR[10].index[:30], "elev"] = -5.0
+            return P.train_predict({**cfg, "params": {"seed": 7}, "n_rounds": 10}, F, PR, tr_mask, smp)
+        n = len(ts)
+        base = pred(cfg_c, np.full(n, np.nan))
+        assert np.array_equal(pred(cfg_k, np.full(n, np.nan)), base), "kt 전부 NaN인데 cs와 다름"
+        assert np.array_equal(pred(cfg_k, np.ones(n)), pred(cfg_c, np.ones(n))), "kt 전부 1인데 cs와 다름"
+        half = pred(cfg_k, np.full(n, 0.5))
+        assert not np.array_equal(half, pred(cfg_c, np.full(n, 0.5))), "kt 0.5인데 cs와 같음"
+        assert (half[:30] == 0).all() and (half >= 0).all() and (half <= 1.2 * 100.0 + 1e-9).all(), "야간 0·0~1.2×설비용량"
+        try:
+            P.train_predict({**E4, "target": "cskt", "params": {"seed": 7}, "n_rounds": 10}, F, {r: F[r][sel].reset_index(drop=True) for r in P.ROUNDS}, tr_mask, smp)
+        except ValueError:
+            return passed("kt가 모두 NaN·1이면 target cskt 예측 = cs 예측(정확히 같음), kt 0.5면 다름, 야간 0, gfs_kt가 피처에 없으면 멈춤")
+        return "다름", "gfs_kt가 피처에 없는데 학습함"
+    record("P6: kt NaN이면 cs와 같은 예측", "통과", same_as_cs)
+
+    def sub_rule():
+        th = {r: Q6.sub_threshold(r) for r in (20, 12, 7, 6, 5, 4, 3, 2, 1, 0)}
+        assert th == {20: -0.3, 12: -0.3, 7: -0.3, 6: -0.6, 5: -0.6, 4: -1.2, 3: -1.2, 2: None, 1: None, 0: None}, f"{th}"
+        g = Q6.sub_gate
+        assert g("차이 없음(유지)", [], -0.31, 12) and g("리더보드 후보", [], -0.3, 12), "차이 없음도 생성, 경계 포함"
+        assert not g("차이 없음(유지)", [], -0.29, 12) and not g("기각", [], -3.0, 12) and not g("리더보드 후보", ["fold2"], -1.0, 12), "기준 미달·기각·가드 위반"
+        assert not g("리더보드 후보", [], -5.0, 2) and g("리더보드 후보", [], -0.61, 6) and not g("리더보드 후보", [], -0.59, 6) and not g("리더보드 후보", [], -1.1, 4), "남은 횟수별 기준"
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "s.csv")
+            rows = [{"date": "d", "file": "f", "method": f"리더보드 제출 #{i}/20 | 제출", "local_S": "NA", "check": "제출 완료"} for i in (1, 2, 3)]
+            rows.append({"date": "d", "file": "f", "method": "생성만", "local_S": "NA", "check": "통과"})
+            pd.DataFrame(rows).to_csv(p, index=False, encoding="utf-8")
+            assert Q6.remaining_submissions(p) == 17, "남은 횟수"
+            pd.DataFrame([rows[0], rows[2]]).to_csv(p, index=False, encoding="utf-8")
+            try:
+                Q6.remaining_submissions(p)
+            except SystemExit:
+                return passed("남은 7회 이상 −0.3M·5~6회 −0.6M·3~4회 −1.2M·2회 이하 없음, 차이 없음도 생성, 기각·가드 위반·기준 미달이면 안 만듦, 회차가 끊기면 멈춤")
+        return "다름", "회차가 끊겨도 통과함"
+    record("P6: 제출 기준 [SUB-1106]", "통과", sub_rule)
+
+    def nan_days():
+        ts = pd.Series(pd.to_datetime(["2023-05-02 12:00", "2024-06-10 12:00", "2024-06-10 05:00", "2024-06-10 20:00"]).tz_localize("Asia/Seoul").as_unit("us"))
+        day, row = Q6.nan_masks(ts)
+        assert list(day) == [True, False, False, False] and list(row) == [True, False, True, False], f"{list(day)}, {list(row)}"
+        return passed("늦은 실행 2023-05-01의 대상일은 NaN 날, ts 5시는 NaN 행(날은 아님), ts 20시는 값 있음")
+    record("P6: kt NaN 날·행 구분", "통과", nan_days)
+
+    def fixed():
+        with open(os.path.join(P.ROOT, "src", "cv3_p6.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+        bad = [a for a in args if any(k in a for k in ("weight", "ratio", "blend", "target", "floor", "seed", "thresh", "kt", "fold", "-tag", "sub"))]
+        assert not bad, f"목표·비율·기준을 바꾸는 인자 {bad}"
+        assert (Q6.TARGET, Q6.TAG, Q6.G2_TAG, Q6.CB_TAG, Q6.RULE_COMMIT) == ("cskt", "E4csF1G2kt", "E4csF1G2", "E4csF1G2cb", "68a7727"), "이름"
+        assert C3.BLEND_WEIGHT == 0.5 and Q6.P3_MEAN_M == 129.914 and Q6.SUB_RULE == ((7, -0.3), (5, -0.6), (3, -1.2)) and Q6.SUB_KEEP == 2 and Q6.N_SUBMIT == 20, "고정값"
+        with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert Q6.RULE_KEY in text and Q6.TARGET_TEXT in text, "CLAUDE.md [P6] 문구"
+        try:
+            Q6.g2t_cfg({**E4})
+        except ValueError:
+            return passed("비율 50:50·[SUB-1106] 기준 고정, 목표·비율·기준을 바꾸는 인자 없음, 목표 문구가 CLAUDE.md [P6]와 같음, G2 cfg가 cs가 아니면 멈춤")
+        return "다름", "cs가 아닌 cfg에서 G2t를 만듦"
+    record("P6: 고정값·인자 없음", "통과", fixed)
+
+    def untouched():
+        for name in ("pipeline.py", "train_final.py", "cv3.py", "run_all.py", "gfs_features.py", "cv3_fx.py", "make_dg_submission.py",
+                     "make_p3_submission.py", "cv3_p3.py", "cv3_p5.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            for n in ast.walk(tree):
+                mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                assert "cv3_p6" not in [m.split(".")[0] for m in mods], f"{name}가 cv3_p6을 불러옴"
+        with open(os.path.join(P.ROOT, "src", "cv3_p6.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        bad = []
+        for n in ast.walk(tree):
+            mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+            bad += [m for m in mods if m.split(".")[0] in ("catboost", "xgboost", "cv3_p4", "http", "urllib", "socket", "requests", "ssl")]
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and "smp.csv" in n.value:
+                bad.append(n.value)
+        assert not bad, f"cv3_p6 금지 import·경로: {bad}"
+        return passed("제출 경로·P3·P5 모듈이 cv3_p6을 불러오지 않음, cv3_p6은 catboost·네트워크를 직접 불러오지 않고 평가 구간 smp.csv 경로 없음")
+    record("P6: 기존 경로 불변·네트워크 없음", "통과", untouched)
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -2622,6 +2740,8 @@ def main() -> int:
     p4_tests(train_src)
     print("== P5 CatBoost 설정 ==", flush=True)
     p5_tests(train_src)
+    print("== P6 G2t 목표 정규화 ==", flush=True)
+    p6_tests(train_src)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)

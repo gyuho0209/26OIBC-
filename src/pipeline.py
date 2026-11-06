@@ -26,6 +26,8 @@
 - SMP : 피처로 쓰지 않음. 학습 가중치로만 train/smp.csv 사용.
 학습 목표: 기본 = 이용률(0~1.2, E4·train_final). cfg "target": "cs"면 청천 기준 비율 r = 이용률 ÷ max(ghi_cs/1000, 0.05)
   (0~3, 가중치 × 분모, 예측은 r̂ × 분모를 0~1.2로 자름. 실험 전용, cv3_cstarget). 분모 ghi_cs는 태양 계산 값 → 사용 가능.
+  cfg "target": "cskt"면 분모만 max(ghi_cs/1000 × kt, 0.05), kt = gfs_kt(NaN이면 1 → cs와 같음). 나머지는 cs와 같다
+  ([P6], cv3_p6). gfs_kt는 GFS 사각형 하나의 값(원천 시각 −665분, 모든 발전소에 같은 값)이라 피처에 있어야 한다(누출 검사 범위).
 위 생성 시각은 leakcheck.assert_no_leak 으로 자동 검사한다 (train_predict 시작 시, 기준 cfg["cutoff"] 기본 "17:00").
   관측소 단위 원천 시각: prep_station → 발전소 단위: site_src / src_maps → 프레임 dict의 "src" 키.
 원천 종류(평가 구간에 제공되는 데이터인지)는 site_kind / kind_maps 에 열 이름별로 등록하고,
@@ -490,6 +492,17 @@ def cs_denom(d: pd.DataFrame) -> np.ndarray:
     return np.maximum(d.ghi_cs.to_numpy(dtype="float64") / 1000.0, CS_FLOOR)
 
 
+def cskt_denom(d: pd.DataFrame) -> np.ndarray:
+    """[P6] 목표 분모 d' = max(ghi_cs / 1000 × kt, CS_FLOOR). kt = gfs_kt(GFS 사각형 청천 비율, 원천 시각 −665분,
+    한 시각에 모든 발전소가 같은 값), NaN이면 1 → cs_denom과 비트 단위로 같다. 하한은 곱한 뒤 한 번만 적용한다."""
+    kt = d.gfs_kt.to_numpy(dtype="float64")
+    kt = np.where(np.isnan(kt), 1.0, kt)
+    return np.maximum(d.ghi_cs.to_numpy(dtype="float64") / 1000.0 * kt, CS_FLOOR)
+
+
+TARGET_DENOM = {"cs": cs_denom, "cskt": cskt_denom}      # cfg "target" → 분모 함수. 없는 값 = 이용률 목표 (지금까지와 같음)
+
+
 def fit(X, y, w=None, objective="l1", params=None, n_rounds=N_ROUNDS):
     ds = lgb.Dataset(X, y, weight=w, free_raw_data=True)
     return lgb.train({**LGB_PARAMS, **(params or {}), "objective": objective}, ds,
@@ -520,9 +533,12 @@ def train_predict(cfg: dict, TR: dict, PR: dict, tr_mask: np.ndarray,
     """1단계. TR/PR = {10: frame, 17: frame[, "src": 원천 시각]} (TR은 elev>0 & y 포함). 반환: PR 행 순서의 kWh 예측.
     학습 전에 모든 피처의 원천 시각이 cfg["cutoff"](기본 대상일 전일 17:00) 이하인지, 원천 종류가 허용 종류인지 검사한다."""
     feats = feats_for(cfg)
-    cs = cfg.get("target") == "cs"                   # 청천 기준 목표 (실험 전용). 키 없으면 이용률 목표
+    denom = TARGET_DENOM.get(cfg.get("target"))      # 청천 기준 목표 cs·cskt (실험 전용). 키 없으면 이용률 목표
+    cs = denom is not None
     if cs and "ghi_cs" not in feats:
         raise ValueError("target=cs는 분모 ghi_cs가 피처(cs=True)에 있어야 함 (누출 검사 범위)")
+    if cfg.get("target") == "cskt" and "gfs_kt" not in feats:
+        raise ValueError("target=cskt는 분모 gfs_kt가 피처에 있어야 함 (누출 검사 범위)")
     require_nbr_frames(feats, TR, PR)
     check_no_leak(feats, cfg, TR, PR, where="train_predict")
     pairs = frame_pairs(cfg, TR, PR)
@@ -531,14 +547,14 @@ def train_predict(cfg: dict, TR: dict, PR: dict, tr_mask: np.ndarray,
         x = tr[tr_mask]
         y, w = x.y, train_weights(x, cfg, smp)
         if cs:                                       # |ŷ − y| = d·|r̂ − r| → 가중치 × d면 가중 L1이 이용률 L1과 같음
-            d = cs_denom(x)
+            d = denom(x)
             y = np.clip(x.y.to_numpy() / d, 0.0, CS_RATIO_MAX)
             w = d if w is None else w * d
         m = fit(x[feats].astype("float32"), y, w, objective=cfg.get("objective", "l1"),
                 params=cfg.get("params"), n_rounds=cfg.get("n_rounds", N_ROUNDS))
         p = m.predict(pr[feats].astype("float32"))
         if cs:
-            p = np.clip(p * cs_denom(pr), 0.0, 1.2)
+            p = np.clip(p * denom(pr), 0.0, 1.2)
         p = np.where(pr.elev.to_numpy() > 0, p, 0.0)
         preds.append(np.clip(p, 0, None) * pr.cap.to_numpy())
         models.append(m)
