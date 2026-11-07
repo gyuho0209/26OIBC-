@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "cv3_p11", "run_all"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "cv3_p11", "cv3_p12", "run_all"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -507,6 +507,30 @@ def avail_tests(train_src: dict, PR: dict, sites: pd.DataFrame) -> None:
         res = CA.availability(E4, F, PR, mask, out=None)
         return f"실패 {len(res.errors)}개", f"경고 {len(res.warnings)}건 " + " / ".join(w[:50] for w in res.warnings)
     record("가용성: E4 그대로 (학습 행 ~2022-05, 평가 구간 전체)", "실패 0개", t6)
+
+    import cv3_p12 as B12                            # [P12] 지연 5열 (B 예보 round 17, 원천 −420·forecast_B), 실제 학습·평가 프레임 행으로
+    wb = sites.set_index("site_id").wb_station
+    ltr = B12.lag_values(F[17].site_id.map(wb).to_numpy(), F[17].ts, B12.load_round("train", 17))
+    lev = B12.lag_values(PR[17].site_id.map(wb).to_numpy(), PR[17].ts, B12.load_round("test", 17))
+    Xtr_b = Xtr.assign(**{c: ltr[c][mask] for c in B12.LAG_FEATS})
+    Xev_b = Xev.assign(**{c: lev[c] for c in B12.LAG_FEATS})
+    kinds_b = {**kinds, **{c: B12.LAG_KIND for c in B12.LAG_FEATS}}
+
+    def t7():
+        res, st, rep = run(Xtr_b, Xev_b, kinds_b)
+        lag_bad = {c: st[c] for c in B12.LAG_FEATS if st[c] != "OK"}
+        if res.errors or lag_bad or any(any(c in w for c in B12.LAG_FEATS) for w in res.warnings):
+            return "다름", f"실패 {res.errors[:1]}, 지연 열 상태 {lag_bad}"
+        return passed("지연 5열 실패·경고 없음, 결측률 학습/평가(태양고도>0) " + ", ".join(
+            f"lag{k} {rep.train_nan[c]:.2%}/{rep.eval_nan[c]:.2%}" for k, c in zip(B12.LAGS, B12.LAG_FEATS)))
+    record("가용성: P12 지연 5열 (forecast_B 등록, 학습 ~2022-05·평가 구간 전체)", "통과", t7)
+
+    def t8():
+        c1 = B12.LAG_FEATS[0]
+        res, st, _ = run(Xtr_b, Xev_b.assign(**{c1: np.full(len(Xev_b), np.nan)}), kinds_b)
+        ok, bad = only_fail(res, st, c1, "F3")
+        return ("실패(F3)", res.errors[0][:100]) if ok else ("다름", f"실패 피처 {bad}")
+    record("가용성(일부러 넣음): P12 지연 열 lag1의 평가 구간을 NaN으로", "실패(F3)", t8)
 
 
 # ---------------------------------------------------------------- GFS 피처 ([GFS], 저장본 없이 합성 값으로 시험)
@@ -3240,6 +3264,146 @@ def p11_tests(train_src: dict) -> None:
     record("P11: 고정값·인자 없음·경로 불변", "통과", fixed)
 
 
+# ---------------------------------------------------------------- [P12] B 운량 지연 5열 (합성 값, 학습 없음)
+def p12_tests(train_src: dict) -> None:
+    import ast
+    import cv3_p12 as B
+    import cv3_p3 as C3_
+    H = pd.Timedelta(hours=1)
+    ts = pd.date_range("2024-03-01 01:00", "2024-03-03 00:00", freq="h", tz="Asia/Seoul").as_unit("us")   # 대상일 3/1·3/2
+    hole = pd.Timestamp("2024-03-02 10:00", tz="Asia/Seoul")
+    parts = [pd.DataFrame({"wb_station": st, "round": r, "ts": ts, "wb_cloud": base + np.arange(len(ts)) + off})
+             for st, base in (("WB_A", 0.0), ("WB_B", 1000.0)) for r, off in ((17, 0.0), (10, 0.5))]
+    f = pd.concat(parts, ignore_index=True)
+    f = f[~((f["round"] == 17) & (f.wb_station == "WB_A") & (f.ts == hole))].reset_index(drop=True)   # round 17 빈칸 (round 10은 있음)
+    t17, t10 = B.round_table(f, 17), B.round_table(f, 10)
+    pos = {t: i for i, t in enumerate(ts)}
+
+    def lag_rule():
+        q = pd.Series(ts[24:])                                  # 대상일 3/2의 01:00 … 3/3 00:00
+        v = B.lag_values(np.array(["WB_A"] * len(q)), q, t17)
+        n_nan_time = n_hole = 0
+        for k in B.LAGS:
+            col = v[f"wb_cloud_lag{k}"]
+            for j, t in enumerate(q):
+                h = 24 if t.hour == 0 else t.hour
+                src = t - k * H
+                if h <= k:
+                    assert np.isnan(col[j]), f"lag{k} {t}: 전날 대상일인데 값이 있음"
+                    n_nan_time += 1
+                elif src == hole:
+                    assert np.isnan(col[j]), f"lag{k} {t}: round 17 빈칸을 채움"
+                    n_hole += 1
+                else:
+                    assert col[j] == float(pos[src]), f"lag{k} {t}: {col[j]} ≠ {pos[src]}"
+        vb = B.lag_values(np.array(["WB_B", "WB_Z"]), pd.Series([ts[36], ts[36]]), t17)
+        assert vb["wb_cloud_lag1"][0] == 1000.0 + 35 and np.isnan(vb["wb_cloud_lag1"][1]), "다른 관측소·없는 관측소"
+        try:
+            B.round_table(pd.concat([f, f[f["round"] == 17].iloc[:1]]), 17)
+        except AssertionError:
+            pass
+        else:
+            return "다름", "(관측소, ts) 중복을 통과시킴"
+        return passed(f"같은 관측소·같은 대상일·round 17 값만, 대상일 밖 NaN {n_nan_time}칸(h ≤ k), round 17 빈칸 NaN {n_hole}칸(round 10 있어도 안 채움), "
+                      "없는 관측소 NaN, 중복이면 멈춤")
+    record("P12: 지연 열 값·대상일 경계·채우지 않음", "통과", lag_rule)
+
+    def attach_check():
+        sites = pd.DataFrame({"site_id": ["PV1", "PV2"], "wb_station": ["WB_A", "WB_B"]})
+        base = pd.DataFrame({"site_id": np.repeat(["PV1", "PV2"], 24), "ts": np.tile(ts[24:], 2), "x": 0.0})
+        FR = {17: base.copy(), 10: base.copy()}
+        src = B.attach_lag(FR, t17, sites)
+        assert src == {c: -420 for c in B.LAG_FEATS} and list(FR[17].columns[-5:]) == B.LAG_FEATS and "wb_cloud_lag1" not in FR[10], "원천 시각·열 순서·round 10 프레임"
+        stt = B.check_lag(FR[17], sites, t17, t10, "시험")
+        assert stt["wb_cloud_lag1"]["r10_only"] == 1 and stt["wb_cloud_lag1"]["nan_time"] == 2 and stt["wb_cloud_lag5"]["nan_time"] == 10, f"집계 {stt['wb_cloud_lag1']}"
+        bad = {17: FR[17].copy(), 10: FR[10]}
+        r = bad[17].index[(bad[17].site_id == "PV1") & (bad[17].ts == hole + H)][0]
+        bad[17].loc[r, "wb_cloud_lag1"] = float(pos[hole]) + 0.5        # round 10 값으로 채운 경우
+        for fr_, why in ((bad, "round 10으로 채운 칸"),):
+            try:
+                B.check_lag(fr_[17], sites, t17, t10, "시험")
+            except AssertionError:
+                continue
+            return "다름", f"{why}을 통과시킴"
+        try:
+            B.attach_lag(FR, t17, sites)
+        except AssertionError:
+            pass
+        else:
+            return "다름", "두 번 붙이기를 통과시킴"
+        return passed("FR[17]에만 뒤에 5열, 원천 시각 −420(round 17 발행), 다른 방법(키 병합) 재계산과 값·NaN 같음, round 10 값이 들어간 칸·두 번 붙이기는 멈춤")
+    record("P12: 붙이기·다른 방법 재계산·원천 시각", "통과", attach_check)
+
+    def leak_reg():
+        base = {"src": {"both": {"x": -420}}}
+        kinds = {c: B.LAG_KIND for c in B.LAG_FEATS}
+        leak = lambda src, kd: P.check_no_leak(B.LAG_FEATS, {**E4, "extra_src": src, "extra_kind": kd}, base, where="selftest")
+        leak({c: -420 for c in B.LAG_FEATS}, kinds)
+        for src, kd, why in (({c: -419 for c in B.LAG_FEATS}, kinds, "원천 −419"), ({}, kinds, "원천 미등록"),
+                             ({c: -420 for c in B.LAG_FEATS}, {}, "종류 미등록"), ({c: -420 for c in B.LAG_FEATS}, {c: ("observed_weather",) for c in B.LAG_FEATS}, "종류 실측")):
+            try:
+                leak(src, kd)
+            except AssertionError:
+                continue
+            return "다름", f"{why}을 통과시킴"
+        cfg = B.cfg_plan_b()
+        assert all(cfg["extra_src"][c] == -420 and cfg["extra_kind"][c] == ("forecast_B",) for c in B.LAG_FEATS) and B.LAG_SRC == LC.issue_minutes(17), "cfg 등록"
+        assert not LC.kind_problems(B.LAG_FEATS, kinds), "forecast_B 허용"
+        return passed("원천 −420·forecast_B 통과, −419·원천 미등록·종류 미등록·실측 종류는 누출 검사 실패, G2b cfg 등록 = −420·forecast_B")
+    record("P12: 누출 등록 (원천 −420·forecast_B)", "통과", leak_reg)
+
+    def feats():
+        fb, f2 = P.feats_for(B.cfg_plan_b()), P.feats_for(C3_.g2_cfg_plan())
+        assert len(fb) == 168 and fb[:163] == f2 and fb[163:] == B.LAG_FEATS, f"{len(fb)}"
+        assert C3_.feats_sha(fb) == B.FEATS_SHA_B and C3_.feats_sha(f2) == C3_.FEATS_SHA, "해시"
+        B.check_feats_b(B.cfg_plan_b(), C3_.g2_cfg_plan())
+        try:
+            B.lag_cfg(B.cfg_plan_b(), {c: -420 for c in B.LAG_FEATS})
+        except ValueError:
+            return passed(f"168열 = G2 163열(해시 그대로) + 지연 5열, 해시 {B.FEATS_SHA_B[:16]}…, 두 번 더하면 멈춤")
+        return "다름", "지연 열을 두 번 더한 cfg를 통과시킴"
+    record("P12: 168열 해시·G2 불변", "통과", feats)
+
+    def gate():
+        assert B.screen_pass(-500_001.0) and not B.screen_pass(-500_000.0) and not B.screen_pass(-499_999.0) and not B.screen_pass(0.0), "문턱"
+        g = np.random.default_rng(5)
+        S, C = g.uniform(0, 100, 30), g.uniform(0, 100, 30)
+        assert np.allclose(C3_.blend(S, C), 0.5 * S + 0.5 * C, rtol=0, atol=1e-12), "50:50"
+        return passed("두 칸 평균 −500,001원 통과, −500,000원 이상 불통과, 2단계 결합 0.5·0.5")
+    record("P12: 1단계 문턱 경계·결합", "통과", gate)
+
+    def fixed():
+        with open(os.path.join(P.ROOT, "src", "cv3_p12.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+        bad = [a_ for a_ in args if any(x in a_ for x in ("lag", "ratio", "blend", "seed", "thresh", "fold", "-tag", "sub", "base", "round", "cell"))]
+        assert not bad, f"설정·비율·기준을 바꾸는 인자 {bad}"
+        assert (B.LAGS, B.LAG_FEATS, B.LAG_KIND, B.LAG_SRC, B.N_B, B.SCREEN_THR, B.RULE_COMMIT, B.P8_MEAN_M, B.G2B_TAG, B.STB_TAG, B.CBB_TAG, B.ST_TAG, B.CB_TAG) == \
+               ((1, 2, 3, 4, 5), [f"wb_cloud_lag{k}" for k in range(1, 6)], ("forecast_B",), -420, 168, -500_000.0, "95e594d", 129.459,
+                "E4csF1G2b", "E4csF1G2dsb", "E4csF1G2cbb", "E4csF1G2ds", "E4csF1G2cb"), "고정값"
+        assert B.SCREEN_CELLS == [("S1", "fold2"), ("S1", "fold3")] and B.STAGE2_CELLS == [("S1", "fold2"), ("S2", "fold2"), ("S1", "fold3"), ("S2", "fold3")], "칸"
+        with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert all(x in text for x in (B.RULE_KEY, B.RULE_KEY2, B.LAG_TEXT, B.FILL_TEXT, B.SRC_TEXT, B.SCREEN_TEXT, B.BLEND_TEXT, B.STAGE2_TEXT, B.FEATS_SHA_B)), "CLAUDE.md [P12] 문구"
+        bad = []
+        for n in ast.walk(tree):
+            mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+            bad += [m for m in mods if m.split(".")[0] in ("catboost", "xgboost", "torch", "http", "urllib", "socket", "requests", "ssl")]
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and "smp.csv" in n.value:
+                bad.append(n.value)
+        assert not bad, f"금지 import·경로 {bad}"
+        for name in ("pipeline.py", "train_final.py", "cv3.py", "run_all.py", "cv3_seedsets.py", "check_availability.py", "validators.py", "cv3_p3.py", "cv3_p8.py",
+                     "make_p8_submission.py", "make_p3_submission.py", "cv3_p9.py", "cv3_p11.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                t2 = ast.parse(fh.read())
+            for n in ast.walk(t2):
+                mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                assert "cv3_p12" not in [m.split(".")[0] for m in mods], f"{name}가 cv3_p12를 불러옴"
+        return passed("지연 1~5·원천 −420·forecast_B·168열·문턱 −0.5M·태그·칸 고정, 바꾸는 인자 없음, CLAUDE.md 문구(사전 승인·168열 해시 포함)와 같음, "
+                      "공통 경로가 cv3_p12를 불러오지 않음, catboost·torch·네트워크·평가 SMP 없음")
+    record("P12: 고정값·인자 없음·경로 불변", "통과", fixed)
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -3304,6 +3468,8 @@ def main() -> int:
     p9_tests(train_src)
     print("== P11 신경망 ==", flush=True)
     p11_tests(train_src)
+    print("== P12 B 운량 지연 열 ==", flush=True)
+    p12_tests(train_src)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)

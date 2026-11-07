@@ -541,7 +541,7 @@ data/raw/  data/processed/  src/  notebooks/  outputs/submissions/
 
 &#x20; 2단계 비교 기준 = 로컬 기준 P8+DG (cv3_p8 저장 예측 4칸, 로그 cv3p8:P8:<세트>:<fold>와 1원 이내, 4칸 평균 129.459M). 운영 모델은 e4csfxgrc5_mirror_dg(P3) 그대로다.
 
-&#x20; 사전 확인 (하나라도 실패하면 학습하지 않는다): P11과 같은 항목에서 torch 확인을 뺀 것(다른 학습 없음, 전원 연결, selftest 전체 일치, CLAUDE.md 문구 = 코드, catboost 1.2.10·numpy 2.5.3·pandas 3.0.6·lightgbm 4.7.0이고 requirements.txt 20개 = 설치 버전, P3 CatBoost 설정 기본값, GFS manifest SHA256 일치, E4 시드 42 fold1 재현, 결측 위치, 누출 검사(168열 원천 시각 ≤ −420, 원천 종류 허용), 평가 구간 동적 검사(G2b 설정, 실패 코드 F1~F4 없음, 경고 W1~W4가 있으면 멈추고 보고), G2 경로 확인(S1·fold2·시드 2024 재학습 = cv3g2 저장본 1e-6 kWh 이내), 기준 P8+DG 확인) + 지연 열 값 확인(학습·평가 프레임의 non-NaN 값 = 그 관측소 round 17 wb_cloud(ts − k)) + NaN 위치 = 설계(시각 조건 ∪ round 17 빈칸) + 등록 확인(원천 시각 −420·종류 forecast_B, 원천 시각을 −419로 바꾼 시험 cfg는 누출 검사 실패) + 168열 해시 = 고정값이고 앞 163열 해시 = G2.
+&#x20; 사전 확인 (하나라도 실패하면 학습하지 않는다): P11과 같은 항목에서 torch 확인을 뺀 것(다른 학습 없음, 전원 연결, selftest 전체 일치, CLAUDE.md 문구 = 코드, catboost 1.2.10·numpy 2.5.3·pandas 3.0.6·lightgbm 4.7.0이고 requirements.txt 20개 = 설치 버전, P3 CatBoost 설정 기본값, GFS manifest SHA256 일치, E4 시드 42 fold1 재현, 결측 위치, 누출 검사(168열 원천 시각 ≤ −420, 원천 종류 허용), 평가 구간 동적 검사(G2b 설정, 실패 코드 F1~F4 없음, 경고 W1~W4가 있으면 멈추고 보고), G2 경로 확인(S1·fold2·시드 2024 재학습 = cv3g2 저장본 1e-6 kWh 이내), 기준 P8+DG 확인) + 지연 열 값 확인(학습·평가 프레임의 non-NaN 값 = 그 관측소 round 17 wb_cloud(ts − k)) + NaN 위치 = 설계(시각 조건 ∪ round 17 빈칸) + 등록 확인(원천 시각 −420·종류 forecast_B, 원천 시각을 −419로 바꾼 시험 cfg는 누출 검사 실패) + 168열 해시 = 고정값이고 앞 163열 해시 = G2. (→ 2026-11-07 구현 때 고정한 168열 이름·순서 해시: 0060184d30f89f090532da1b75f47a7241298c833d280ca71f513bf4621c3f5a, 학습 전)
 
 &#x20; 참고 출력 (선별에 안 씀): 칸별 ΔW, 시간대별 ΔW, 새 5열의 gain 순위(168열 중, 시드별과 중앙값), fold3 대상일 2025-01-01~2025-05-31의 ΔW, 시드당 학습 시간.
 
