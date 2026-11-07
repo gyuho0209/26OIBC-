@@ -8,7 +8,8 @@
     python src/run_all.py --with-cs --with-gfs              # 기본·cs + GFS 받기 + cs+F1+G1 2종 (e4csfxg5_mirror, e4csfxg5_mirror_dg). --with-fx와 함께 줘도 된다
     python src/run_all.py --with-cs --with-g2               # 기본·cs + GFS 받기 + cs+F1+G2 2종 (e4csfxgr5_mirror, e4csfxgr5_mirror_dg). --with-gfs와 함께 줘도 된다
     python src/run_all.py --with-cs --with-g2 --with-p3     # 위 + G2와 CatBoost 50:50 결합 2종 (e4csfxgrc5_mirror, e4csfxgrc5_mirror_dg). 리더보드 8회차
-    python src/run_all.py --with-cs --with-g2 --with-p3 --with-p8   # 위 + 증류 학생과 CatBoost 50:50 결합 2종 (e4csfxgrdc5_mirror, e4csfxgrdc5_mirror_dg). 리더보드 9회차(최고점)
+    python src/run_all.py --with-cs --with-g2 --with-p3 --with-p8   # 위 + 증류 학생과 CatBoost 50:50 결합 2종 (e4csfxgrdc5_mirror, e4csfxgrdc5_mirror_dg). 리더보드 9회차
+    python src/run_all.py --with-cs --with-g2 --with-p3 --with-p8 --with-p13   # 위 + 학습량 결합 2종 (e4csfxgrdcm5_mirror, e4csfxgrdcm5_mirror_dg). 리더보드 10회차(최고점)
 
 절차·소요 시간·기대 SHA256: docs/REPRODUCE.md. 데이터는 data/raw/ 에 배포 파일 그대로 둔다 (읽기만).
 0) 입력 확인: data/raw 배포 파일, config/ 설정 사본 원본 SHA256 (.gitattributes로 바이트 보존).
@@ -66,6 +67,13 @@
        data/raw/train/observed_*.parquet를 교사 정답 만들기에만 쓴다. 배터리로 확인되면 멈춘다. 입력 해시나 CatBoost 몫 재현 해시가 다르면 학습 전에 멈춘다)
 21) python src/make_dg_submission.py --src <P8 이름> --name <P8+DG 이름>
 22) 두 P8 폴더마다 검증기 2종 → SHA256 비교에 2개 폴더 추가 (기대 해시는 2026-11-06 생성 파일)
+--with-p13 (2026-11-08 추가, 리더보드 10회차·최고점): --with-p8의 확인에 더해, make_p13_submission이 읽는 P8 교사 OOF 저장본·P8 학생 시드 저장본·
+   P3 CatBoost 시드 저장본·e4csfxgrdc5_mirror_dg(구성)가 있거나 이번 실행에서 만들어지는지 학습 전에 확인한다. 새 PC는 --with-cs --with-g2 --with-p3 --with-p8을
+   함께 주고 이름은 기본값으로 둔다(P3·P8 이름이 기본값이 아니면 멈춘다). P13 폴더 이름은 고정이다. P8 단계 뒤에 (앞 단계를 모두 주면 번호는 17~19)
+23) python src/make_p13_submission.py --repro   (학생m 시드 5개 1800라운드, 정답 = 같은 실행의 P8 교사 OOF → CatBoostm 시드 5개 2400회 → 50:50.
+       시드마다 600라운드·1200회 절단 예측이 P8 학생·P3 CatBoost 시드 저장본과 1e-6 kWh 이내가 아니면 멈춘다. 배터리로 확인되면 멈춘다)
+24) python src/make_dg_submission.py --src e4csfxgrdcm5_mirror --name e4csfxgrdcm5_mirror_dg
+25) 두 P13 폴더마다 검증기 2종 → SHA256 비교에 2개 폴더 추가 (기대 해시는 2026-11-07 생성 파일)
 단계가 실패하면(종료 코드 ≠ 0) 그 자리에서 멈춘다. 종료 코드: 0 = 모두 통과·해시 일치, 1 = 단계 실패, 3 = 해시 다름.
 """
 from __future__ import annotations
@@ -104,6 +112,11 @@ P3_NEEDS = ("e4csfxgr5_mirror",)
 # make_p8_submission이 입력으로 읽는 폴더와 CatBoost 시드 저장본 (이름이 고정돼 있다. P3 폴더 이름은 기본값이어야 한다)
 P8_NEEDS = ("e4csfxgr5_mirror", "e4csfxgrc5_mirror")
 P8_CB_SEEDS = tuple(f"test_pred_cb_e4csfxgrc5_mirror_seed{s}.parquet" for s in SEEDS.split(","))
+# make_p13_submission이 읽는 파일 (이름이 고정돼 있다. P3·P8 폴더 이름은 기본값이어야 한다). P13 폴더 이름도 고정이다
+P13_NAME, P13_DG_NAME = "e4csfxgrdcm5_mirror", "e4csfxgrdcm5_mirror_dg"
+P13_NEEDS = ("e4csfxgrdc5_mirror_dg",)
+P13_FILES = (("p8_teacher_oof_final_e4csfxgrdc5_mirror.parquet", "p8_teacher_oof_final_e4csfxgrdc5_mirror.json")
+             + tuple(f"test_pred_ds_e4csfxgrdc5_mirror_seed{s}.parquet" for s in SEEDS.split(",")))
 REQUIREMENTS = os.path.join(ROOT, "requirements.txt")
 # fetch_gfs.py --verify가 쓰는 파일. 줄바꿈을 LF로 고정해 쓰므로 OS와 관계없이 원본 해시로 비교한다 (gfs_features.MANIFEST_SHA256과 같은 값)
 GFS_MANIFEST = os.path.join(ROOT, "data", "external", "gfs", "manifest.csv")
@@ -153,7 +166,13 @@ EXPECTED = {("E4", "forecast"): ("E962C6AD12658E4BE6B27DC58481D42EC02A68B982AE3D
             ("P8", "composition"): CONFIG["composition_mirror.csv"],
             ("P8DG", "forecast"): ("B41A651FB824833540E27D4D09E9E2ACCBE78DD9547E1C325BC0B71937FC6B72",
                                    "B50FEF1C23D270BAD963E99B45FED0A33144A623AE7CB7EB870BF23A523CAA28"),
-            ("P8DG", "composition"): CONFIG["composition_mirror.csv"]}
+            ("P8DG", "composition"): CONFIG["composition_mirror.csv"],
+            ("P13", "forecast"): ("277A03E716A3CC663C9E5736FE9FA23F991D3689256B73B6A97003AFC843801B",
+                                  "9D698411B368C996A79FD13EF5E7C929D04E73515F3F1094856824BB2EC5322E"),
+            ("P13", "composition"): CONFIG["composition_mirror.csv"],
+            ("P13DG", "forecast"): ("24B90D986432B3538CFCB04598458E48ACA73C15E9D849FFBC710CB0D2AB1FA2",
+                                    "069F33503C8B2631B575E120B4C3946594E5128A42BE156D36A63C9ED56F61B9"),
+            ("P13DG", "composition"): CONFIG["composition_mirror.csv"]}
 
 
 def hashes(path: str) -> tuple[str, str]:
@@ -199,6 +218,23 @@ def check_p8_needs(made: set, p3_name: str) -> None:
         sys.exit(f"[중단] --with-p8이 입력으로 읽는 폴더·파일 없음: {miss} → --with-g2 --with-p3를 함께 주고 이름은 기본값으로 둔다")
     for n in P8_NEEDS:
         print(f"  {n}: {'이번 실행에서 생성' if n in made else '있음'} (--with-p8, 입력)", flush=True)
+
+
+def check_p13_needs(made: set, p3_name: str, p8_name: str, p8_dg_name: str) -> None:
+    """--with-p13: make_p13_submission이 읽는 P8 교사 OOF·P8 학생 시드·P3 CatBoost 시드 저장본과 e4csfxgrdc5_mirror_dg가 있거나
+    이번 실행에서 만들어지는지 학습 전에 확인한다. P3·P8 폴더 이름은 기본값이어야 한다."""
+    if p3_name != P8_NEEDS[1] or p8_name != "e4csfxgrdc5_mirror" or p8_dg_name != P13_NEEDS[0]:
+        sys.exit(f"[중단] --with-p13은 P3·P8 폴더 이름이 기본값이어야 한다 (make_p13_submission이 고정 이름으로 읽음): {p3_name}, {p8_name}, {p8_dg_name}")
+    miss = []
+    if p8_dg_name not in made:
+        miss += [n for n in P13_NEEDS if not os.path.exists(os.path.join(SUB, n, "composition.csv"))]
+        miss += [f for f in P13_FILES if not os.path.exists(os.path.join(PROC, f))]
+    if p3_name not in made:
+        miss += [f for f in P8_CB_SEEDS if not os.path.exists(os.path.join(PROC, f))]
+    if miss:
+        sys.exit(f"[중단] --with-p13이 읽는 폴더·파일 없음: {miss} → --with-g2 --with-p3 --with-p8을 함께 주고 이름은 기본값으로 둔다")
+    print(f"  P8 교사 OOF·학생 시드·{P13_NEEDS[0]}: {'이번 실행에서 생성' if p8_dg_name in made else '있음'}, "
+          f"P3 CatBoost 시드: {'이번 실행에서 생성' if p3_name in made else '있음'} (--with-p13, 입력·절단 대조)", flush=True)
 
 
 def check_inputs(dry: bool, with_cs: bool = False, with_fx: bool = False, with_gfs: bool = False, with_g2: bool = False, with_p3: bool = False) -> None:
@@ -302,7 +338,7 @@ def check_steps(step: str, folders: list[str], dry: bool, times: list) -> None:
 
 
 def compare(names: dict) -> bool:
-    made = "2026-10-05·10-11" + ("·10-23" if "CS" in names else "") + ("·11-02" if "FX" in names else "") + ("·11-03" if "FXG" in names or "FXGR" in names else "") + ("·11-05" if "P3" in names else "") + ("·11-06" if "P8" in names else "")
+    made = "2026-10-05·10-11" + ("·10-23" if "CS" in names else "") + ("·11-02" if "FX" in names else "") + ("·11-03" if "FXG" in names or "FXGR" in names else "") + ("·11-05" if "P3" in names else "") + ("·11-06" if "P8" in names else "") + ("·11-07" if "P13" in names else "")
     print(f"\n=== SHA256 비교 (기대값 = {made} {EXPECTED_OS}에서 생성한 제출 파일) ===")
     raw_mode = same_os()
     if raw_mode:
@@ -347,6 +383,7 @@ def main() -> int:
     ap.add_argument("--with-p8", action="store_true", help="위 단계 뒤에 증류 학생 + CatBoost 50:50 결합 제출 2종도 생성·비교 (리더보드 9회차). e4csfxgr5_mirror·e4csfxgrc5_mirror 필요")
     ap.add_argument("--p8-name", default="e4csfxgrdc5_mirror", help="증류 결합 제출 폴더 이름 (--with-p8)")
     ap.add_argument("--p8-dg-name", default="e4csfxgrdc5_mirror_dg", help="증류 결합+DG 제출 폴더 이름 (--with-p8)")
+    ap.add_argument("--with-p13", action="store_true", help="위 단계 뒤에 학습량 결합 제출 2종(e4csfxgrdcm5_mirror·_dg, 이름 고정)도 생성·비교 (리더보드 10회차). P8 교사 OOF·학생·P3 CatBoost 시드 저장본 필요")
     a = ap.parse_args()
     names = {"E4": a.name, "DG": a.dg_name}
     extra = ""
@@ -368,26 +405,32 @@ def main() -> int:
     if a.with_p8:
         names.update(P8=a.p8_name, P8DG=a.p8_dg_name)
         extra += f", P8 {a.p8_name}, P8+DG {a.p8_dg_name}"
+    if a.with_p13:
+        names.update(P13=P13_NAME, P13DG=P13_DG_NAME)
+        extra += f", P13 {P13_NAME}, P13+DG {P13_DG_NAME}"
     print(f"재현 실행: E4 {a.name}, DG {a.dg_name}{extra}, 시드 {SEEDS} | Python {sys.version.split()[0]}", flush=True)
     for n in names.values():
         if os.path.exists(os.path.join(SUB, n)) and not a.dry_run:
             sys.exit(f"[중단] 출력 폴더가 이미 있음 (덮어쓰지 않음): outputs/submissions/{n} → 다른 이름을 --name·--dg-name으로")
 
     print("\n== 0) 입력 확인 ==", flush=True)
-    check_inputs(a.dry_run, a.with_cs, a.with_fx, a.with_gfs, a.with_g2, a.with_p3 or a.with_p8)
-    if a.with_p8:
+    check_inputs(a.dry_run, a.with_cs, a.with_fx, a.with_gfs, a.with_g2, a.with_p3 or a.with_p8 or a.with_p13)
+    if a.with_p8 or a.with_p13:
         check_requirements()
     if a.with_fx:
         check_fx_needs({a.cs_name, a.cs_dg_name} if a.with_cs else set())
-    if a.with_gfs or a.with_g2 or a.with_p3 or a.with_p8:
+    if a.with_gfs or a.with_g2 or a.with_p3 or a.with_p8 or a.with_p13:
         check_gfs_needs({a.name, a.dg_name} | ({a.cs_name, a.cs_dg_name} if a.with_cs else set()),
-                        "·".join(o for o, f in (("--with-gfs", a.with_gfs), ("--with-g2", a.with_g2), ("--with-p3", a.with_p3), ("--with-p8", a.with_p8)) if f))
+                        "·".join(o for o, f in (("--with-gfs", a.with_gfs), ("--with-g2", a.with_g2), ("--with-p3", a.with_p3), ("--with-p8", a.with_p8),
+                                                ("--with-p13", a.with_p13)) if f))
     if a.with_p3:
         check_p3_needs({a.g2_name, a.g2_dg_name} if a.with_g2 else set())
     if a.with_p8:
         check_p8_needs(({a.g2_name} if a.with_g2 else set()) | ({a.p3_name} if a.with_p3 else set()), a.p3_name)
+    if a.with_p13:
+        check_p13_needs(({a.p3_name} if a.with_p3 else set()) | ({a.p8_dg_name} if a.with_p8 else set()), a.p3_name, a.p8_name, a.p8_dg_name)
     times: list = []
-    if a.with_gfs or a.with_g2 or a.with_p3 or a.with_p8:   # 받기 실패·해시 불일치를 학습 전에 잡는다. 출력 폴더가 생기기 전이라 같은 명령으로 다시 시작할 수 있다. 둘 다 주면 한 번만
+    if a.with_gfs or a.with_g2 or a.with_p3 or a.with_p8 or a.with_p13:   # 받기 실패·해시 불일치를 학습 전에 잡는다. 출력 폴더가 생기기 전이라 같은 명령으로 다시 시작할 수 있다. 둘 다 주면 한 번만
         run_step("0a) GFS 받기 fetch_gfs (이미 받은 실행은 건너뜀)", ["src/fetch_gfs.py"], a.dry_run, times)
         run_step("0b) GFS 저장본 점검 fetch_gfs --verify", ["src/fetch_gfs.py", "--verify"], a.dry_run, times)
         check_manifest(a.dry_run, times)
@@ -449,6 +492,13 @@ def main() -> int:
         run_step(f"{n + 1}) P8 [DG] 후처리 make_dg_submission", ["src/make_dg_submission.py", "--src", a.p8_name,
                                                               "--name", a.p8_dg_name], a.dry_run, times)
         check_steps(str(n + 2), [a.p8_name, a.p8_dg_name], a.dry_run, times)
+    if a.with_p13:
+        n = 5 + 3 * sum([a.with_cs, a.with_fx, a.with_gfs, a.with_g2, a.with_p3, a.with_p8])
+        run_step(f"{n}) 학습량(학생m 1800라운드 5시드 + CatBoostm 2400회 5시드) 결합 make_p13_submission",
+                 ["src/make_p13_submission.py", "--repro"], a.dry_run, times)
+        run_step(f"{n + 1}) P13 [DG] 후처리 make_dg_submission", ["src/make_dg_submission.py", "--src", P13_NAME,
+                                                               "--name", P13_DG_NAME], a.dry_run, times)
+        check_steps(str(n + 2), [P13_NAME, P13_DG_NAME], a.dry_run, times)
     if a.dry_run:
         return 0
     summary(times)

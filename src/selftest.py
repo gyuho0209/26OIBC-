@@ -3472,6 +3472,35 @@ def p13_tests(train_src: dict) -> None:
         return passed("make_dg_submission DG 표·diag_fx_gap preset(P13+DG vs P8+DG)·check_fx_sub preset(60,072.5 MWh, 교사 OOF·구성 해시)에 P13 한 줄씩")
     record("P13: 공통 도구 항목", "통과", tools)
 
+    def repro_p13():
+        import subprocess
+        import run_all as RA
+        assert RA.EXPECTED[("P13", "forecast")][0] == "277A03E716A3CC663C9E5736FE9FA23F991D3689256B73B6A97003AFC843801B", "P13 해시"
+        assert RA.EXPECTED[("P13DG", "forecast")][0] == "24B90D986432B3538CFCB04598458E48ACA73C15E9D849FFBC710CB0D2AB1FA2", "P13+DG 해시"
+        assert (RA.P13_NAME, RA.P13_DG_NAME) == ("e4csfxgrdcm5_mirror", "e4csfxgrdcm5_mirror_dg") and RA.P13_NEEDS == ("e4csfxgrdc5_mirror_dg",), "이름"
+        with open(os.path.join(P.ROOT, "src", "make_p13_submission.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+        assert "--repro" in args, "make_p13_submission --repro 없음"
+
+        def dry(*opt):
+            r = subprocess.run([sys.executable, os.path.join(P.ROOT, "src", "run_all.py"), *opt, "--dry-run"], cwd=P.ROOT, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+            return r.returncode, r.stdout
+        rc, out = dry("--with-cs", "--with-g2", "--with-p3", "--with-p8", "--with-p13")
+        assert rc == 0, f"종료 코드 {rc}"
+        p8dg = out.index("src/make_dg_submission.py --src e4csfxgrdc5_mirror --name e4csfxgrdc5_mirror_dg")
+        p13 = out.index("src/make_p13_submission.py --repro")
+        dg = out.index("src/make_dg_submission.py --src e4csfxgrdcm5_mirror --name e4csfxgrdcm5_mirror_dg")
+        assert p8dg < p13 < dg, "단계 순서"
+        assert out.count("src/fetch_gfs.py --verify") == 1 and "requirements.txt 20개 = 설치 버전" in out, "GFS 한 번·requirements 확인"
+        assert "17) 학습량" in out and "19) 공식 검증기 official_validator (e4csfxgrdcm5_mirror_dg)" in out, "단계 번호"
+        assert "make_p13" not in dry("--with-cs", "--with-g2", "--with-p3", "--with-p8")[1], "--with-p13 없이 P13 단계가 들어감"
+        assert dry("--with-cs", "--with-g2", "--with-p3", "--with-p8", "--with-p13", "--p8-name", "x")[0] != 0, "P8 이름이 기본값이 아닌데 멈추지 않음"
+        return passed("기대 해시 4개(P13·P13+DG), --with-p13이 P8 뒤 17~19단계로 P13을 만들고 GFS는 한 번·requirements 확인, 없으면 P13 단계 없음, "
+                      "P8 이름이 다르면 멈춤, make_p13_submission에 --repro")
+    record("P13 재현: run_all --with-p13", "통과", repro_p13)
+
     def fixed():
         for fname in ("cv3_p13.py", "make_p13_submission.py"):
             with open(os.path.join(P.ROOT, "src", fname), encoding="utf-8") as fh:
