@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "run_all"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "cv3_p11", "run_all"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -3092,6 +3092,134 @@ def p9_tests(train_src: dict) -> None:
     record("P9: 고정값·인자 없음·경로 불변", "통과", fixed)
 
 
+def p11_tests(train_src: dict) -> None:
+    import ast, datetime as dt_, importlib.util, math
+    import cv3_p11 as N11
+    from cv3_p2 import dg_apply
+    smp = P.load_smp_train()
+    has_torch = importlib.util.find_spec("torch") is not None
+    skip = lambda: passed("torch 없음, 건너뜀 (제출 경로 환경, requirements.txt 밖). 실험 사전 확인은 torch 검사에서 멈춘다")
+
+    def synth():
+        res = N11.synthetic_check()
+        return passed("⓪ " + " / ".join(x.split(":")[0] for x in res) + " — 가중치 2배 행 기울기 2배, 같은 시드 예측 바이트 같음·다른 시드 다름, 가중치 평균 1 정규화, 조기 종료 E*")
+    record("P11 ⓪: 합성 시험", "통과", synth if has_torch else skip)
+
+    def prep():
+        rng = np.random.default_rng(2)
+        Xs = rng.normal(size=(400, 5)).astype("float32")
+        Xs[::7, 0] = np.nan                               # 통계 행에 NaN이 있는 열 → 결측 표시 열
+        Xs[:, 3] = 2.5                                    # 표준편차 0
+        Xs[:, 4] = np.nan                                 # 통계 행이 모두 NaN → 0으로 채움
+        Xs[5, 1] = 1e6                                    # 자르기 확인용
+        Xo = rng.normal(size=(300, 5)).astype("float32")
+        Xo[::5, 2] = np.nan                               # 다른 행에만 NaN
+        p = N11.Prep.fit(Xs)
+        assert list(p.ind) == [0, 4] and p.n_rows == 400 and p.med[4] == 0.0 and p.std[3] == 1.0, "결측 표시 열·채우기·표준편차 0 처리"
+        assert abs(p.med[0] - float(np.nanmedian(Xs[:, 0]))) < 1e-6, "중앙값"
+        zs = p.transform(Xs)
+        assert zs.shape == (400, 7) and zs.dtype == np.float32 and np.abs(zs[:, :5]).max() <= 10.0 and zs[5, 1] == 10.0, "±10 자르기·모양"
+        assert np.array_equal(zs[:, 5], np.isnan(Xs[:, 0]).astype("float32")) and np.all(zs[:, 3] == 0.0), "결측 표시 값·상수 열"
+        assert p.other_nan(Xo) == 1 and p.transform(Xo).shape == (300, 7) and not np.isnan(p.transform(Xo)).any(), "다른 행에만 NaN인 열 수"
+        p2 = N11.Prep.fit(Xs)
+        Xo2 = Xo * 100.0 + 5.0
+        _ = p2.transform(Xo2)
+        assert p2.sha() == p.sha(), "통계 행이 같으면 통계가 같음 (다른 행 값은 통계에 안 들어감)"
+        return passed("통계 행에 NaN 있는 열만 결측 표시 열, 중앙값 채우기(모두 NaN이면 0), 표준편차 0 → 1, ±10 자르기, 다른 행에만 NaN인 열 1개 셈, 다른 행 값과 무관")
+    record("P11: 전처리 통계·결측 표시 열", "통과", prep)
+
+    def holdout():
+        ts = pd.Series(pd.date_range("2024-01-01 06:00", "2024-05-31 19:00", freq="h", tz="Asia/Seoul").as_unit("us"))
+        ts = ts[ts.dt.hour.between(6, 19)].reset_index(drop=True)
+        hold, txt = N11.holdout_split(ts, dt_.date(2024, 5, 31))
+        td = pd.to_datetime(P.target_date(ts))
+        assert hold.sum() > 0 and td[hold].min() == pd.Timestamp("2024-04-01") and td[~hold].max() == pd.Timestamp("2024-03-31"), "4월 1일 포함·3월 31일 제외"
+        assert N11.expect_last_of(pd.Timestamp("2024-06-01 01:00", tz="Asia/Seoul")) == dt_.date(2024, 5, 31), "fold3 마지막 대상일"
+        for bad_ts, last in ((ts, dt_.date(2024, 5, 30)), (ts[(td < pd.Timestamp("2024-04-20")) | (td > pd.Timestamp("2024-04-21"))].reset_index(drop=True), dt_.date(2024, 5, 31)),
+                             (ts[td >= pd.Timestamp("2024-04-01")].reset_index(drop=True), dt_.date(2024, 5, 31))):
+            try:
+                N11.holdout_split(bad_ts, last)
+            except AssertionError:
+                continue
+            return "다름", "마지막 날 다름·빠진 날·적합 행 없음을 통과시킴"
+        return passed(f"61일 = 2024-04-01~05-31 ({txt}), fold 시작 01:00 → 전날이 마지막 대상일, 마지막 날이 다르거나 날이 빠지거나 적합 행이 없으면 멈춤")
+    record("P11: 홀드아웃 61일", "통과", holdout)
+
+    def index_path():
+        cfg = {**E4, "target": "cs", "n_rounds": 5}
+        F, _, _, _ = p3_frames(train_src, cfg, n=24 * 130)
+        ts = F[17].ts
+        start, end = ts.iloc[24 * 110], ts.iloc[24 * 130 - 1]
+        tr_mask = (ts < start).to_numpy()
+        sel = ((ts >= start) & (ts <= end)).to_numpy()
+        PR = {r: F[r][sel].reset_index(drop=True) for r in P.ROUNDS}
+        real = P.fit
+        p, m, feats, info = N11.train_predict_nn(cfg, F, PR, tr_mask, smp, 7, N11.expect_last_of(start), max_epochs=2)
+        assert P.fit is real and isinstance(m, N11.NNModel) and len(p) == len(PR[17]) and (p >= 0).all(), "학습 뒤 fit 복귀·예측"
+        assert 1 <= info["E_star"] <= 2 and info["train_rows"] == int(tr_mask.sum()) and 0 < info["fit_rows"] < info["train_rows"] and "61일" in info["holdout"], "A·B단계·홀드아웃"
+        try:
+            N11.train_predict_nn(cfg, F, PR, tr_mask, smp, 7, N11.expect_last_of(start) - dt_.timedelta(days=1), max_epochs=2)
+        except AssertionError:
+            pass
+        else:
+            return "다름", "마지막 대상일이 다른데 통과시킴"
+        assert P.fit is real, "예외 뒤 fit이 복귀하지 않음"
+        return passed(f"pipeline.train_predict hook으로 A단계(E* {info['E_star']}) → B단계, {info['holdout']}, 학습·예외 뒤 pipeline.fit 복귀")
+    record("P11: 학습 경로·fit 복귀", "통과", index_path if has_torch else skip)
+
+    def gate_blend():
+        assert N11.screen_pass(-300_001.0) and not N11.screen_pass(-300_000.0) and not N11.screen_pass(-299_999.0) and not N11.screen_pass(1.0), "문턱"
+        rng = np.random.default_rng(6)
+        S, C, Nn = (rng.uniform(0, 100, 50) for _ in range(3))
+        t = rng.uniform(2.0, 5.0, 50)
+        assert np.allclose(N11.blend3(S, C, Nn), (S + C + Nn) / 3.0, rtol=0, atol=1e-12), "1/3 결합"
+        a1 = dg_apply(N11.blend3(S, C, Nn), -0.005, t, 4.0)
+        a2 = N11.blend3(*(dg_apply(v, -0.005, t, 4.0) for v in (S, C, Nn)))
+        assert np.abs(a1 - a2).max() < 1e-9, "평균 뒤 DG = DG 뒤 평균"
+        try:
+            N11.blend3(S, C, np.r_[Nn[:-1], np.nan])
+        except ValueError:
+            pass
+        else:
+            return "다름", "NaN 결합 입력을 통과시킴"
+        assert N11.expected_q(1.0, 1.0) == 1.0 and abs(N11.expected_q(1.1, 0.9) - math.sqrt((4 + 1.21 + 3.96) / 9)) < 1e-12, "1/3 공식"
+        return passed("문턱 −300,001원 통과·−300,000원 이상 불통과, (S + C + N) ÷ 3, 평균 뒤 DG = DG 뒤 평균, NaN이면 멈춤, q(1, 1) = 1")
+    record("P11: 문턱·1/3 결합·공식", "통과", gate_blend)
+
+    def fixed():
+        with open(os.path.join(P.ROOT, "src", "cv3_p11.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+        bad = [a_ for a_ in args if any(x in a_ for x in ("epoch", "lr", "batch", "hidden", "drop", "weight", "ratio", "blend", "seed", "thresh", "fold", "-tag", "sub", "base", "hold", "thread"))]
+        assert not bad, f"설정·비율·기준을 바꾸는 인자 {bad}"
+        assert (N11.NN, N11.TAG, N11.RULE_COMMIT, N11.P8_MEAN_M, N11.SCREEN_THR, N11.ST_TAG, N11.CB_TAG, N11.TORCH_VER, N11.REP_SEED) == \
+               ({"hidden": (256, 256, 128), "dropout": 0.1, "lr": 1e-3, "weight_decay": 1e-4, "batch": 2048, "max_epochs": 60, "patience": 6, "clip_z": 10.0,
+                 "std_floor": 1e-12, "holdout_days": 61, "threads": 8, "interop": 1}, "E4csF1G2nn", "aef34b6", 129.459, -300_000.0, "E4csF1G2ds", "E4csF1G2cb", "2.15.0", 2024), "고정값"
+        assert N11.STAGE2_CELLS == [("S2", "fold3"), ("S1", "fold2"), ("S2", "fold2")], "2단계 칸"
+        with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert all(x in text for x in (N11.RULE_KEY, N11.RULE_KEY2, N11.ARCH_TEXT, N11.TRAIN_TEXT, N11.STAGE_TEXT, N11.DET_TEXT, N11.SCREEN_TEXT, N11.STAGE2_TEXT)), "CLAUDE.md [P11] 문구"
+        top = [x.name for n in tree.body if isinstance(n, ast.Import) for x in n.names] + [n.module or "" for n in tree.body if isinstance(n, ast.ImportFrom)]
+        assert "torch" not in [m.split(".")[0] for m in top], "torch를 모듈 맨 위에서 불러옴 (함수 안에서만)"
+        bad = []
+        for n in ast.walk(tree):
+            mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+            bad += [m for m in mods if m.split(".")[0] in ("catboost", "xgboost", "http", "urllib", "socket", "requests", "ssl")]
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and "smp.csv" in n.value:
+                bad.append(n.value)
+        assert not bad, f"금지 import·경로 {bad}"
+        for name in ("pipeline.py", "train_final.py", "cv3.py", "run_all.py", "cv3_seedsets.py", "check_availability.py", "validators.py", "cv3_p3.py", "cv3_p8.py",
+                     "make_p8_submission.py", "make_p3_submission.py", "cv3_p9.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                t2 = ast.parse(fh.read())
+            for n in ast.walk(t2):
+                mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                assert "cv3_p11" not in [m.split(".")[0] for m in mods] and "torch" not in [m.split(".")[0] for m in mods], f"{name}가 cv3_p11·torch를 불러옴"
+        return passed("구조·학습 설정·홀드아웃·스레드·문턱 −0.3M·기준 P8(129.459M)·2단계 칸·torch 2.15.0 고정, 바꾸는 인자 없음, CLAUDE.md 문구(사전 승인 포함)와 같음, "
+                      "torch는 함수 안에서만, 공통 경로가 cv3_p11·torch를 불러오지 않음, catboost·네트워크·평가 SMP 없음")
+    record("P11: 고정값·인자 없음·경로 불변", "통과", fixed)
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -3154,6 +3282,8 @@ def main() -> int:
     p8_tests(train_src)
     print("== P9 혼합 손실 ==", flush=True)
     p9_tests(train_src)
+    print("== P11 신경망 ==", flush=True)
+    p11_tests(train_src)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)
