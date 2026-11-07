@@ -1,0 +1,7 @@
+[2026-11-08 진행 로그] P13 run_all --with-p13 새 폴더 재현. 사용자 지시(무인 실행 사전 승인) 기준.
+00:25 1) 전원 PowerOnline True, 디스크 C: 여유 807 GB, 다른 학습 없음(python 프로세스 없음, 세션 obic-44 idle), HEAD a643058, 미커밋 0개. 지운 폴더 없음(OBIC_repro_20261104·20261106·20261107 그대로). run_all --dry-run 종료 코드 0(17~19단계 P13).
+00:26 2) git clone → C:/Users/Administrator/Desktop/OBIC_repro_20261108 (a643058, 미커밋 0개)
+00:27 3) data/raw 13개 0.29 GB 파일별 SHA256 일치, data/external/gfs 1,893개 0.05 GB 크기 일치, 복사한 manifest.csv SHA256 55449808…9673 일치 (outputs/repro_20261108_copy.log)
+00:28 3) 새 .venv Python 3.13.7, pip 25.2. pip --dry-run 설치 예정 20개 = requirements.txt 20개(더 있음·빠짐·버전 다름 없음) → 설치 종료 코드 0, pip list 20개 일치(pip 제외), pip check 이상 없음. 네트워크 접속은 PyPI(dry-run과 설치)뿐.
+00:28:38 4) run_all.py --with-cs --with-g2 --with-p3 --with-p8 --with-p13 시작 (새 폴더, 전원 연결, python 프로세스 0개, 로그 outputs/repro_20261108_run_all.log)
+00:42:40 4) 사용자 결정으로 중단(재현은 대회 마감 뒤 최종 최고점으로 한 번만): run_all 프로세스 트리 taskkill, 종료 뒤 python 프로세스 0개. 멈춘 시점 = 2) E4 train_final(e4ens5_mirror) 시드 7·42 완료, 시드 123 학습 중. 로그 끝 RUN_ALL_EXIT=1 00:42:38. OBIC_repro_20261108 폴더는 지우지 않음.
