@@ -26,6 +26,8 @@ P8 (`e4csfxgrdc5_*`, 2026-11-06 생성, 2026-11-06 23:15 리더보드 9회차 �
 | `e4csfxgrc5_mirror_dg` (`--with-p3`) | `e4csfxgrc5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 이 기록을 쓴 2026-11-05 기준 미제출 (→ 2026-11-06 01:21 리더보드 8회차 제출, S 6,459,975,945. 현재 최고점·운영 모델) |
 | `e4csfxgrdc5_mirror` (`--with-p8`) | 0.5 × 증류 학생(G2와 같은 피처 163개·설정, 학습 정답 = 실측 기상 교사 OOF, 시드 5개 중앙값) + 0.5 × CatBoost(`e4csfxgrc5_mirror`의 몫). 구성 mirror (2026-11-06 생성) |
 | `e4csfxgrdc5_mirror_dg` (`--with-p8`) | `e4csfxgrdc5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 2026-11-06 23:15 리더보드 9회차 제출, S 6,460,152,986 (현재 최고점) |
+| `e4csfxgrdcm5_mirror` (손 실행, `run_all` 없음) | 0.5 × 학생m(P8 학생과 같고 1800라운드, 정답 = P8 교사 OOF 저장본) + 0.5 × CatBoostm(P3 설정, 2400회). 구성 mirror (2026-11-07 생성, 3절 "P13 경로") |
+| `e4csfxgrdcm5_mirror_dg` (손 실행) | `e4csfxgrdcm5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 이 기록을 쓴 2026-11-08 기준 미제출 |
 
 제출하지 않은 실험(G3, G4, P2, P1, G5)은 문서 끝 "부록: 제출하지 않은 실험 (재현 대상 아님)"에 있고, 이 표와 5절 해시 표에는 넣지 않았다. P3(`e4csfxgrc5_*`)는 생성 기준을 넘어 [P3-SUB]대로 본문에 적었고, 이 기록을 쓴 2026-11-05 기준 리더보드에는 내지 않았다. (→ 2026-11-06 8회차로 제출했다)
 
@@ -541,6 +543,63 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
     - DG 단계는 각 1분 50초~2분 01초, 나머지 1분 미만.
   - **한계:** Windows 한 대, 같은 CPU에서 한 번 실행한 결과다. GFS는 복사했다. Windows 밖 실행, 다른 CPU, 배포 zip에서 새로 푼 `data/raw`로의 재현은 하지 않았다. 새 폴더는 지우지 않고 두었다.
 
+### P13 경로 (2026-11-07 손 실행으로 생성, `run_all` 없음)
+
+`e4csfxgrdcm5_mirror`는 학습량을 늘린 학생m과 CatBoostm의 50:50 결합이고, `e4csfxgrdcm5_mirror_dg`는 그 뒤 [DG]를 적용한 파일이다. 규칙은 CLAUDE.md [P13]·[P13-SUB]·[P13-LB], 설계는 `docs/PLAN_p13_20261107.md`다.
+- **판정:** 2026-11-07 판정 v2 리더보드 후보다(A −0.625M, 가드 위반 없음, `outputs/experiment_log.csv`의 `memo:학습량 P13 판정`).
+- **생성 근거:** [SUB-1106] 생성 조건(남은 제출 11회 → A ≤ −0.3M)을 충족해, 결과 전 사용자 사전 승인으로 만들었다. **이 기록을 쓴 시점에 미제출**이다.
+- **`run_all.py`:** 리더보드 결과를 본 뒤 정한다.
+
+**P8과 다른 것은 학습량 하나다:**
+- **학생m:** P8 학생과 같은 LightGBM(`pipeline.LGB_PARAMS`)이고 1800라운드다(P8 600라운드, cfg `"n_rounds": 1800`).
+- **CatBoostm:** P3 CatBoost와 같은 설정(`cv3_p3.CB_PARAMS`)이고 2400회다(P3 1200회).
+- **그대로인 것:** 학습률·나무 설정·피처 163열(`cv3_p3.FEATS_SHA` `1223ec34…684b`)·cs 목표·가중치·학습 행·구성·시드 5개(7, 42, 123, 2024, 31337)·비율 50:50·DG.
+
+**계산 순서:**
+
+1. **학생m S:** P8 학생과 같은 train_final 경로(`config/csfxg2_cfg.json`, `train_frames(ts ≤ TRAIN_END)`, `test_frames`, `fx_cfg`, `pipeline.train_predict`)로 시드 5개를 1800라운드 학습한다.
+   - 학습 정답은 P8 제출용 교사 OOF 저장본 `data/processed/p8_teacher_oof_final_e4csfxgrdc5_mirror.parquet`(SHA256 `90AA9C07C8B01807972BC56A47E46EC3389771CB0BBFBDE8A93A2E23EF34F283`, ŷ_T 바이트 해시 `990b5f00c5a7fb44e09bd48ed982700a8b70b5d1d81fff6c6966d3b2bc3b67f4`, 교사 시드 7) 그대로다.
+   - 교사는 다시 학습하지 않는다. 저장본은 3절 "P8 경로"의 교사 OOF와 같은 파일이다.
+2. **CatBoostm C:** `make_p3_submission`과 같은 경로(`pipeline.train_predict` 안 fit만 CatBoost)로 시드 5개를 2400회 학습한다. 정답은 실적이다.
+3. **B:** 각각 발전소별 중앙값 → 구성 그대로 묶음 합 → 0.5 × S + 0.5 × C (`cv3_p3.blend`).
+4. **DG:** 예측 = max(0, B × (1 + s(t − t̄))). s −0.510%/년(기울기 대상 208곳), t̄ 4.392년(2024-05-23)이고 [DG-final] 값과 같다(`make_dg_submission.py` 재계산 차이 3.6e-12 kWh).
+
+**절단 시점 대조 (`cv3_p13.train_two`):** 학습한 모델 하나로 끝 시점과 절단 시점을 함께 예측한다(LightGBM `num_iteration`, CatBoost `ntree_end`).
+- 학생m 600라운드 예측은 P8 학생 시드 저장본(`data/processed/test_pred_ds_e4csfxgrdc5_mirror_seed<시드>.parquet`)과, CatBoostm 1200회 예측은 P3 CatBoost 시드 저장본(`test_pred_cb_e4csfxgrc5_mirror_seed<시드>.parquet`)과 최대 차이 1e-6 kWh 이내여야 한다.
+- 이번 생성에서는 10개 모두 0 kWh였다. 학습량 말고는 P8·P3 제출 파일과 같은 경로·정답·설정이라는 확인이다.
+
+**구성:** `e4csfxgrdc5_mirror_dg`의 `composition.csv`(SHA256 `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE`, mirror) 그대로다.
+
+손으로 실행할 때:
+
+```powershell
+# 3절 "P8 경로"까지 (교사 OOF 저장본, P8 학생 시드 저장본, P3 CatBoost 시드 저장본, e4csfxgrdc5_mirror_dg가 있어야 한다)
+& $py src\make_p13_submission.py --no-other-training                      # 사전 확인 → 학생m 시드 5개 → CatBoostm 시드 5개 → e4csfxgrdcm5_mirror
+& $py src\make_dg_submission.py --src e4csfxgrdcm5_mirror --name e4csfxgrdcm5_mirror_dg   # [DG] 후처리
+& $py src\check_fx_sub.py e4csfxgrdcm5_mirror_dg --preset P13              # [P13-SUB] 조건 검사
+```
+
+- **사전 확인 (`make_p13_submission`):**
+  - [P13-SUB] 생성 조건(`cv3_p13.gate_from_log`)
+  - 입력 해시: 교사 OOF 파일, 구성 파일, 절단 대조 저장본 10개 존재
+  - 규칙·권역 표·버전·CatBoost 설정, GFS manifest, 전원
+  - selftest 232/232
+  - E4 시드 42 fold1 재현(차이 0원)
+  - 결측 위치, 피처 해시 = G2·실측 열 없음
+  - 누출·가용성 검사(실패·경고 없음, `outputs/availability_report_e4csfxgrdcm5_mirror.csv`)
+  - 교사 OOF 행 2,190,128 = 학습 프레임 행, ŷ_T 해시 일치
+- **소요 시간 (2026-11-07 실측, 전원 연결):** 학생m 시드당 학습+예측 1,107~1,134초(5회 93분 27초), CatBoostm 시드당 1,125~1,264초(5회 100분 17초)다(`outputs/p13_final_times.csv`). 사전 확인을 합친 전체는 약 20:42~0:00, 약 3시간 18분이다.
+- **예측 합계 (MWh):**
+  - DG 전: 학생m 60,520.4, CatBoostm 60,508.1, 결합 60,514.3(G1 30,126.2 / G2 30,388.1).
+  - DG 뒤 60,042.9(G1 29,891.5 / G2 30,151.5).
+- **파일 해시 (원본, Windows):**
+  - `e4csfxgrdcm5_mirror/forecast.csv` `277A03E716A3CC663C9E5736FE9FA23F991D3689256B73B6A97003AFC843801B`
+  - `e4csfxgrdcm5_mirror_dg/forecast.csv` `24B90D986432B3538CFCB04598458E48ACA73C15E9D849FFBC710CB0D2AB1FA2`
+  - 두 `composition.csv` `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE`(다른 제출 파일과 같음)
+  - 학생m·CatBoostm 발전소별 중앙값 `data/processed/test_pred_sites_e4csfxgrdcm5_mirror.parquet` `E430298622BFB5FA1E7DFEB29B517DE9A4DB9113D73EF807E3F51289D6CBE709`
+  - LF 해시는 5절 표에 있다.
+- **재현 한계:** 이 파일은 한 번 만들었고 다시 만들어 해시를 대조하지 않았다. 절단 시점 대조로 P8·P3 제출 경로와 같은 계산임은 확인했지만, 1800라운드·2400회 끝 시점 값 자체의 재현은 추론이다(LightGBM `deterministic=True`, CatBoost 스레드 8 고정, 같은 PC). `run_all.py`에 없다. 코드 제출 대상(리더보드 최고점)이 되면 `run_all.py`에 넣고 새 폴더에서 다시 실행해 해시를 대조해야 한다.
+
 ## 4. 단계별 소요 시간 (2026-10-22 실측, 위 하드웨어, 전원 연결)
 
 | 단계 | 시간 | 비고 |
@@ -627,12 +686,15 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
 | `e4csfxgrdc5_mirror/composition.csv` (`--with-p8`) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
 | `e4csfxgrdc5_mirror_dg/forecast.csv` (`--with-p8`) | `B41A651FB824833540E27D4D09E9E2ACCBE78DD9547E1C325BC0B71937FC6B72` | `B50FEF1C23D270BAD963E99B45FED0A33144A623AE7CB7EB870BF23A523CAA28` |
 | `e4csfxgrdc5_mirror_dg/composition.csv` (`--with-p8`) | `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE` | `89F59DB99920A30D4244684118D8966405E8008D240483D0BD1DD22ACC2283FA` |
+| `e4csfxgrdcm5_mirror/forecast.csv` (P13, 손 실행) | `277A03E716A3CC663C9E5736FE9FA23F991D3689256B73B6A97003AFC843801B` | `9D698411B368C996A79FD13EF5E7C929D04E73515F3F1094856824BB2EC5322E` |
+| `e4csfxgrdcm5_mirror_dg/forecast.csv` (P13, 손 실행) | `24B90D986432B3538CFCB04598458E48ACA73C15E9D849FFBC710CB0D2AB1FA2` | `069F33503C8B2631B575E120B4C3946594E5128A42BE156D36A63C9ED56F61B9` |
 
 cs 2종의 원본 해시는 2026-10-23 원래 저장소 `outputs/submissions`의 실제 파일과 같음을 확인했다.
 F1 2종의 원본 해시는 2026-11-03 `outputs/submissions`의 실제 파일과 같음을 확인했고, LF 해시는 그 파일에서 계산했다.
 G1 2종의 원본·LF 해시도 2026-11-03 `outputs/submissions`의 실제 파일에서 계산했다. **G1은 `run_all.py`가 비교하지 않으므로 손으로 대조한다.** (→ 2026-11-03 `--with-gfs`를 주면 `run_all.py`가 비교한다)
 G2 2종의 원본·LF 해시는 2026-11-04 `outputs/submissions`의 실제 파일에서 계산했다. 2026-11-03에 한 번 만든 파일의 값이고, 다시 만들어 대조하지는 않았다. **G2는 `run_all.py`가 비교하지 않으므로 손으로 대조한다.** (→ 2026-11-04 `--with-g2`를 주면 `run_all.py`가 비교한다)
 P8 2종은 2026-11-06에 `make_p8_submission.py`·`make_dg_submission.py`로 한 번 만든 파일의 값이다. **`run_all.py`가 비교하지 않으므로 손으로 대조한다**(3절 "P8 경로"). 이 기록을 쓴 시점에 미제출이다. (→ 2026-11-06 23:15 리더보드 9회차 제출. 2026-11-07 `--with-p8`를 주면 `run_all.py`가 비교한다) (→ 2026-11-07 새 폴더에서 `--with-p8`로 다시 만들어 원본·LF 해시가 모두 같았다)
+P13 2종은 2026-11-07에 `make_p13_submission.py`·`make_dg_submission.py`로 한 번 만든 파일의 값이다. **`run_all.py`가 비교하지 않으므로 손으로 대조한다**(3절 "P13 경로"). 구성 파일은 위 표의 다른 `composition.csv`와 같다. 이 기록을 쓴 시점에 미제출이다.
 P3 2종은 2026-11-05에 만든 파일(리더보드 8회차 제출)의 값이다. 2026-11-06 새 폴더에서 `run_all.py --with-cs --with-g2 --with-p3`로 다시 만들어 원본·LF 해시가 모두 같았다(`--with-p3`를 주면 `run_all.py`가 비교한다).
 
 전처리 결과 (`data/processed/`, parquet):
