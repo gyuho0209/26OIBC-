@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "cv3_p11", "cv3_p12", "cv3_p13", "make_p13_submission", "run_all"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "cv3_p11", "cv3_p12", "cv3_p13", "make_p13_submission", "cv3_p14", "make_p14_submission", "run_all"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -3532,6 +3532,112 @@ def p13_tests(train_src: dict) -> None:
     record("P13: 고정값·인자 없음·경로 불변", "통과", fixed)
 
 
+def p14_tests(train_src: dict) -> None:
+    import ast
+    import cv3_p14 as N
+    import cv3_p3 as C3_
+    smp = P.load_smp_train()
+    cfg = {**E4, "target": "cs"}
+    F, gen, start, end = p3_frames(train_src, cfg)
+    ts = F[17].ts
+    tr_mask = (ts < start).to_numpy()
+    sel = ((ts >= start) & (ts <= end)).to_numpy()
+    PR = {r: F[r][sel].reset_index(drop=True) for r in P.ROUNDS}
+    real = P.fit
+
+    def lgb_lr():
+        p1, m, feats, _ = N.train_one("lgb", {**cfg, "n_rounds": 30}, F, PR, tr_mask, smp, 7, total=30, lr=0.03)
+        p2, _, _, _ = N.train_one("lgb", {**cfg, "n_rounds": 30}, F, PR, tr_mask, smp, 7, total=30, lr=0.03)
+        a03 = P.train_predict({**cfg, "n_rounds": 30, "params": {"seed": 7, "learning_rate": 0.03}}, F, PR, tr_mask, smp)
+        a06 = P.train_predict({**cfg, "n_rounds": 30, "params": {"seed": 7}}, F, PR, tr_mask, smp)
+        assert P.fit is real and P.LGB_PARAMS["learning_rate"] == 0.06, "fit 복귀·기본 학습률"
+        assert np.array_equal(p1, a03) and N.arr_sha(p1) == N.arr_sha(p2), "학습률 0.03 경로 ≠ 직접 학습, 또는 같은 시드 2회가 다름"
+        assert not np.array_equal(p1, a06), "학습률 0.03과 0.06 예측이 같음 (덮어쓰기 안 됨)"
+        assert m.params["learning_rate"] == 0.03 and not N.lgb_problems(m, 7, 0.03, 30), f"설정 {N.lgb_problems(m, 7, 0.03, 30)}"
+        assert N.lgb_problems(m, 7, 0.06, 30) and N.lgb_problems(m, 7, 0.03, 40) and N.lgb_problems(m, 8, 0.03, 30), "다른 학습률·나무 수·시드를 통과시킴"
+        try:
+            N.train_one("lgb", {**cfg, "n_rounds": 30}, F, PR, tr_mask, smp, 7, total=40, lr=0.03)
+        except ValueError:
+            pass
+        else:
+            return "다름", "cfg 라운드와 다른 값을 통과시킴"
+        assert P.fit is real, "예외 뒤 fit 복귀"
+        return passed("LightGBM 학습률 0.03 덮어쓰기 = 직접 학습(바이트 같음), 0.06과 다름, 같은 시드 2회 값 해시 같음, Booster 설정 = LGB_PARAMS(학습률·시드만 다름), "
+                      "다른 학습률·나무 수·시드는 설정 확인 실패, 기본 학습률 0.06 그대로, fit 복귀")
+    record("P14: 학생 학습률 덮어쓰기·설정 확인·결정성 (LightGBM)", "통과", lgb_lr)
+
+    def cb_lr():
+        p1, m, feats, _ = N.train_one("cb", cfg, F, PR, tr_mask, smp, 7, total=20, lr=0.03)
+        p2, _, _, _ = N.train_one("cb", cfg, F, PR, tr_mask, smp, 7, total=20, lr=0.03)
+        b03 = C3_.train_predict_cb(cfg, F, PR, tr_mask, smp, 7, fit_fn=lambda X, y, w, sd: N.cb_fit_mm(X, y, w, sd, iterations=20, lr=0.03))[0]
+        b06 = C3_.train_predict_cb(cfg, F, PR, tr_mask, smp, 7, fit_fn=lambda X, y, w, sd: N.cb_fit_mm(X, y, w, sd, iterations=20, lr=0.06))[0]
+        assert P.fit is real and C3_.CB_PARAMS["learning_rate"] == 0.06 and C3_.CB_PARAMS["iterations"] == 1200, "fit 복귀·기본 설정"
+        assert np.abs(p1 - b03).max() <= 1e-6 and N.arr_sha(p1) == N.arr_sha(p2), "학습률 0.03 경로 ≠ 직접 학습, 또는 같은 시드 2회가 다름"
+        assert np.abs(p1 - b06).max() > 1e-6, "학습률 0.03과 0.06 예측이 같음"
+        bad = C3_.resolved_problems(C3_.model_params(m), {**C3_.CB_RESOLVED, "iterations": 20, "learning_rate": 0.03, "random_seed": 7})
+        assert not bad and m.tree_count_ == 20, f"CatBoost 설정 {bad}"
+        assert C3_.resolved_problems(C3_.model_params(m), {**C3_.CB_RESOLVED, "iterations": 20, "random_seed": 7}), "학습률 0.06 기준을 통과시킴"
+        return passed("CatBoost 학습률 0.03·반복 수 덮어쓰기 = 직접 학습, 0.06과 다름, 같은 시드 2회 값 해시 같음, 실제 설정 = P3(학습률·반복·시드만 다름), "
+                      "CB_PARAMS 그대로, fit 복귀")
+    record("P14: CatBoost 학습률 덮어쓰기·설정 확인·결정성", "통과", cb_lr)
+
+    def gate():
+        rows = []
+        for s_, f_, d in (("S1", "fold2", -0.5), ("S1", "fold3", -0.3), ("S2", "fold2", -0.4), ("S2", "fold3", -0.2)):
+            rows += [{"experiment": f"cv3p13:P13:{s_}:{f_}", "change": "", "val_W": 100e6}, {"experiment": f"cv3p14:P14:{s_}:{f_}", "change": "", "val_W": 100e6 + d * 1e6}]
+        memo = "… 판정 v2 fold2·3 → 차이 없음(유지), 최종 차이 없음(유지). A -0.350M, 가드 위반 없음. ΔW …"
+        lg = pd.DataFrame(rows + [{"experiment": N.MEMO, "change": memo, "val_W": "NA"}])
+        ok1, t1 = N.gate_from_log(lg, remaining=10)
+        ok2, _ = N.gate_from_log(lg, remaining=5)                          # 5~6회 → −0.6M
+        ok3, _ = N.gate_from_log(lg.assign(change=lg.change.str.replace("가드 위반 없음", "가드 위반 fold2")), remaining=10)
+        ok4, _ = N.gate_from_log(lg[lg.experiment != N.MEMO], remaining=10)
+        assert ok1 and "A -0.350M" in t1 and "P14 − P13" in t1 and not ok2 and not ok3 and not ok4, f"{ok1} {ok2} {ok3} {ok4} {t1}"
+        return passed("A = 로그 4칸 (P14 − P13) 평균 −0.350M: 10회 남음(−0.3M) 충족, 5회 남음(−0.6M) 불충족, 가드 위반·memo 없음이면 불충족")
+    record("P14: 생성 조건 계산", "통과", gate)
+
+    def tools():
+        import make_dg_submission as MD
+        import diag_fx_gap as DF
+        import check_fx_sub as CF
+        assert MD.DG_SRC_BLEND[("cs", "F1", "G2", "P14")]["s_row"] == "cv3p14:P14:{}:fold3", "DG 표"
+        p = DF.PRESETS["P14"]
+        assert p["p14"] and p["cand_sub"] == "e4csfxgrdcmm5_mirror_dg" and p["base_sub"] == "e4csfxgrdcm5_mirror_dg" and p["base_log"] == "cv3p13:P13:{}:fold3", "차이 크기 preset"
+        assert DF.P13DG_SHA_PREFIX == "24B90D986432B353", "P13+DG 해시"
+        assert CF.PRESETS["P14"] == ("[P14-SUB]", "e4csfxgrdcm5_mirror_dg", 60042.9, True) and CF.REPRO_KEY["P14"][0] == "make_p14_submission", "점검 preset"
+        return passed("make_dg_submission DG 표·diag_fx_gap preset(P14+DG vs P13+DG, 기준 해시 24B90D98…)·check_fx_sub preset(60,042.9 MWh)에 P14 한 줄씩")
+    record("P14: 공통 도구 항목", "통과", tools)
+
+    def fixed():
+        for fname in ("cv3_p14.py", "make_p14_submission.py"):
+            with open(os.path.join(P.ROOT, "src", fname), encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+            bad = [a_ for a_ in args if any(x in a_ for x in ("round", "iter", "ratio", "blend", "seed", "thresh", "fold", "-tag", "base", "name", "cell", "lr", "rate"))]
+            assert not bad, f"{fname}: 설정·비율·기준을 바꾸는 인자 {bad}"
+            mods = []
+            for n in ast.walk(tree):
+                mods += [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                if isinstance(n, ast.Constant) and isinstance(n.value, str) and "smp.csv" in n.value and "train" not in n.value:
+                    mods.append(n.value)
+            assert not [m for m in mods if m.split(".")[0] in ("xgboost", "torch", "http", "urllib", "socket", "requests", "ssl") or "smp.csv" in m], f"{fname}: 금지 import·경로"
+        assert (N.BASE_LR, N.LGB_LR, N.LGB_ROUNDS, N.CB_LR, N.CB_ITERS, N.RULE_COMMIT, N.P13_MEAN_M, N.STMM_TAG, N.CBMM_TAG, N.STM_TAG, N.CBM_TAG, N.DET_CELL, N.DET_SEED) == \
+               (0.06, 0.03, 3600, 0.03, 4800, "3d8b1b0", 128.834, "E4csF1G2dsmm", "E4csF1G2cbmm", "E4csF1G2dsm", "E4csF1G2cbm", ("S1", "fold2"), 2024), "고정값"
+        assert N.CELLS == [("S1", "fold2"), ("S2", "fold2"), ("S1", "fold3"), ("S2", "fold3")] and P.N_ROUNDS == 600 and P.LGB_PARAMS["learning_rate"] == 0.06, "칸·기본값"
+        with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert all(x in text for x in (N.RULE_KEY, N.CHANGE_TEXT, N.BLEND_TEXT, N.SETTING_TEXT, N.DET_TEXT, N.SUB_APPROVAL)), "CLAUDE.md [P14] 문구"
+        for name in ("pipeline.py", "train_final.py", "cv3.py", "run_all.py", "cv3_seedsets.py", "check_availability.py", "validators.py", "cv3_p3.py", "cv3_p8.py",
+                     "make_p8_submission.py", "make_p3_submission.py", "cv3_p12.py", "cv3_p13.py", "make_p13_submission.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                t2 = ast.parse(fh.read())
+            for n in ast.walk(t2):
+                mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                assert not {"cv3_p14", "make_p14_submission"} & {m.split(".")[0] for m in mods}, f"{name}가 P14 모듈을 불러옴"
+        return passed("학습률 0.06 → 0.03·3600·4800·태그·칸·결정성 칸 고정, 학습률·라운드·비율·이름을 바꾸는 인자 없음, CLAUDE.md 문구(제출 사전 승인 포함)와 같음, "
+                      "공통 경로가 P14 모듈을 불러오지 않음, xgboost·torch·네트워크·평가 SMP 없음")
+    record("P14: 고정값·인자 없음·경로 불변", "통과", fixed)
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -3600,6 +3706,8 @@ def main() -> int:
     p12_tests(train_src)
     print("== P13 학습량 ==", flush=True)
     p13_tests(train_src)
+    print("== P14 학습률 ==", flush=True)
+    p14_tests(train_src)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)

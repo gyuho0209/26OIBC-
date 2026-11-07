@@ -14,6 +14,7 @@
     python src/diag_fx_gap.py --preset P3 [--log] [--cand-sub <폴더>]   # P3+DG vs G2+DG. fold3 후보는 cv3_p3.bundle_w_p3로 계산한다
     python src/diag_fx_gap.py --preset P8 [--log] [--cand-sub <폴더>]   # P8+DG vs P3+DG ([P8-SUB]). fold3 후보는 cv3_p8.bundle_w_p8, 기준은 cv3_p3.bundle_w_p3
     python src/diag_fx_gap.py --preset P13 [--log] [--cand-sub <폴더>]  # P13+DG vs P8+DG ([P13-SUB]). fold3 후보는 cv3_p13.bundle_w_p13, 기준은 cv3_p8.bundle_w_p8
+    python src/diag_fx_gap.py --preset P14 [--log] [--cand-sub <폴더>]  # P14+DG vs P13+DG ([P14-SUB]). fold3 후보는 cv3_p14.bundle_w_p14, 기준은 cv3_p13.bundle_w_p13
 
 값 = 묶음·시각별 |후보 예측 − 기준 예측|의 평균 ÷ 예측 평균.
   (1) fold3 검증 예측, 시드 세트 S1·S2 (세트 안 시드 3개의 발전소별 중앙값, mirror, fold3 학습 구간의 s·t̄)
@@ -84,9 +85,13 @@ PRESETS = {
     "P13": {"cand_tag": "E4csF1G2dsm", "base_tag": "E4csF1G2ds", "cand_sub": "e4csfxgrdcm5_mirror_dg", "base_sub": "e4csfxgrdc5_mirror_dg", "p13": True,
             "cand_log": "cv3p13:P13:{}:" + FOLD, "base_log": "cv3p8:P8:{}:" + FOLD, "cand_label": "P13+DG", "base_label": "P8+DG",
             "memo": "memo:P13 제출 전 점검", "rule": "규칙: [P13-SUB] 2026-11-07 17:15 고정", "next": "P13"},
+    "P14": {"cand_tag": "E4csF1G2dsmm", "base_tag": "E4csF1G2dsm", "cand_sub": "e4csfxgrdcmm5_mirror_dg", "base_sub": "e4csfxgrdcm5_mirror_dg", "p14": True,
+            "cand_log": "cv3p14:P14:{}:" + FOLD, "base_log": "cv3p13:P13:{}:" + FOLD, "cand_label": "P14+DG", "base_label": "P13+DG",
+            "memo": "memo:P14 제출 전 점검", "rule": "규칙: [P14-SUB] 2026-11-08 00:47 고정", "next": "P14"},
 }
 P3DG_SHA_PREFIX = "7D26B6B13153EAC7"              # e4csfxgrc5_mirror_dg, 리더보드 8회차 (REPRODUCE 5절)
 P8DG_SHA_PREFIX = "B41A651FB8248335"              # e4csfxgrdc5_mirror_dg, 리더보드 9회차 ([P13-SUB] 기준)
+P13DG_SHA_PREFIX = "24B90D986432B353"             # e4csfxgrdcm5_mirror_dg, 리더보드 10회차 ([P14-SUB] 기준)
 
 
 def gap(cand: np.ndarray, base: np.ndarray, denom: np.ndarray | None = None) -> float:
@@ -142,6 +147,8 @@ def main() -> int:
         sys.exit(f"[중단] {base_sub} 해시가 생성 기록과 다름: {sha[base_sub][:16]}")
     if a.preset == "P13" and not sha[base_sub].startswith(P8DG_SHA_PREFIX):
         sys.exit(f"[중단] {base_sub} 해시가 생성 기록과 다름: {sha[base_sub][:16]}")
+    if a.preset == "P14" and not sha[base_sub].startswith(P13DG_SHA_PREFIX):
+        sys.exit(f"[중단] {base_sub} 해시가 생성 기록과 다름: {sha[base_sub][:16]}")
     c1, c2 = (pd.read_csv(os.path.join(SUB, n, "composition.csv")) for n in (cand_sub, base_sub))
     if not c1.equals(c2):
         sys.exit("[중단] 두 제출 파일의 구성이 다름")
@@ -171,10 +178,15 @@ def main() -> int:
     par = dg_params(sites, cap)
     T1, REF, W_c, W_b = {}, {}, {}, {}
     for st in RUN_SETS:
-        if c.get("p8") or c.get("p13"):               # [P8] 후보는 증류 학생과 CatBoost의 결합, 기준은 P3+DG. [P13] 후보는 학생m·CatBoostm 결합, 기준은 P8+DG
+        if c.get("p8") or c.get("p13") or c.get("p14"):   # [P8] 증류 학생 + CatBoost vs P3+DG. [P13] 학생m·CatBoostm vs P8+DG. [P14] 학생mm·CatBoostmm vs P13+DG
             from cv3_p8 import bundle_w_p8
             from cv3_p3 import bundle_w_p3
-            if c.get("p13"):
+            if c.get("p14"):
+                from cv3_p13 import bundle_w_p13
+                from cv3_p14 import bundle_w_p14
+                gf, ff, rf = bundle_w_p14(st, FOLD, par, mirror, cap, smp, smp_df)[:3]
+                gb, fb, rb = bundle_w_p13(st, FOLD, par, mirror, cap, smp, smp_df)[:3]
+            elif c.get("p13"):
                 from cv3_p13 import bundle_w_p13
                 gf, ff, rf = bundle_w_p13(st, FOLD, par, mirror, cap, smp, smp_df)[:3]
                 gb, fb, rb = bundle_w_p8(st, FOLD, par, mirror, cap, smp, smp_df)[:3]
