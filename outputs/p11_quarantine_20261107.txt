@@ -1,0 +1,8 @@
+P11 첫 실행(2026-11-07 12:23~12:40, 커밋 342a4da) fold3·S1 시드 저장본 격리 2026-11-07 12:44:41
+이유: 메타 키 덮어쓰기 버그("torch" 키에 torch 설정 문구가 들어감)로 세트 파일 조립에서 정지, 1단계 집계(선별 ΔW) 전. 삭제하지 않고 옮김(사용자 지시).
+옮긴 곳: data/processed/_quarantine_p11_20261107/
+
+cv3_seedpred_E4csF1G2nn_S1_fold3_seed2024.parquet | 행 2,170,645 | 값(kwh_2024, float64) SHA256 922a9b91a3ab4e6f13ba11e51a0ecad28fce6b34dcbd0a65cb4d832b2e38d47a | 파일 SHA256 d4cea7fb4cce0969bb4878c793132e2e8684e3a6759da9b8731119d7a7ba463f | 메타 cv3_seedpred_E4csF1G2nn_S1_fold3_seed2024.json SHA256 91708064dbbd22d3e639114b38e78acd1d4e5cee0325d645151940ca692aeaee
+cv3_seedpred_E4csF1G2nn_S1_fold3_seed2024_rep.parquet | 행 2,170,645 | 값(kwh_2024, float64) SHA256 922a9b91a3ab4e6f13ba11e51a0ecad28fce6b34dcbd0a65cb4d832b2e38d47a | 파일 SHA256 d4cea7fb4cce0969bb4878c793132e2e8684e3a6759da9b8731119d7a7ba463f | 메타 cv3_seedpred_E4csF1G2nn_S1_fold3_seed2024_rep.json SHA256 309c5bf62da2aaa891af35cad6e4386b7bb33418097d8cfffa91eb45032c2fac
+cv3_seedpred_E4csF1G2nn_S1_fold3_seed31337.parquet | 행 2,170,645 | 값(kwh_31337, float64) SHA256 b3ecfc5460e3e4505fe4c4435ab5e25ee2911aefd1bae089dc07bcb38bc9b290 | 파일 SHA256 8e9b54da2e2b12777783dd3034b38e1dcc63407c9bf96358c87a8ac0f9103e64 | 메타 cv3_seedpred_E4csF1G2nn_S1_fold3_seed31337.json SHA256 6d1227c7ace24068384be4aa373f90aa381d1634b6df2e42b98f860b4211042b
+cv3_seedpred_E4csF1G2nn_S1_fold3_seed1234.parquet | 행 2,170,645 | 값(kwh_1234, float64) SHA256 3d521a762d9448aee5a7c9e09baa7eb8c2927e8ef7ee11bb19b44abecbcfbd2f | 파일 SHA256 62ad37a71be2a231077c8a2d11bdb153c1b7645d495c400767252e660648ae92 | 메타 cv3_seedpred_E4csF1G2nn_S1_fold3_seed1234.json SHA256 8946971bdf25905f98ac9de9a202f28a62cbda450605db4ce059989a48710a29

@@ -368,7 +368,7 @@ def train_predict_nn(cfg: dict, TR: dict, PR: dict, tr_mask: np.ndarray, smp: pd
     """pipeline.train_predict를 그대로 부르고 그 안의 fit만 fit_nn으로 바꾼다(학습 뒤 원래 fit으로 되돌린다, 예외가 나도).
     반환 (예측, 모델, 피처, 정보). max_epochs는 selftest 전용."""
     torch = load_torch()
-    info = {"torch": torch_setup(torch), "fit": 0.0, "predict": 0.0}
+    info = {"torch_setup": torch_setup(torch), "fit": 0.0, "predict": 0.0}
     ts_all = TR[17].ts.reset_index(drop=True)
 
     class Timed:
@@ -569,6 +569,25 @@ def meta_now(feats: list[str]) -> dict:
             "target": "cs", "n_feats": len(feats), "feats_sha": feats_sha(feats), "rule_commit": RULE_COMMIT}
 
 
+SEED_INFO_KEYS = ("torch_setup", "holdout", "E_star", "A_epochs_run", "A_best_hold", "A_sec", "B_sec", "A_sec_per_epoch", "B_sec_per_epoch",
+                  "A_hold_curve", "n_in_A", "n_in_B", "ind_cols_A", "ind_cols_B", "hold_only_nan_cols_A", "pred_only_nan_cols", "prep_sha_B",
+                  "fit_rows", "train_rows")
+
+
+def make_seed_meta(feats: list[str], seed: int, info: dict, t_sec: float) -> dict:
+    """시드 저장본 메타 = meta_now(설정, 재사용 판단용) + 학습 정보. 학습 정보 키가 설정 키를 덮어쓰면 AssertionError.
+    (2026-11-07 첫 실행에서 "torch" 키가 torch 설정 문구로 덮여 1단계 집계 전에 멈춘 버그를 막는다)"""
+    now = meta_now(feats)
+    extra = {"seed": seed, **{k: info[k] for k in SEED_INFO_KEYS}, "fit_sec": round(info["fit"], 1), "predict_sec": round(info["predict"], 1), "t_sec": round(t_sec, 1)}
+    clash = sorted(set(now) & set(extra))
+    if clash:
+        raise AssertionError(f"[P11] 시드 메타의 학습 정보 키가 설정 키를 덮어씀: {clash}")
+    meta = {**now, **extra}
+    if {k: meta[k] for k in now} != now:
+        raise AssertionError("[P11] 시드 메타의 설정 값이 meta_now와 다름")
+    return meta
+
+
 def expect_last_of(start: pd.Timestamp) -> datetime.date:
     """fold 학습 구간(ts < start)의 마지막 대상일 = (start − 2시간)의 날짜. fold 시작 01:00이면 전날."""
     return (start - pd.Timedelta(hours=2)).date()
@@ -593,14 +612,11 @@ def train_seed(cfg, F, gen_raw, smp, s: str, fold: str, seed: int, path: str) ->
     va = gen_raw[(gen_raw.ts >= start) & (gen_raw.ts <= end)].reset_index(drop=True).merge(day, on=["site_id", "ts"], how="left")
     va[f"kwh_{seed}"] = va[f"kwh_{seed}"].fillna(0.0)
     va = va[["site_id", "ts", "energy", f"kwh_{seed}"]]
-    va.to_parquet(path, index=False)
     t = time.time() - tw
-    keep = {k: info[k] for k in ("torch", "holdout", "E_star", "A_epochs_run", "A_best_hold", "A_sec", "B_sec", "A_sec_per_epoch", "B_sec_per_epoch",
-                                 "A_hold_curve", "n_in_A", "n_in_B", "ind_cols_A", "ind_cols_B", "hold_only_nan_cols_A", "pred_only_nan_cols", "prep_sha_B",
-                                 "fit_rows", "train_rows")}
+    meta = make_seed_meta(feats, seed, info, t)          # 키 덮어쓰기는 예측 파일을 쓰기 전에 잡는다
+    va.to_parquet(path, index=False)
     with open(meta_path(path), "w", encoding="utf-8") as fh:
-        json.dump({**meta_now(feats), "seed": seed, **keep, "fit_sec": round(info["fit"], 1), "predict_sec": round(info["predict"], 1), "t_sec": round(t, 1)},
-                  fh, ensure_ascii=False, indent=1)
+        json.dump(meta, fh, ensure_ascii=False, indent=1)
     append_csv(TIMES, {"finished_at": f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S}", "set": s, "fold": fold, "seed": seed, "rep": path.endswith("_rep.parquet"),
                        "train_rows": int(tr_mask.sum()), "fit_rows": info["fit_rows"], "E_star": info["E_star"], "A_epochs": info["A_epochs_run"],
                        "A_sec": info["A_sec"], "B_sec": info["B_sec"], "sec_per_epoch_A": info["A_sec_per_epoch"], "fit_sec": round(info["fit"], 1),

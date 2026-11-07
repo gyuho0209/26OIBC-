@@ -3186,6 +3186,26 @@ def p11_tests(train_src: dict) -> None:
         return passed("문턱 −300,001원 통과·−300,000원 이상 불통과, (S + C + N) ÷ 3, 평균 뒤 DG = DG 뒤 평균, NaN이면 멈춤, q(1, 1) = 1")
     record("P11: 문턱·1/3 결합·공식", "통과", gate_blend)
 
+    def meta_keys():
+        import json as js_
+        feats = [f"c{i}" for i in range(163)]
+        now = N11.meta_now(feats)
+        info = {k: f"v_{k}" for k in N11.SEED_INFO_KEYS}
+        info.update({"torch_setup": "스레드 8, interop 1, 결정적 연산 True", "fit": 1.0, "predict": 2.0})
+        assert not set(N11.SEED_INFO_KEYS) & set(now) and "torch" not in N11.SEED_INFO_KEYS, "학습 정보 키와 설정 키가 겹침"
+        m = js_.loads(js_.dumps(N11.make_seed_meta(feats, 7, info, 3.0), ensure_ascii=False))
+        assert {k: m.get(k) for k in now} == now and m["torch"] == N11.TORCH_VER and m["torch_setup"].startswith("스레드"), "저장 메타의 설정 값(재사용 판단)이 meta_now와 다름"
+        real = N11.SEED_INFO_KEYS
+        N11.SEED_INFO_KEYS = real + ("torch",)
+        try:
+            N11.make_seed_meta(feats, 7, {**info, "torch": "덮어쓰는 값"}, 3.0)
+        except AssertionError:
+            return passed("학습 정보는 별도 키(torch_setup 등), \"torch\" = 2.15.0 유지, JSON으로 쓰고 읽어도 설정 값 = meta_now, 같은 키를 덮어쓰면 파일을 쓰기 전에 멈춤")
+        finally:
+            N11.SEED_INFO_KEYS = real
+        return "다름", "설정 키를 덮어쓰는 메타를 통과시킴"
+    record("P11: 시드 메타 키 덮어쓰기", "통과", meta_keys)
+
     def fixed():
         with open(os.path.join(P.ROOT, "src", "cv3_p11.py"), encoding="utf-8") as fh:
             tree = ast.parse(fh.read())
