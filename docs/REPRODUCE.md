@@ -10,6 +10,7 @@ G2 (`e4csfxgr5_*`, 2026-11-03 생성, 이 기록을 쓴 2026-11-04 기준 **미�
 P3 (`e4csfxgrc5_*`, 2026-11-05 생성, 이 기록을 쓴 시점 기준 **미제출**): **`run_all.py`에 P3 경로는 없다.** 3절 "P3 경로"의 명령을 손으로 실행한다. 외부 소스로 CatBoost와 의존 패키지 10개를 더 쓴다(1절 둘째 표). 제출 파일은 한 번 만들었고, 다시 만들어 해시를 대조한 적이 없다. (→ 2026-11-06 01:21 리더보드 8회차 제출, S 6,459,975,945. 현재 최고점이자 운영 모델이다. 2026-11-06 `run_all.py --with-p3`를 추가했고 **새 폴더 재현은 아직 실행하지 않았다.** 이 줄의 앞부분은 기록을 쓴 시점의 상태다) (→ 2026-11-06 새 폴더 재현 완료: 커밋 `0947d19`, GFS 저장본 복사, `run_all.py --with-cs --with-g2 --with-p3` 종료 코드 0, 8개 폴더 16개 파일 해시 일치, manifest SHA256 일치, 단계 합계 149분 50초. 이 단락의 "다시 만들어 해시를 대조한 적이 없다"와 "새 폴더 재현은 아직 실행하지 않았다"는 쓴 시점의 상태다. 기록은 3절 P3 경로의 "재현 실행 기록 (2026-11-06)")
 P8 (`e4csfxgrdc5_*`, 2026-11-06 생성, 2026-11-06 23:15 리더보드 9회차 제출, S 6,460,152,986, **현재 최고점**): 2026-11-07 `run_all.py --with-p8`를 추가했다. 증류 학생(G2 경로, 정답 = 실측 기상 교사 OOF)과 P3의 CatBoost 몫을 50:50으로 결합한다. 새 외부 소스·패키지는 없다(`data/raw/train/observed_*.parquet`는 배포 데이터). **새 폴더 재현은 이 줄을 쓴 시점에 아직 실행하지 않았다.** 3절 "P8 경로". (→ 2026-11-07 새 폴더 재현 완료: 커밋 `5c47f85`, `run_all.py --with-cs --with-g2 --with-p3 --with-p8` 종료 코드 0, 10개 폴더 20개 파일 해시 일치, 단계 합계 205분 01초. 기록은 3절 P8 경로의 "재현 실행 기록 (2026-11-07)") (→ 2026-11-08 10회차 P13이 최고점이 됨)
 P13 (`e4csfxgrdcm5_*`, 2026-11-07 생성, 2026-11-08 00:09 리더보드 10회차 제출, S 6,461,031,923, **현재 최고점**): 2026-11-08 `run_all.py --with-p13`를 추가했다. P8과 같은 학생·CatBoost에서 학습량만 늘린 것(학생 1800라운드, CatBoost 2400회)이고 정답은 같은 실행의 P8 단계가 만든 교사 OOF 저장본이다. 새 외부 소스·패키지는 없다. **새 폴더 재현은 이 줄을 쓴 시점에 아직 실행하지 않았다.** 3절 "P13 경로". (→ 2026-11-08 00:42 새 폴더 재현을 시작한 뒤 사용자 결정으로 중단, 재현은 대회 마감 뒤 최종 최고점으로 한 번만 한다)
+P15 (`e4csfxgrdcmt5_*`, 2026-11-08 생성, 이 기록을 쓴 시점 기준 **미제출**): P13의 학생·CatBoost에 학습 구간 실적으로 고정한 발전소 통계 열 site_ratio 하나를 더한 것이다. 새 외부 소스·패키지는 없다. **`run_all.py`에 P15 경로는 없다.** 3절 "P15 경로"의 명령을 손으로 실행한다.
 
 | 제출 폴더 | 내용 |
 |---|---|
@@ -29,6 +30,8 @@ P13 (`e4csfxgrdcm5_*`, 2026-11-07 생성, 2026-11-08 00:09 리더보드 10회차
 | `e4csfxgrdc5_mirror_dg` (`--with-p8`) | `e4csfxgrdc5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 2026-11-06 23:15 리더보드 9회차 제출, S 6,460,152,986 (현재 최고점) |
 | `e4csfxgrdcm5_mirror` (손 실행, `run_all` 없음) (→ 2026-11-08 `--with-p13` 추가) | 0.5 × 학생m(P8 학생과 같고 1800라운드, 정답 = P8 교사 OOF 저장본) + 0.5 × CatBoostm(P3 설정, 2400회). 구성 mirror (2026-11-07 생성, 3절 "P13 경로") |
 | `e4csfxgrdcm5_mirror_dg` (손 실행) (→ `--with-p13`) | `e4csfxgrdcm5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 이 기록을 쓴 2026-11-08 기준 미제출 (→ 2026-11-08 00:09 리더보드 10회차 제출, S 6,461,031,923, 현재 최고점) |
+| `e4csfxgrdcmt5_mirror` (손 실행, `run_all` 없음) | 0.5 × 학생t(P13 학생m + site_ratio 열, 164열, 1800라운드, 정답 = P8 교사 OOF 저장본) + 0.5 × CatBoostt(P3 설정, 2400회, 164열). 구성 mirror (2026-11-08 생성, 3절 "P15 경로") |
+| `e4csfxgrdcmt5_mirror_dg` (손 실행) | `e4csfxgrdcmt5_mirror` 예측 × (1 + s(t − t̄)) ([DG], 학습 없음). s·t̄는 `e4ens5_mirror_dg`와 같음. 이 기록을 쓴 2026-11-08 기준 미제출 |
 
 제출하지 않은 실험(G3, G4, P2, P1, G5)은 문서 끝 "부록: 제출하지 않은 실험 (재현 대상 아님)"에 있고, 이 표와 5절 해시 표에는 넣지 않았다. P3(`e4csfxgrc5_*`)는 생성 기준을 넘어 [P3-SUB]대로 본문에 적었고, 이 기록을 쓴 2026-11-05 기준 리더보드에는 내지 않았다. (→ 2026-11-06 8회차로 제출했다)
 
@@ -616,6 +619,68 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
   - 학생m·CatBoostm 발전소별 중앙값 `data/processed/test_pred_sites_e4csfxgrdcm5_mirror.parquet` `E430298622BFB5FA1E7DFEB29B517DE9A4DB9113D73EF807E3F51289D6CBE709`
   - LF 해시는 5절 표에 있다.
 - **재현 한계:** 이 파일은 한 번 만들었고 다시 만들어 해시를 대조하지 않았다. 절단 시점 대조로 P8·P3 제출 경로와 같은 계산임은 확인했지만, 1800라운드·2400회 끝 시점 값 자체의 재현은 추론이다(LightGBM `deterministic=True`, CatBoost 스레드 8 고정, 같은 PC). `run_all.py`에 없다. 코드 제출 대상(리더보드 최고점)이 되면 `run_all.py`에 넣고 새 폴더에서 다시 실행해 해시를 대조해야 한다.
+
+### P15 경로 (2026-11-08 손 실행으로 생성, `run_all` 없음)
+
+`e4csfxgrdcmt5_mirror`는 P13의 학생m·CatBoostm에 입력 열 site_ratio 하나를 더한 학생t·CatBoostt의 50:50 결합이고, `e4csfxgrdcmt5_mirror_dg`는 그 뒤 [DG]를 적용한 파일이다. 규칙은 CLAUDE.md [P15]·[P15-SUB]·[P15-LB], 설계는 `docs/PLAN_p15_20261108.md`다.
+- **판정:** 2026-11-08 판정 v2 리더보드 후보다(A −0.504M, 가드 위반 없음, `outputs/experiment_log.csv`의 `memo:발전소 통계 P15 판정`).
+- **생성 근거:** [SUB-1106] 생성 조건(남은 제출 10회 → A ≤ −0.3M)을 충족해, 결과 전 사용자 사전 승인으로 만들었다. **이 기록을 쓴 시점에 미제출**이다.
+- **`run_all.py`:** 없다. 리더보드 최고점이 되면 `run_all.py`에 넣고 새 폴더 재현이 필요하다(사용자 결정 2026-11-08: 재현은 대회 마감 뒤 최종 최고점으로 한 번만).
+- 새 외부 소스·패키지·다운로드는 없다.
+
+**P13과 다른 것은 입력 열 하나다:**
+- **site_ratio (`src/site_ratio.py`):** 칸 = (site_id, ts의 시, 대상일(ts − 1시간의 날짜)의 월). 칸값 = [그 발전소·그 칸 통계 행의 Σ 이용률 ÷ Σ cs 분모] ÷ [같은 (시, 월)의 모든 발전소 통계 행의 Σ 이용률 ÷ Σ cs 분모].
+  - 이용률 = `pipeline.train_frames`의 y(실적 ÷ 설비용량, 0~1.2, 학생 정답을 교사 OOF로 바꾸기 전의 실적), cs 분모 = `pipeline.cs_denom`(max(ghi_cs ÷ 1000, 0.05)).
+  - 통계 행 = 학습 프레임(태양고도 > 0) 중 exclude 아닌 행. 그 발전소·그 칸의 통계 행이 10개 미만이거나 결측 칸(통계 행 없음, 전체 비율 0)이면 1.0, 나머지는 0~3으로 자른다.
+  - **학습 행:** TRAIN_END 이전 학습 구간 전체를 P8 교사와 같은 블록 4개로 나누고(블록 경계 = 제출용 교사 OOF 메타의 bounds `2023-07-14`, `2024-05-29`, `2024-11-22`), 블록 b의 행에는 블록 밖 통계 행으로 계산한 값을 붙인다(분자·분모·전체 비율 모두).
+  - **평가 행:** 학습 구간 통계 행 전체로 계산한 값.
+  - 원천 시각 `leakcheck.PAST`(학습 구간 확정값), 원천 종류 train_stat. 평가 구간 site_ratio 결측 0건.
+- **학생t:** P13 학생m과 같은 LightGBM(`pipeline.LGB_PARAMS`), 1800라운드, 피처 164열(G2 163열 + site_ratio, 이름·순서 해시 `b657efa22d56c0cea1478bda4c589c818b4987390803078da1cce6d424e4a54f`).
+- **CatBoostt:** P13 CatBoostm과 같은 설정(`cv3_p3.CB_PARAMS`, 2400회), 피처 164열.
+- **그대로인 것:** 학습률·나무 설정·cs 목표·가중치·학습 행·구성·시드 5개(7, 42, 123, 2024, 31337)·비율 50:50·DG.
+
+**계산 순서:**
+
+1. **site_ratio:** 위 정의로 학습 프레임(학습 행)과 평가 프레임(평가 행)에 붙인다. 학생 정답을 바꾸기 전에 계산한다.
+   - 이번 생성의 값 해시(float32 바이트): 학습 `fd8e0ba0b01f6edab7509cb966d3a01d16e1cef4ce4b055cabc14e3e69192f30`, 평가 `dbd5634fb897b6bae9f3e4f7fa85554fa5a6e4b2e3df83511aca5b976dc70912`. 검증 실행(`cv3_p15` 사전 확인)에서 같은 정의로 계산한 값과 같다.
+2. **학생t S:** P13 학생m과 같은 train_final 경로(`config/csfxg2_cfg.json`, `train_frames(ts ≤ TRAIN_END)`, `test_frames`, `fx_cfg`, `pipeline.train_predict`)에 site_ratio를 더해 시드 5개를 1800라운드 학습한다.
+   - 학습 정답은 P8 제출용 교사 OOF 저장본 `data/processed/p8_teacher_oof_final_e4csfxgrdc5_mirror.parquet`(SHA256 `90AA9C07C8B01807972BC56A47E46EC3389771CB0BBFBDE8A93A2E23EF34F283`, ŷ_T 바이트 해시 `990b5f00c5a7fb44e09bd48ed982700a8b70b5d1d81fff6c6966d3b2bc3b67f4`, 교사 시드 7) 그대로다. 교사는 다시 학습하지 않는다(교사 입력은 G2 163열 + 실측이고 site_ratio는 없다).
+3. **CatBoostt C:** P13 CatBoostm과 같은 경로(`pipeline.train_predict` 안 fit만 CatBoost)에 site_ratio를 더해 시드 5개를 2400회 학습한다. 정답은 실적이다.
+4. **B:** 각각 발전소별 중앙값 → 구성 그대로 묶음 합 → 0.5 × S + 0.5 × C (`cv3_p3.blend`).
+5. **DG:** 예측 = max(0, B × (1 + s(t − t̄))), [DG-final] s·t̄ 그대로(s −0.510%/년(기울기 대상 208곳), t̄ 4.392년(2024-05-23), P13과 같은 값).
+
+**학습마다 확인 (`cv3_p15.train_one`):** 학습 행렬 끝 열 = site_ratio, 학생t Booster 설정 = LGB_PARAMS(seed만 다름)·나무 1800개, CatBoostt 실제 설정 = P3 설정(iterations 2400·random_seed만 다름). 시드 메타에 164열 피처 해시를 기록한다(10개 모두 규칙 값). 결정성은 실험(`cv3_p15`)의 fold2·S1 시드 2024 2회 학습으로 확인했다(두 모델 값·파일 해시 같음).
+
+**구성:** `e4csfxgrdc5_mirror_dg`의 `composition.csv`(SHA256 `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE`, mirror) 그대로다.
+
+손으로 실행할 때:
+
+```powershell
+# 3절 "P8 경로"까지 (교사 OOF 저장본, e4csfxgrdc5_mirror_dg가 있어야 한다)
+& $py src\make_p15_submission.py --no-other-training                      # 사전 확인 → site_ratio → 학생t 시드 5개 → CatBoostt 시드 5개 → e4csfxgrdcmt5_mirror
+& $py src\make_dg_submission.py --src e4csfxgrdcmt5_mirror --name e4csfxgrdcmt5_mirror_dg   # [DG] 후처리
+& $py src\check_fx_sub.py e4csfxgrdcmt5_mirror_dg --preset P15              # [P15-SUB] 조건 검사
+```
+
+- **사전 확인 (`make_p15_submission`):**
+  - [P15-SUB] 생성 조건(`cv3_p15.gate_from_log`)
+  - 입력 해시: 교사 OOF 파일, 구성 파일
+  - 규칙·권역 표·버전·CatBoost 설정, GFS manifest, 전원
+  - selftest 245/245
+  - E4 시드 42 fold1 재현(차이 0원)
+  - 결측 위치, G2 163열 해시·실측 열 없음
+  - 교사 OOF 행 2,190,128 = 학습 프레임 행, ŷ_T 해시 일치
+  - site_ratio 블록 경계 = 교사 메타 bounds, 164열 해시, 누출 검사(actual_energy로 등록한 시험 cfg는 실패), 가용성 검사(실패·경고 없음, site_ratio 결측 0, `outputs/availability_report_e4csfxgrdcmt5_mirror.csv`)
+- **소요 시간 (2026-11-08 실측, 전원 연결):** 학생t 시드당 학습+예측 1,103~1,120초(5회 92분 32초), CatBoostt 시드당 1,036~1,057초(5회 87분 10초)다(`outputs/p15_final_times.csv`). 사전 확인을 합친 전체는 16:02:49~19:06:21, 약 3시간 04분이다.
+- **예측 합계 (MWh):** 
+  - DG 전: 학생t 60,496.0, CatBoostt 60,665.8, 결합 60,580.9(G1 30,147.5 / G2 30,433.4).
+  - DG 뒤 60,108.8(G1 29,912.5 / G2 30,196.3). 10회차 `e4csfxgrdcm5_mirror_dg`(60,042.9) 대비 +0.110%.
+- **파일 해시 (원본, Windows):**
+  - `e4csfxgrdcmt5_mirror/forecast.csv` `E759B729F0335EC399756C76C6A40524A8A244342E1EE57B6540E53A9CAE19DE`
+  - `e4csfxgrdcmt5_mirror_dg/forecast.csv` `2BB38A57842C09291002FB8578F3D7F8FF45406C2B6FFC0F9DF02C94ECC6EC77`
+  - 두 `composition.csv` `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE`(다른 제출 파일과 같음)
+  - 학생t·CatBoostt 발전소별 중앙값 `data/processed/test_pred_sites_e4csfxgrdcmt5_mirror.parquet` `B0D5D91D8D6F5D1C16BF3A8D06F47A252006FBAE8295973CB148F6BD2DF7AA31`
+- **재현 한계:** 이 파일은 한 번 만들었고 다시 만들어 해시를 대조하지 않았다. `run_all.py`에 없다. 코드 제출 대상(리더보드 최고점)이 되면 `run_all.py`에 넣고 새 폴더에서 다시 실행해 해시를 대조해야 한다.
 
 ## 4. 단계별 소요 시간 (2026-10-22 실측, 위 하드웨어, 전원 연결)
 
