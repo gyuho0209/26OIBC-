@@ -1,0 +1,58 @@
+{
+ "S1_fold2": {
+  "rows": 478344,
+  "abs_teacher_minus_y": 0.060346,
+  "yh_minus_y": 0.000522,
+  "yh_minus_teacher": -0.000522,
+  "yh_min": 0.0,
+  "yh_max": 0.971787,
+  "teacher_mean": 0.329537,
+  "y_mean": 0.328492,
+  "yh_mean": 0.329015,
+  "mix_y_sha": "aa8b3c8bde10233f2c307c82bb4d248a865406ddc9c06cb432dae64c2d5886b9",
+  "teacher_y_sha": "d58cc0486db5bc53f91b7ce53eb8b6621eca0f71f7bcc2ca7847a890240f4a6a",
+  "teacher_rows": 479170
+ },
+ "S2_fold2": {
+  "rows": 478344,
+  "abs_teacher_minus_y": 0.060472,
+  "yh_minus_y": 0.000542,
+  "yh_minus_teacher": -0.000542,
+  "yh_min": 0.0,
+  "yh_max": 0.990132,
+  "teacher_mean": 0.329575,
+  "y_mean": 0.328492,
+  "yh_mean": 0.329034,
+  "mix_y_sha": "79255b8d6c6da98f456a2e7e9821339a8fb6230c67dd1cdfe318fb6c00ddd940",
+  "teacher_y_sha": "ba665bf36206af6a285d94b8bff36881f803a882ceb24673ab132520e35c4b44",
+  "teacher_rows": 479170
+ },
+ "S1_fold3": {
+  "rows": 1104047,
+  "abs_teacher_minus_y": 0.056984,
+  "yh_minus_y": 0.00096,
+  "yh_minus_teacher": -0.00096,
+  "yh_min": 0.0,
+  "yh_max": 0.96195,
+  "teacher_mean": 0.320911,
+  "y_mean": 0.318991,
+  "yh_mean": 0.319951,
+  "mix_y_sha": "8b27db7837aa82055b414e818ced58305ba5281e52b1e7e25f71b0166d6d33de",
+  "teacher_y_sha": "f0059e5b3f494c95bbc06c1fb4c3e51257dc80f6e64e11b7bff341fb7c69af36",
+  "teacher_rows": 1106829
+ },
+ "S2_fold3": {
+  "rows": 1104047,
+  "abs_teacher_minus_y": 0.057217,
+  "yh_minus_y": 0.00094,
+  "yh_minus_teacher": -0.00094,
+  "yh_min": 0.0,
+  "yh_max": 0.964052,
+  "teacher_mean": 0.32087,
+  "y_mean": 0.318991,
+  "yh_mean": 0.31993,
+  "mix_y_sha": "1a781d82b7621466aa3f6399a1eb0a671e384286b0e98751e057b1a867ce00eb",
+  "teacher_y_sha": "b7e3da4e197416dc91bca50464cb2bf906627476fe30b2c9edc83ece9e898c8d",
+  "teacher_rows": 1106829
+ }
+}
