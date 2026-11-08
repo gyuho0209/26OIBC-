@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "cv3_p11", "cv3_p12", "cv3_p13", "make_p13_submission", "cv3_p14", "make_p14_submission", "site_ratio", "cv3_p15", "make_p15_submission", "cv3_p16", "make_p16_submission", "run_all"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "cv3_p11", "cv3_p12", "cv3_p13", "make_p13_submission", "cv3_p14", "make_p14_submission", "site_ratio", "cv3_p15", "make_p15_submission", "cv3_p16", "make_p16_submission", "cv3_p17", "make_p17_submission", "run_all"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -4040,6 +4040,200 @@ def p16_tests(train_src: dict) -> None:
     record("P16: 고정값·인자 없음·경로 불변", "통과", fixed)
 
 
+def p17_tests(train_src: dict) -> None:
+    import ast
+    import cv3_p17 as N
+    import cv3_p13 as N13_
+    import cv3_p3 as C3_
+
+    def coef_fn():
+        days = pd.date_range("2021-05-25", "2023-06-03", freq="D")
+        d = pd.DataFrame({"site_id": "PV1", "ts": (days + pd.Timedelta(hours=12)).tz_localize("Asia/Seoul").as_unit("us")})
+        d["exclude"] = False
+        d.loc[d.index % 17 == 5, "exclude"] = True
+        d.loc[d.ts.dt.strftime("%Y-%m-%d").isin(["2023-05-31", "2022-05-31", "2022-05-30", "2021-05-31", "2021-05-30", "2021-05-25"]), "exclude"] = False   # 경계일 행은 학습 행
+        before = pd.Timestamp("2023-06-01 01:00", tz="Asia/Seoul")
+        coef, n, d_end = N.coef_for(d, before, "selftest")
+        assert d_end == "2023-05-31" == N.day_before_start(before), f"D_end {d_end}"
+        td = pd.DatetimeIndex(d.ts.dt.tz_localize(None).dt.normalize())
+        want = {"2023-05-31": 0, "2022-05-31": 0, "2022-05-30": 1, "2021-05-31": 1, "2021-05-30": 2, "2021-05-25": 2}   # 0·365·366·730·731·736일 전
+        for day, k in want.items():
+            i = int(np.flatnonzero(td == pd.Timestamp(day))[0])
+            assert n[i] == k and coef[i] == 0.8 ** k, f"{day}: n {n[i]} ≠ {k} 또는 계수 {coef[i]}"
+        late = (d.ts >= before).to_numpy()
+        assert late.any() and (n[late] == -1).all() and np.isnan(coef[late]).all(), "fold 시작 뒤 행은 계수 없음"
+        assert np.array_equal(coef[~late], 0.8 ** n[~late].astype(float)), "계수 = 0.8^n"
+        e_ = np.datetime64("2025-05-31")
+        assert N.year_n(e_ - np.array([0, 365, 366, 730, 731, 1095, 1096], dtype="timedelta64[D]"), e_).tolist() == [0, 0, 1, 1, 2, 2, 3], "365.25일 경계"
+        bad = d.copy()
+        bad.loc[bad.ts.dt.strftime("%Y-%m-%d") == "2023-05-31", "exclude"] = True        # 마지막 날 학습 행이 없으면 D_end가 하루 앞 → 멈춰야 한다
+        try:
+            N.coef_for(bad, before, "selftest 시험")
+        except SystemExit:
+            pass
+        else:
+            return "다름", "D_end가 fold 시작 대상일 전날이 아닌데 통과시킴"
+        w = np.random.default_rng(3).uniform(1.0, 5.0, int((~late).sum()))
+        tab = N.n_table(n[~late], w, coef[~late])
+        assert [r["n"] for r in tab] == [0, 1, 2] and all(abs(r["ratio"] / 0.8 ** r["n"] - 1) <= 1e-12 for r in tab), f"n별 표 {tab}"
+        assert abs(sum(r["w_share"] for r in tab) - 1) < 1e-12 and tab[0]["wr_share"] > tab[0]["w_share"], "몫"
+        c2 = coef[~late].copy()
+        c2[0] *= 0.9
+        try:
+            N.n_table(n[~late], w, c2)
+        except ValueError:
+            pass
+        else:
+            return "다름", "계수가 0.8^n과 다른 행을 통과시킴"
+        return passed("D_end = fold 시작 대상일 전날(2023-05-31), 0·365일 전 n 0, 366·730일 전 n 1, 731일 전 n 2, 계수 = 0.8^n, fold 시작 뒤 행 계수 없음, "
+                      "1095일 전 n 2·1096일 전 n 3, 마지막 날 학습 행이 없으면 멈춤, n별 Σ w_r ÷ Σ w = 0.8^n 표, 계수 어긋나면 실패")
+    record("P17: 연도 계수 n·0.8^n·D_end (가짜 프레임)", "통과", coef_fn)
+
+    smp = P.load_smp_train()
+    cfg = {**E4, "target": "cs"}
+    F, gen, _, _ = p3_frames(train_src, cfg)
+    ts_d = pd.date_range("2021-06-01 12:00", periods=len(F[17]), freq="D", tz="Asia/Seoul").as_unit("us")     # 여러 해에 걸친 행 (n = 0·1·2)
+    for r in P.ROUNDS:
+        F[r]["ts"] = ts_d
+    start, end = ts_d[1000], ts_d[1400]
+    tr_mask = (F[17].ts < start).to_numpy()
+    sel = ((F[17].ts >= start) & (F[17].ts <= end)).to_numpy()
+    PR = {r: F[r][sel].reset_index(drop=True) for r in P.ROUNDS}
+    coef, n_all, d_end = N.coef_for(F[17], start, "selftest 학습")
+    real = P.fit
+
+    def recorder(store):
+        def f(X, y, w=None, objective="l1", params=None, n_rounds=None):
+            store.append(np.asarray(w, dtype="float64").copy())
+            return real(X, y, w, objective=objective, params=params, n_rounds=n_rounds)
+        return f
+
+    def lgb_path():
+        assert sorted(set(n_all[tr_mask].tolist())) == [0, 1, 2], f"시험 자료 n {set(n_all[tr_mask].tolist())}"
+        c = {**cfg, "n_rounds": 30}
+        p1, m, feats, _, tab = N.train_one("lgb", c, F, PR, tr_mask, smp, 7, coef, n_all, total=30)
+        p2 = N.train_one("lgb", c, F, PR, tr_mask, smp, 7, coef, n_all, total=30)[0]
+        ones = np.where(np.isnan(coef), np.nan, 1.0)
+        p0 = N.train_one("lgb", c, F, PR, tr_mask, smp, 7, ones, np.where(np.isnan(coef), -1, 0), total=30)[0]
+        a = P.train_predict({**c, "params": {"seed": 7}}, F, PR, tr_mask, smp)
+        assert P.fit is real, "fit 복귀"
+        assert np.array_equal(p0, a) and N.arr_sha(p1) == N.arr_sha(p2) and not np.array_equal(p1, a), "계수 1 = 직접 학습, 같은 시드 2회 같음, 계수가 반영됨"
+        w_plain, w_r = [], []
+        P.fit = recorder(w_plain)
+        try:
+            P.train_predict({**c, "params": {"seed": 7}}, F, PR, tr_mask, smp)
+        finally:
+            P.fit = real
+        P.fit = recorder(w_r)
+        try:
+            N.train_one("lgb", c, F, PR, tr_mask, smp, 7, coef, n_all, total=30)
+        finally:
+            P.fit = real
+        assert np.array_equal(w_r[0], w_plain[0] * coef[tr_mask]), "LightGBM에 들어간 가중치 ≠ 원래 가중치 × 0.8^n"
+        assert [r["n"] for r in tab] == [0, 1, 2] and not N14_bad(m), "n별 표·Booster 설정"
+        for bad_coef, bad_n, tot in ((coef, n_all, 40), (np.where(tr_mask & (np.arange(len(coef)) == 3), np.nan, coef), n_all, 30), (coef, np.where(n_all == 1, 2, n_all), 30)):
+            try:
+                N.train_one("lgb", c, F, PR, tr_mask, smp, 7, bad_coef, bad_n, total=tot)
+            except ValueError:
+                pass
+            else:
+                return "다름", "라운드 불일치·계수 결측·n과 맞지 않는 계수를 통과시킴"
+            assert P.fit is real, "예외 뒤 fit 복귀"
+        for bad_cfg in ({**c, "recency_hl": 365}, {**c, "weight": "relsmpkcap"}):
+            try:
+                N.train_one("lgb", bad_cfg, F, PR, tr_mask, smp, 7, coef, n_all, total=30)
+            except ValueError:
+                pass
+            else:
+                return "다름", "다른 가중치 종류(recency_hl·relsmpkcap)를 통과시킴"
+        return passed("학생r 경로: 계수 1이면 직접 학습과 바이트 같음, LightGBM에 들어간 가중치 = 원래 가중치 × 0.8^n(바이트 같음), 같은 시드 2회 같음, n별 표, "
+                      "라운드 불일치·계수 결측·n과 맞지 않는 계수·recency_hl·다른 가중치 종류는 실패, fit 복귀")
+
+    def N14_bad(m):
+        import cv3_p14 as N14_
+        return N14_.lgb_problems(m, 7, 0.06, 30)
+    record("P17: 학생r 학습 경로·가중치 곱하기·확인·결정성 (LightGBM)", "통과", lgb_path)
+
+    def cb_path():
+        p1, m, feats, _, tab = N.train_one("cb", cfg, F, PR, tr_mask, smp, 7, coef, n_all, total=20)
+        p2 = N.train_one("cb", cfg, F, PR, tr_mask, smp, 7, coef, n_all, total=20)[0]
+        ones = np.where(np.isnan(coef), np.nan, 1.0)
+        p0 = N.train_one("cb", cfg, F, PR, tr_mask, smp, 7, ones, np.where(np.isnan(coef), -1, 0), total=20)[0]
+        b = C3_.train_predict_cb(cfg, F, PR, tr_mask, smp, 7, fit_fn=lambda X, y, w, sd: N13_.cb_fit_m(X, y, w, sd, iterations=20))[0]
+        assert P.fit is real and C3_.CB_PARAMS["iterations"] == 1200 and C3_.CB_PARAMS["learning_rate"] == 0.06, "fit 복귀·기본 설정"
+        assert np.abs(p0 - b).max() <= 1e-6 and N.arr_sha(p1) == N.arr_sha(p2) and np.abs(p1 - b).max() > 1e-6, "계수 1 = 직접 학습, 같은 시드 2회 같음, 계수가 반영됨"
+        bad = C3_.resolved_problems(C3_.model_params(m), {**C3_.CB_RESOLVED, "iterations": 20, "random_seed": 7})
+        assert not bad and m.tree_count_ == 20 and [r["n"] for r in tab] == [0, 1, 2], f"CatBoost 설정 {bad}"
+        return passed("CatBoostr 경로(P3 설정, 반복 수만): 계수 1이면 직접 학습과 같음, 계수가 예측에 반영됨, 같은 시드 2회 같음, 실제 설정 = P3, n별 표, CB_PARAMS 그대로, fit 복귀")
+    record("P17: CatBoostr 학습 경로·가중치·설정 확인·결정성", "통과", cb_path)
+
+    def gate():
+        rows = []
+        for s_, f_, dd in (("S1", "fold2", -0.5), ("S1", "fold3", -0.3), ("S2", "fold2", -0.4), ("S2", "fold3", -0.2)):
+            rows += [{"experiment": f"cv3p13:P13:{s_}:{f_}", "change": "", "val_W": 100e6}, {"experiment": f"cv3p17:P17:{s_}:{f_}", "change": "", "val_W": 100e6 + dd * 1e6}]
+        memo = "… 판정 v2 fold2·3 → 차이 없음(유지), 최종 차이 없음(유지). A -0.350M, 가드 위반 없음. ΔW …"
+        lg = pd.DataFrame(rows + [{"experiment": N.MEMO, "change": memo, "val_W": "NA"}])
+        ok1, t1 = N.gate_from_log(lg, remaining=9)
+        ok2, _ = N.gate_from_log(lg, remaining=5)
+        ok3, _ = N.gate_from_log(lg.assign(change=lg.change.str.replace("가드 위반 없음", "가드 위반 fold2")), remaining=9)
+        ok4, _ = N.gate_from_log(lg[lg.experiment != N.MEMO], remaining=9)
+        assert ok1 and "A -0.350M" in t1 and "P17 − P13" in t1 and not ok2 and not ok3 and not ok4, f"{ok1} {ok2} {ok3} {ok4} {t1}"
+        return passed("A = 로그 4칸 (P17 − P13) 평균 −0.350M: 9회 남음(−0.3M) 충족, 5회 남음(−0.6M) 불충족, 가드 위반·memo 없음이면 불충족")
+    record("P17: 생성 조건 계산", "통과", gate)
+
+    def tools():
+        import make_dg_submission as MD
+        import diag_fx_gap as DF
+        import check_fx_sub as CF
+        assert MD.DG_SRC_BLEND[("cs", "F1", "G2", "P17")]["s_row"] == "cv3p17:P17:{}:fold3", "DG 표"
+        p = DF.PRESETS["P17"]
+        assert p["p17"] and p["cand_tag"] == N.STR_TAG and p["cand_sub"] == "e4csfxgrdcmr5_mirror_dg" and p["base_sub"] == "e4csfxgrdcm5_mirror_dg" \
+            and p["base_log"] == "cv3p13:P13:{}:fold3", "차이 크기 preset"
+        assert CF.PRESETS["P17"] == ("[P17-SUB]", "e4csfxgrdcm5_mirror_dg", 60042.9, True) and CF.REPRO_KEY["P17"][0] == "make_p17_submission", "점검 preset"
+        assert CF.P17_MADE == "e4csfxgrdcmr5_mirror" and CF.P17_DOC_KEYS["D_end"] == N.D_END_WANT["final"], "점검 문서 항목"
+        return passed("make_dg_submission DG 표·diag_fx_gap preset(P17+DG vs P13+DG)·check_fx_sub preset(60,042.9 MWh, D_end 2025-05-31)에 P17 한 줄씩")
+    record("P17: 공통 도구 항목", "통과", tools)
+
+    def fixed():
+        for fname in ("cv3_p17.py", "make_p17_submission.py"):
+            with open(os.path.join(P.ROOT, "src", fname), encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+            bad = [a_ for a_ in args if any(x in a_ for x in ("round", "iter", "ratio", "blend", "seed", "thresh", "fold", "-tag", "base", "name", "cell",
+                                                              "lr", "rate", "weight", "decay", "year", "coef", "half", "end"))]
+            assert not bad, f"{fname}: 설정·비율·기준을 바꾸는 인자 {bad}"
+            mods = []
+            for n in ast.walk(tree):
+                mods += [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                if isinstance(n, ast.Constant) and isinstance(n.value, str) and "smp.csv" in n.value and "train" not in n.value:
+                    mods.append(n.value)
+            assert not [m for m in mods if m.split(".")[0] in ("xgboost", "torch", "http", "urllib", "socket", "requests", "ssl", "site_ratio", "cv3_p15", "cv3_p16")
+                        or "smp.csv" in m], f"{fname}: 금지 import·경로"
+        assert (N.LGB_ROUNDS, N.CB_ITERS, N.LR, N.RATE, N.YEAR_DAYS, N.RATIO_TOL, N.RULE_COMMIT, N.P13_MEAN_M, N.STR_TAG, N.CBR_TAG, N.STM_TAG, N.CBM_TAG,
+                N.DET_CELL, N.DET_SEED) == (1800, 2400, 0.06, 0.8, 365.25, 1e-12, "8bed226", 128.834, "E4csF1G2dsr", "E4csF1G2cbr", "E4csF1G2dsm", "E4csF1G2cbm",
+                                            ("S1", "fold2"), 2024), "고정값"
+        assert N.D_END_WANT == {"fold2": "2023-05-31", "fold3": "2024-05-31", "final": "2025-05-31"}, "D_end 표"
+        for f_, want in (("fold2", "2023-05-31"), ("fold3", "2024-05-31")):
+            assert N.day_before_start(N.fold_of(f_)[1]) == want, f"{f_} 기대 D_end"
+        assert N.day_before_start(N.BEFORE) == "2025-05-31", "제출 경로 기대 D_end"
+        assert N.CELLS == [("S1", "fold2"), ("S2", "fold2"), ("S1", "fold3"), ("S2", "fold3")] and P.N_ROUNDS == 600 and P.LGB_PARAMS["learning_rate"] == 0.06, "칸·기본값"
+        g2 = C3_.g2_cfg_plan()
+        assert g2.get("target") == "cs" and not g2.get("recency_hl") and g2.get("weight", "smpkcap") == "smpkcap", "G2 목표·가중치 종류"
+        with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert all(x in text for x in N.RULE_TEXTS), "CLAUDE.md [P17] 문구"
+        for name in ("pipeline.py", "train_final.py", "cv3.py", "run_all.py", "cv3_seedsets.py", "check_availability.py", "validators.py", "cv3_p3.py", "cv3_p8.py",
+                     "make_p8_submission.py", "make_p3_submission.py", "cv3_p13.py", "make_p13_submission.py", "cv3_p14.py", "make_p14_submission.py", "leakcheck.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                t2 = ast.parse(fh.read())
+            for n in ast.walk(t2):
+                mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                assert not {"cv3_p17", "make_p17_submission"} & {m.split(".")[0] for m in mods}, f"{name}가 P17 모듈을 불러옴"
+        return passed("1800·2400·학습률 0.06·계수 0.8·365.25일·D_end 표(fold2 2023-05-31, fold3 2024-05-31, 제출 2025-05-31)·태그·칸 고정, 규칙을 바꾸는 인자 없음, "
+                      "G2 cfg 목표 cs·smpkcap·recency_hl 없음, CLAUDE.md 문구(제출 사전 승인 포함)와 같음, 공통 경로가 P17 모듈을 불러오지 않음, xgboost·torch·네트워크·평가 SMP 없음")
+    record("P17: 고정값·인자 없음·경로 불변", "통과", fixed)
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -4114,6 +4308,8 @@ def main() -> int:
     p15_tests(train_src)
     print("== P16 학생 정답 섞기 ==", flush=True)
     p16_tests(train_src)
+    print("== P17 최근 연도 가중 ==", flush=True)
+    p17_tests(train_src)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)
