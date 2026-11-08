@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "cv3_p11", "cv3_p12", "cv3_p13", "make_p13_submission", "cv3_p14", "make_p14_submission", "site_ratio", "cv3_p15", "make_p15_submission", "run_all"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "cv3_p11", "cv3_p12", "cv3_p13", "make_p13_submission", "cv3_p14", "make_p14_submission", "site_ratio", "cv3_p15", "make_p15_submission", "cv3_p16", "make_p16_submission", "run_all"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -3877,6 +3877,169 @@ def p15_tests(train_src: dict) -> None:
     record("P15: 고정값·인자 없음·경로 불변", "통과", fixed)
 
 
+def p16_tests(train_src: dict) -> None:
+    import ast, tempfile
+    import cv3_p16 as N
+    import cv3_p3 as C3_
+
+    def mix_fn():
+        rng = np.random.default_rng(16)
+        n = 400
+        d = pd.DataFrame({"site_id": "PV1", "ts": pd.date_range("2024-01-01 01:00", periods=n, freq="h", tz="Asia/Seoul").as_unit("us"),
+                          "y": rng.uniform(0.0, 1.2, n).astype("float32"), "exclude": rng.uniform(size=n) < 0.1})
+        d.loc[d.exclude.to_numpy() & (np.arange(n) % 2 == 0), "y"] = np.float32("nan")      # exclude 행의 결측 실적은 섞지 않으므로 멈추면 안 된다
+        F = {17: d}
+        m = np.arange(n) < 300                                                            # 교사 행 = 앞 300행 (ts < fold 시작)
+        yT = rng.uniform(0.0, 1.2, int(m.sum())).astype("float32")
+        orig = d.y.to_numpy(dtype="float32").copy()
+        y0, y1 = N.set_mix_y(F, m, yT)
+        idx = np.flatnonzero(m)
+        tr = ~d.exclude.to_numpy()[idx]
+        put = idx[tr]
+        want = (0.5 * yT[tr].astype("float64") + 0.5 * orig[put].astype("float64")).astype("float32")
+        assert np.array_equal(y0, orig, equal_nan=True) and np.array_equal(F[17].y.to_numpy(dtype="float32"), y1, equal_nan=True), "반환값·프레임"
+        assert np.array_equal(y1[put], want), "섞은 정답 ≠ float32(0.5·ŷ_T + 0.5·y)"
+        keep = np.ones(n, dtype=bool)
+        keep[put] = False
+        assert np.array_equal(y1[keep], orig[keep], equal_nan=True) and keep[idx[~tr]].all() and keep[~m].all(), "exclude 행·교사 행 밖이 바뀜"
+        assert N.mix_y(np.array([0.2, 1.2, 0.0], dtype="float32"), np.array([0.6, 0.0, 1.0], dtype="float32")).tolist() == \
+            np.array([0.4, 0.6, 0.5], dtype="float32").tolist(), "손 계산 값"
+        F[17]["y"] = y0
+        assert np.array_equal(F[17].y.to_numpy(dtype="float32"), orig, equal_nan=True), "되돌리기"
+        for a_, b_ in ((np.array([0.1], "float32"), np.array([np.nan], "float32")), (np.array([1.3], "float32"), np.array([0.1], "float32")),
+                       (np.array([0.1], "float64"), np.array([0.1], "float32")), (np.array([0.1, 0.2], "float32"), np.array([0.1], "float32"))):
+            try:
+                N.mix_y(a_, b_)
+            except ValueError:
+                continue
+            return "다름", "결측·범위 밖·dtype·길이가 다른 정답을 통과시킴"
+        st = N.mix_stats(np.array([0.2, 0.4], "float32"), np.array([0.6, 0.0], "float32"), np.array([0.4, 0.2], "float32"))
+        assert abs(st["abs_teacher_minus_y"] - 0.4) < 1e-6 and abs(st["yh_minus_y"] - 0.0) < 1e-6 and abs(st["yh_minus_teacher"] - 0.0) < 1e-6, f"정답 통계 {st}"
+        with tempfile.TemporaryDirectory() as td:                                         # 교사 OOF 저장본 y 열 = 학습 프레임 실적 확인
+            sub = d.loc[m, ["site_id", "ts", "y"]].reset_index(drop=True)
+            pth = os.path.join(td, "t.parquet")
+            sub.assign(y_teacher=yT).to_parquet(pth, index=False)
+            assert N.teacher_actual_check(pth, d.loc[m, ["site_id", "ts", "y"]]) == int(m.sum()), "같은 실적"
+            bad = sub.copy()
+            bad.loc[int(np.flatnonzero(~sub.y.isna())[0]), "y"] = np.float32(0.123)
+            bad.to_parquet(pth, index=False)
+            try:
+                N.teacher_actual_check(pth, d.loc[m, ["site_id", "ts", "y"]])
+            except ValueError:
+                pass
+            else:
+                return "다름", "실적이 다른 교사 OOF 저장본을 통과시킴"
+        return passed("교사 행 중 exclude 아닌 행의 y = float32(0.5·ŷ_T + 0.5·y)(float64 계산), exclude 행(결측 포함)·교사 행 밖은 그대로, 반환값 = 원래 y, 되돌리면 같음, "
+                      "손 계산 0.2·0.6 → 0.4, 결측·범위 밖·dtype·길이 다름은 실패, 교사 OOF y 열 대조(다르면 실패)")
+    record("P16: 섞은 정답 = 0.5·ŷ_T + 0.5·y (가짜 프레임)", "통과", mix_fn)
+
+    smp = P.load_smp_train()
+    cfg = {**E4, "target": "cs"}
+    F, gen, start, end = p3_frames(train_src, cfg)
+    ts = F[17].ts
+    tr_mask = (ts < start).to_numpy()
+    sel = ((ts >= start) & (ts <= end)).to_numpy()
+    PR = {r: F[r][sel].reset_index(drop=True) for r in P.ROUNDS}
+    real = P.fit
+
+    def lgb_path():
+        yT = np.random.default_rng(17).uniform(0.0, 1.2, int(tr_mask.sum())).astype("float32")
+        a0 = P.train_predict({**cfg, "n_rounds": 30, "params": {"seed": 7}}, F, PR, tr_mask, smp)
+        y0, y1 = N.set_mix_y(F, tr_mask, yT)
+        try:
+            p1, m, feats, _ = N.train_one({**cfg, "n_rounds": 30}, F, PR, tr_mask, smp, 7, y1, total=30)
+            p2 = N.train_one({**cfg, "n_rounds": 30}, F, PR, tr_mask, smp, 7, y1, total=30)[0]
+            a = P.train_predict({**cfg, "n_rounds": 30, "params": {"seed": 7}}, F, PR, tr_mask, smp)
+            assert P.fit is real, "fit 복귀"
+            assert np.array_equal(p1, a) and N.arr_sha(p1) == N.arr_sha(p2) and not np.array_equal(p1, a0), "학생h 경로 ≠ 직접 학습, 같은 시드 2회 다름, 또는 정답이 반영되지 않음"
+            assert not N14_problems(m), "Booster 설정"
+            for bad_cfg, tot, ye in (({**cfg, "n_rounds": 30}, 40, y1), ({**cfg, "n_rounds": 30}, 30, y0), ({**cfg, "n_rounds": 30, "target": None}, 30, y1)):
+                try:
+                    N.train_one(bad_cfg, F, PR, tr_mask, smp, 7, ye, total=tot)
+                except ValueError:
+                    pass
+                else:
+                    return "다름", "라운드가 다르거나, 넣은 정답이 확인값과 다르거나, 목표가 cs가 아닌 학습을 통과시킴"
+                assert P.fit is real, "예외 뒤 fit 복귀"
+        finally:
+            F[17]["y"] = y0
+        return passed("학생h 경로(시드만 덮어씀, 정답만 섞음) = 직접 학습(바이트 같음), 같은 시드 2회 값 해시 같음, 섞은 정답이 실제로 반영됨(실적 학습과 다름), "
+                      "LightGBM에 들어간 정답 = clip(y_h ÷ cs 분모, 0, 3) 확인(다른 정답을 확인값으로 주면 실패), 라운드 불일치·cs 아님은 실패, fit 복귀")
+
+    def N14_problems(m):
+        import cv3_p14 as N14_
+        return N14_.lgb_problems(m, 7, 0.06, 30)
+    record("P16: 학생h 학습 경로·정답 도달·설정 확인·결정성 (LightGBM)", "통과", lgb_path)
+
+    def gate():
+        rows = []
+        for s_, f_, dd in (("S1", "fold2", -0.5), ("S1", "fold3", -0.3), ("S2", "fold2", -0.4), ("S2", "fold3", -0.2)):
+            rows += [{"experiment": f"cv3p13:P13:{s_}:{f_}", "change": "", "val_W": 100e6}, {"experiment": f"cv3p16:P16:{s_}:{f_}", "change": "", "val_W": 100e6 + dd * 1e6}]
+        memo = "… 판정 v2 fold2·3 → 차이 없음(유지), 최종 차이 없음(유지). A -0.350M, 가드 위반 없음. ΔW …"
+        lg = pd.DataFrame(rows + [{"experiment": N.MEMO, "change": memo, "val_W": "NA"}])
+        ok1, t1 = N.gate_from_log(lg, remaining=9)
+        ok2, _ = N.gate_from_log(lg, remaining=5)
+        ok3, _ = N.gate_from_log(lg.assign(change=lg.change.str.replace("가드 위반 없음", "가드 위반 fold2")), remaining=9)
+        ok4, _ = N.gate_from_log(lg[lg.experiment != N.MEMO], remaining=9)
+        assert ok1 and "A -0.350M" in t1 and "P16 − P13" in t1 and not ok2 and not ok3 and not ok4, f"{ok1} {ok2} {ok3} {ok4} {t1}"
+        return passed("A = 로그 4칸 (P16 − P13) 평균 −0.350M: 9회 남음(−0.3M) 충족, 5회 남음(−0.6M) 불충족, 가드 위반·memo 없음이면 불충족")
+    record("P16: 생성 조건 계산", "통과", gate)
+
+    def tools():
+        import make_dg_submission as MD
+        import diag_fx_gap as DF
+        import check_fx_sub as CF
+        assert MD.DG_SRC_BLEND[("cs", "F1", "G2", "P16")]["s_row"] == "cv3p16:P16:{}:fold3", "DG 표"
+        p = DF.PRESETS["P16"]
+        assert p["p16"] and p["cand_tag"] == N.STH_TAG and p["cand_sub"] == "e4csfxgrdcmh5_mirror_dg" and p["base_sub"] == "e4csfxgrdcm5_mirror_dg" \
+            and p["base_log"] == "cv3p13:P13:{}:fold3", "차이 크기 preset"
+        assert CF.PRESETS["P16"] == ("[P16-SUB]", "e4csfxgrdcm5_mirror_dg", 60042.9, True) and CF.REPRO_KEY["P16"][0] == "make_p16_submission", "점검 preset"
+        assert CF.P16_MADE == "e4csfxgrdcmh5_mirror" and CF.P16_DOC_KEYS["10회차 발전소별 예측 해시"] == N.SITES10_SHA256, "점검 문서 항목"
+        return passed("make_dg_submission DG 표·diag_fx_gap preset(P16+DG vs P13+DG)·check_fx_sub preset(60,042.9 MWh, CatBoostm 재사용 해시)에 P16 한 줄씩")
+    record("P16: 공통 도구 항목", "통과", tools)
+
+    def fixed():
+        for fname in ("cv3_p16.py", "make_p16_submission.py"):
+            with open(os.path.join(P.ROOT, "src", fname), encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+            bad = [a_ for a_ in args if any(x in a_ for x in ("round", "iter", "ratio", "blend", "seed", "thresh", "fold", "-tag", "base", "name", "cell",
+                                                              "lr", "rate", "alpha", "mix", "weight", "teacher"))]
+            assert not bad, f"{fname}: 설정·비율·기준을 바꾸는 인자 {bad}"
+            mods, calls = [], []
+            for n in ast.walk(tree):
+                mods += [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                if isinstance(n, ast.Constant) and isinstance(n.value, str) and "smp.csv" in n.value and "train" not in n.value:
+                    mods.append(n.value)
+                if isinstance(n, ast.Call):
+                    calls.append(n.func.attr if hasattr(n.func, "attr") else getattr(n.func, "id", ""))
+            assert not [m for m in mods if m.split(".")[0] in ("xgboost", "torch", "http", "urllib", "socket", "requests", "ssl", "site_ratio", "cv3_p15") or "smp.csv" in m], \
+                f"{fname}: 금지 import·경로"
+            assert not {"cb_fit_m", "cb_fit_mm", "train_predict_cb", "CatBoostRegressor", "train_two", "run_teacher_oof", "teacher_oof"} & set(calls), \
+                f"{fname}: CatBoost·교사를 다시 학습하는 호출이 있음"
+        assert (N.LGB_ROUNDS, N.LR, N.ALPHA, N.Y_MAX, N.RULE_COMMIT, N.P13_MEAN_M, N.STH_TAG, N.STM_TAG, N.CBM_TAG, N.DET_CELL, N.DET_SEED, N.CBM10_NAME) == \
+               (1800, 0.06, 0.5, 1.2, "ed95188", 128.834, "E4csF1G2dsh", "E4csF1G2dsm", "E4csF1G2cbm", ("S1", "fold2"), 2024, "e4csfxgrdcm5_mirror"), "고정값"
+        assert sorted(N.CBM10_SHA256) == [7, 42, 123, 2024, 31337] and all(len(v) == 64 for v in N.CBM10_SHA256.values()) and len(N.SITES10_SHA256) == 64, "재사용 해시 표"
+        assert N.CELLS == [("S1", "fold2"), ("S2", "fold2"), ("S1", "fold3"), ("S2", "fold3")] and P.N_ROUNDS == 600 and P.LGB_PARAMS["learning_rate"] == 0.06, "칸·기본값"
+        assert C3_.g2_cfg_plan().get("target") == "cs" and P.CS_RATIO_MAX == 3.0, "G2 목표 cs·자르기 3"
+        with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert all(x in text for x in N.RULE_TEXTS), "CLAUDE.md [P16] 문구"
+        with open(os.path.join(P.ROOT, "docs", "PLAN_p16_20261108.md"), encoding="utf-8") as fh:
+            plan = fh.read()
+        assert all(v in plan for v in N.CBM10_SHA256.values()) and N.SITES10_SHA256 in plan, "PLAN 재사용 해시 표"
+        for name in ("pipeline.py", "train_final.py", "cv3.py", "run_all.py", "cv3_seedsets.py", "check_availability.py", "validators.py", "cv3_p3.py", "cv3_p8.py",
+                     "make_p8_submission.py", "make_p3_submission.py", "cv3_p13.py", "make_p13_submission.py", "cv3_p14.py", "make_p14_submission.py", "leakcheck.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                t2 = ast.parse(fh.read())
+            for n in ast.walk(t2):
+                mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                assert not {"cv3_p16", "make_p16_submission"} & {m.split(".")[0] for m in mods}, f"{name}가 P16 모듈을 불러옴"
+        return passed("1800라운드·학습률 0.06·α 0.5·태그·칸 고정, CatBoostm 재사용 해시 5개·10회차 sites 해시가 CLAUDE.md·PLAN과 같음, 규칙을 바꾸는 인자 없음, "
+                      "CatBoost·교사를 다시 학습하는 호출 없음, CLAUDE.md 문구(제출 사전 승인 포함)와 같음, 공통 경로가 P16 모듈을 불러오지 않음, xgboost·torch·네트워크·평가 SMP·site_ratio 없음")
+    record("P16: 고정값·인자 없음·경로 불변", "통과", fixed)
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -3949,6 +4112,8 @@ def main() -> int:
     p14_tests(train_src)
     print("== P15 발전소 통계 열 ==", flush=True)
     p15_tests(train_src)
+    print("== P16 학생 정답 섞기 ==", flush=True)
+    p16_tests(train_src)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)

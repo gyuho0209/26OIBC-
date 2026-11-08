@@ -18,6 +18,8 @@
                                                                   #   REPRODUCE 본문에 site_ratio 정의·블록 규칙·원천 등록·교사 OOF·구성·DG 전 파일 해시, 생성 조건, 시드 메타 10개(164열 해시))
     python src/check_fx_sub.py e4csfxgrdcmm5_mirror_dg --preset P14 # P14 조건 ([P14-SUB], 기준 e4csfxgrdcm5_mirror_dg 60,042.9 MWh, 차이 크기는 P14+DG vs P13+DG,
                                                                   #   REPRODUCE 본문에 학습률·라운드·반복 수·교사 OOF·구성·DG 전 파일 해시, 생성 조건, 시드 메타 10개(모델 설정 확인))
+    python src/check_fx_sub.py e4csfxgrdcmh5_mirror_dg --preset P16 # P16 조건 ([P16-SUB], 기준 e4csfxgrdcm5_mirror_dg 60,042.9 MWh, 차이 크기는 P16+DG vs P13+DG,
+                                                                  #   REPRODUCE 본문에 α·섞은 정답·CatBoostm 재사용 해시·교사 OOF·구성·DG 전 파일 해시, 생성 조건, 학생h 시드 메타 5개·CatBoostm 재사용)
     python src/check_fx_sub.py <폴더 경로> [--preset G1]           # 시험용
 
 조건 (모두 만족해야 제출한다. 하나라도 어긋나면 제출하지 않고 원인을 찾는다):
@@ -51,11 +53,14 @@ PRESETS = {"F1": ("[FX-SUB]", "e4cs5_mirror_dg", 60578.6, False), "G1": ("[GFS-S
            "P2": ("[P2-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True), "P1": ("[P1-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True),
            "P3": ("[P3-SUB]", "e4csfxgr5_mirror_dg", 60133.6, True), "P8": ("[P8-SUB]", "e4csfxgrc5_mirror_dg", 60094.2, True),
            "P13": ("[P13-SUB]", "e4csfxgrdc5_mirror_dg", 60072.5, True), "P14": ("[P14-SUB]", "e4csfxgrdcm5_mirror_dg", 60042.9, True),
-           "P15": ("[P15-SUB]", "e4csfxgrdcm5_mirror_dg", 60042.9, True)}
+           "P15": ("[P15-SUB]", "e4csfxgrdcm5_mirror_dg", 60042.9, True), "P16": ("[P16-SUB]", "e4csfxgrdcm5_mirror_dg", 60042.9, True)}
 REPRO_KEY = {"G2": ("gfs_kt_yeongnam", "권역 열 이름"), "H": ("lowdemand_kt", "저수요일 열 이름"), "G3": ("gfs_tcdc_yeongnam", "권역 전운량 열 이름"), "G4": ("gefs_tcdc_spr", "퍼짐 열 이름"),
              "G5": ("gefs_kt", "평균 일사 비율 열 이름"), "P2": ("make_p2_submission", "P2 절차"), "P1": ("make_p1_submission", "P1 절차"), "P3": ("make_p3_submission", "P3 절차"),
              "P8": ("make_p8_submission", "P8 절차"), "P13": ("make_p13_submission", "P13 절차"), "P14": ("make_p14_submission", "P14 절차"),
-             "P15": ("make_p15_submission", "P15 절차")}     # 7번: HEAD의 REPRODUCE에 있어야 하는 문자열
+             "P15": ("make_p15_submission", "P15 절차"), "P16": ("make_p16_submission", "P16 절차")}     # 7번: HEAD의 REPRODUCE에 있어야 하는 문자열
+P16_MADE = "e4csfxgrdcmh5_mirror"                                 # 7·9·10번 (P16): DG 전 파일
+P16_DOC_KEYS = {"α": "α = 0.5", "섞은 정답": "float32(0.5 × ŷ_T + 0.5 × y)", "CatBoostm 재사용": "test_pred_cbm_e4csfxgrdcm5_mirror",
+                "10회차 발전소별 예측 해시": "E430298622BFB5FA1E7DFEB29B517DE9A4DB9113D73EF807E3F51289D6CBE709"}     # 7번 (P16). CatBoostm 시드 파일 해시 5개는 아래에서 더한다
 P14_MADE = "e4csfxgrdcmm5_mirror"                                 # 7·9번 (P14): DG 전 파일
 P15_MADE = "e4csfxgrdcmt5_mirror"                                 # 7·9번 (P15): DG 전 파일
 P15_DOC_KEYS = {"새 열 이름": "site_ratio", "블록 규칙": "블록 밖", "원천 등록": "train_stat", "164열 해시": "b657efa22d56c0cea1478bda4c589c818b4987390803078da1cce6d424e4a54f"}     # 7번 (P15)
@@ -180,6 +185,15 @@ def main() -> int:
             file_sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest().upper() if os.path.exists(p) else None
             need = {**P15_DOC_KEYS, "교사 OOF 파일 해시": P13_TEACHER_SHA256, "구성 해시": P13_COMP_SHA256,
                     f"{P15_MADE} 해시": file_sha(os.path.join(SUB, P15_MADE, "forecast.csv"))}
+            miss = p3_doc_missing(doc, need)
+            doc = doc.split(P1_APPENDIX)[0]
+            extra_ok = not miss
+            extra_txt = f", 본문에 없는 항목 {miss if miss else '없음'}"
+        elif a.preset == "P16":
+            file_sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest().upper() if os.path.exists(p) else None
+            from cv3_p16 import CBM10_SHA256                          # 이 preset에서만 필요한 import
+            need = {**P16_DOC_KEYS, **{f"CatBoostm 시드 {sd} 해시": v for sd, v in CBM10_SHA256.items()}, "교사 OOF 파일 해시": P13_TEACHER_SHA256,
+                    "구성 해시": P13_COMP_SHA256, f"{P16_MADE} 해시": file_sha(os.path.join(SUB, P16_MADE, "forecast.csv"))}
             miss = p3_doc_missing(doc, need)
             doc = doc.split(P1_APPENDIX)[0]
             extra_ok = not miss
@@ -352,6 +366,41 @@ def main() -> int:
                     ok_st and ok_cb and sr_ok,
                     f"시드 메타 {sum(m is not None for m in metas.values())}/10, 학생t {'통과' if ok_st else '실패'}, CatBoostt {'통과' if ok_cb else '실패'}, "
                     f"site_ratio {'같음' if sr_ok else '다름'}"))
+    if a.preset == "P16":
+        import json
+        import numpy as np
+        from cv3_p16 import gate_from_log as p16_gate, LGB_ROUNDS as LGB_ROUNDS16, ALPHA, CBM10_SHA256, CBM10_NAME, SITES10_SHA256     # 이 preset에서만 필요한 무거운 import
+        from cv3_p3 import FEATS_SHA
+        gate_ok, gate_txt = p16_gate(pd.read_csv(os.path.join(ROOT, "outputs", "experiment_log.csv")))
+        res.append(("8) [P16-SUB]·[SUB-1106] 생성 조건 (가드 위반 없음 + A ≤ 남은 횟수별 기준)", gate_ok, gate_txt))
+        file_sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest().upper() if os.path.exists(p) else None
+        tp = P13_TEACHER[:-len(".parquet")] + ".json"
+        tm = json.load(open(tp, encoding="utf-8")) if os.path.exists(tp) else {}
+        made = os.path.join(SUB, P16_MADE)
+        have = all(os.path.exists(os.path.join(made, f"{k}.csv")) for k in ("forecast", "composition"))
+        t_ok = file_sha(P13_TEACHER) == P13_TEACHER_SHA256 and tm.get("y_teacher_sha") == P13_TEACHER_Y_SHA and tm.get("seed") == 7
+        c_ok = file_sha(files["composition"]) == P13_COMP_SHA256
+        dg_same = have and (pd.read_csv(files["composition"]).equals(pd.read_csv(os.path.join(made, "composition.csv")))
+                            and pd.read_csv(files["forecast"], dtype={"ts": str})[["group", "ts"]].equals(pd.read_csv(os.path.join(made, "forecast.csv"), dtype={"ts": str})[["group", "ts"]]))
+        res.append(("9) 교사 OOF 해시 2개·구성 해시 일치, DG 전·뒤 구성과 (group, ts) 행 같음", t_ok and c_ok and dg_same,
+                    f"교사 OOF {'일치' if t_ok else '다름'}, 구성 {'일치' if c_ok else '다름'}, DG 전 파일 {'있음' if have else '없음'}, DG 전·뒤 {'같음' if dg_same else '다름'}"))
+        proc = os.path.join(ROOT, "data", "processed")
+        metas = {}
+        for sd in P8_SEEDS:
+            mp = os.path.join(proc, f"test_pred_dsh_{P16_MADE}_seed{sd}.json")
+            metas[sd] = json.load(open(mp, encoding="utf-8")) if os.path.exists(mp) else None
+        mix = {m.get("mix_y_sha") for m in metas.values() if m is not None}
+        ok_st = (all(m is not None and m.get("feats_sha") == FEATS_SHA and m.get("n_feats") == 163 and m.get("availability_ok") is True
+                     and m.get("settings_ok") is True and m.get("label_ok") is True and m.get("n_rounds") == LGB_ROUNDS16 and m.get("alpha") == ALPHA
+                     and m.get("teacher_y_sha") == P13_TEACHER_Y_SHA for m in metas.values()) and len(mix) == 1 and None not in mix)
+        cb_ok = all(file_sha(os.path.join(proc, f"test_pred_cbm_{CBM10_NAME}_seed{sd}.parquet")) == CBM10_SHA256[sd] for sd in P8_SEEDS)
+        s10, s16 = os.path.join(proc, f"test_pred_sites_{CBM10_NAME}.parquet"), os.path.join(proc, f"test_pred_sites_{P16_MADE}.parquet")
+        cb_same = (file_sha(s10) == SITES10_SHA256 and os.path.exists(s16)
+                   and np.array_equal(pd.read_parquet(s10).kwh_cb.to_numpy(dtype="float64"), pd.read_parquet(s16).kwh_cb.to_numpy(dtype="float64")))
+        res.append(("10) 학생h 시드 5개: 피처 해시 = G2, 가용성 통과, 정답 도달·모델 설정 확인 통과, 라운드·α·교사 OOF, 섞은 정답 해시 같음 | CatBoostm 10회차 시드 5개 재사용(파일 해시, 중앙값 = 10회차 kwh_cb)",
+                    ok_st and cb_ok and cb_same,
+                    f"시드 메타 {sum(m is not None for m in metas.values())}/5, 학생h {'통과' if ok_st else '실패'}, CatBoostm 파일 해시 {'일치' if cb_ok else '다름'}, "
+                    f"CatBoostm 몫 {'= 10회차' if cb_same else '≠ 10회차'}"))
     if a.preset == "P1":
         from cv3_p1 import gate_from_log, MODELS                # 이 preset에서만 필요한 무거운 import
         gate_ok, gate_txt = gate_from_log(pd.read_csv(os.path.join(ROOT, "outputs", "experiment_log.csv")))
