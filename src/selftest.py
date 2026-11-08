@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "cv3_p11", "cv3_p12", "cv3_p13", "make_p13_submission", "cv3_p14", "make_p14_submission", "run_all"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "cv3_p11", "cv3_p12", "cv3_p13", "make_p13_submission", "cv3_p14", "make_p14_submission", "site_ratio", "cv3_p15", "make_p15_submission", "run_all"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -3638,6 +3638,245 @@ def p14_tests(train_src: dict) -> None:
     record("P14: 고정값·인자 없음·경로 불변", "통과", fixed)
 
 
+def p15_tests(train_src: dict) -> None:
+    import ast
+    import site_ratio as SR
+    import cv3_p15 as N
+    import cv3_p13 as N13_
+    import cv3_p3 as C3_
+    import cv3_p8 as Q8_
+
+    def sr_frame():
+        """발전소 A~E(C는 학습 구간 행 없음), 대상일 2024-01-01 ~ 2024-04-30, ts 10·11·12시. 학습 구간 = 2024-03-16 01:00 앞(검증 행 3월은 학습 구간과 같은 월)."""
+        rng = np.random.default_rng(11)
+        days = pd.date_range("2024-01-01", "2024-04-30", freq="D")
+        rows = []
+        for sid in ("A", "B", "C", "D", "E"):
+            for d0 in days:
+                for h in (10, 11, 12):
+                    rows.append((sid, pd.Timestamp(d0, tz="Asia/Seoul") + pd.Timedelta(hours=h)))
+        d = pd.DataFrame(rows, columns=["site_id", "ts"])
+        d["ts"] = d.ts.dt.as_unit("us")
+        d["y"] = rng.uniform(0.0, 1.0, len(d))
+        d["ghi_cs"] = rng.uniform(100.0, 900.0, len(d))
+        d["exclude"] = rng.uniform(size=len(d)) < 0.05
+        before = pd.Timestamp("2024-03-16 01:00", tz="Asia/Seoul")
+        d = d[~((d.site_id == "C") & (d.ts < before))].reset_index(drop=True)        # C: 학습 구간 행 없음 → 빈 칸
+        a12 = (d.site_id == "A") & (d.ts.dt.hour == 12) & (d.ts.dt.month == 2)       # A·12시·2월: 행 6개만 → 행 수 미달
+        d = d[~a12 | (d.ts.dt.day <= 6)].reset_index(drop=True)
+        d.loc[(d.ts.dt.hour == 11) & (d.ts.dt.month == 3), "y"] = 0.0                # 11시·3월: 전체 비율 0 → 결측 칸
+        h10 = d.ts.dt.hour == 10
+        d.loc[h10 & (d.site_id == "B"), "y"] *= 9.0                                  # B·10시: 비율이 3을 넘어 3으로 잘림
+        d.loc[h10 & d.site_id.isin(["A", "D", "E"]), "y"] *= 0.05
+        d["y"] = d.y.clip(0, 1.2)
+        return d, before
+
+    def manual(d, use, sid, h, mon):
+        x = d[use]
+        c = x[(x.site_id == sid) & (x.ts.dt.hour == h) & (pd.DatetimeIndex(SR.target_days(x.ts)).month == mon)]
+        g = x[(x.ts.dt.hour == h) & (pd.DatetimeIndex(SR.target_days(x.ts)).month == mon)]
+        den = np.maximum(c.ghi_cs / 1000, 0.05)
+        gden = np.maximum(g.ghi_cs / 1000, 0.05)
+        if len(c) < 10 or gden.sum() <= 0 or g.y.sum() <= 0:
+            return 1.0
+        return float(np.clip((c.y.sum() / den.sum()) / (g.y.sum() / gden.sum()), 0.0, 3.0))
+
+    def stat_fn():
+        d, before = sr_frame()
+        sites = ["A", "B", "C", "D", "E"]
+        early = (d.ts < before).to_numpy()
+        tr = ~d.exclude.to_numpy()
+        days = SR.target_days(d.ts)
+        bounds = Q8_.block_bounds(days[early], tr[early])
+        cell = SR.cell_index(d.site_id, d.ts, sites)
+        v, rep = SR.fold_values(cell, d.y.to_numpy(), P.cs_denom(d), early & tr, early, days, bounds, len(sites))
+        block = rep["block"]
+        assert len(bounds) == 3 and set(np.unique(block[early])) == {0, 1, 2, 3} and (block[~early] == -1).all(), "블록 번호"
+        rng = np.random.default_rng(5)
+        checked = 0
+        for i in rng.choice(np.flatnonzero(early), 60, replace=False).tolist() + rng.choice(np.flatnonzero(~early), 40, replace=False).tolist():
+            r = d.iloc[i]
+            use = (early & tr & (block != block[i])) if early[i] else (early & tr)
+            want = manual(d, use, r.site_id, r.ts.hour, int(pd.DatetimeIndex(SR.target_days(d.ts.iloc[[i]])).month[0]))
+            assert abs(v[i] - want) <= 1e-9, f"행 {i} 블록 {block[i]}: {v[i]} ≠ 손 계산 {want}"
+            checked += 1
+        late = ~early
+        mon = pd.DatetimeIndex(days).month.to_numpy()
+        assert (v[late & (d.site_id == "C").to_numpy()] == 1.0).all(), "학습 이력 없는 발전소(빈 칸) ≠ 1.0"
+        assert (v[late & (mon == 4)] == 1.0).all(), "학습 구간에 없는 월(빈 칸) ≠ 1.0"
+        a12 = (d.site_id == "A").to_numpy() & (d.ts.dt.hour == 12).to_numpy() & (mon == 2)
+        h11m3 = (d.ts.dt.hour == 11).to_numpy() & (mon == 3)
+        b10 = late & (d.site_id == "B").to_numpy() & (d.ts.dt.hour == 10).to_numpy() & (mon == 3)
+        assert (v[a12] == 1.0).all(), "행 수 미달 칸 ≠ 1.0"
+        assert (v[h11m3] == 1.0).all(), "전체 비율 0 칸 ≠ 1.0"
+        assert b10.any() and (v[b10] == 3.0).all() and v.max() <= 3.0 and v.min() >= 0.0, "3으로 자르기"
+        assert ((v > 0) & (v < 3) & (v != 1.0)).sum() > 100, "채우지 않은 보통 칸이 너무 적음 (시험 자료 설계 오류)"
+        assert rep["full"]["under"] >= 1 and rep["full"]["empty"] > 0 and rep["full"]["hm_bad_nonempty"] >= 1, f"칸 보고 {rep['full']}"
+        y2 = d.y.to_numpy().copy()
+        y2[~tr] = 1.2                                     # exclude 행 값을 바꿔도 결과가 같아야 한다
+        v2, _ = SR.fold_values(cell, y2, P.cs_denom(d), early & tr, early, days, bounds, len(sites))
+        assert np.array_equal(v, v2), "exclude 행이 통계에 들어감"
+        y3 = d.y.to_numpy().copy()
+        bb = int(block[early].max())                      # 마지막 블록(3월 학습 행이 있음)
+        inb = early & (block == bb)
+        y3[inb] = 0.0                                     # 블록 bb 행의 실적을 바꾸면 블록 bb 행 값은 그대로, 같은 칸의 다른 블록·검증 행은 바뀜
+        v3, _ = SR.fold_values(cell, y3, P.cs_denom(d), early & tr, early, days, bounds, len(sites))
+        cells_b = np.unique(cell[early & tr & (block == bb)])
+        other = early & (block != bb) & np.isin(cell, cells_b)
+        late3 = late & (mon == 3)
+        assert np.array_equal(v[inb], v3[inb]), "블록 밖 계산이 아님 (자기 블록 실적이 값에 들어감)"
+        assert other.any() and not np.array_equal(v[other], v3[other]) and not np.array_equal(v[late3], v3[late3]), "다른 블록·검증 행이 블록 bb 실적을 쓰지 않음"
+        ve, rep_e = SR.eval_values(cell[late], cell, d.y.to_numpy(), P.cs_denom(d), early & tr, len(sites))
+        assert np.array_equal(ve, v[late]) and rep_e["eval_rows"] == int(late.sum()), "평가 구간 값 = 학습 구간 전체 통계"
+        bad = d.y.to_numpy().copy()
+        bad[np.flatnonzero(early & tr)[0]] = np.nan
+        try:
+            SR.fold_values(cell, bad, P.cs_denom(d), early & tr, early, days, bounds, len(sites))
+        except ValueError:
+            pass
+        else:
+            return "다름", "통계 행 NaN 이용률을 통과시킴"
+        try:
+            SR.cell_index(pd.Series(["Z"]), d.ts.iloc[:1].reset_index(drop=True), sites)
+        except ValueError:
+            pass
+        else:
+            return "다름", "목록에 없는 발전소를 통과시킴"
+        ov = SR.overlap(rep, v, early & tr, d.assign(lat=1.0 + d.index % 3, lon=2.0 + d.index % 5, cap=100.0 + d.index % 7), len(sites))
+        assert 0.0 <= ov["one_share_all"] <= 1.0 and set(ov["corr"]) == {"lat", "lon", "cap"}, "겹침 점검"
+        return passed(f"블록 b 행 = 블록 b 밖 통계 행만으로 손 계산한 값, 검증 행 = 학습 구간 전체 통계(손 계산 {checked}행 1e-9 이내), "
+                      "빈 칸·행 수 미달(6행)·전체 비율 0 → 1.0, 3으로 자르기, exclude 행 제외, 자기 블록 실적 무관, 평가 값 = 전체 통계, NaN·모르는 발전소는 실패")
+    record("P15: site_ratio 블록 밖 계산·채움·자르기", "통과", stat_fn)
+
+    def leak():
+        g2 = C3_.g2_cfg_plan()
+        cfg_t = N.sr_cfg(g2)
+        ft = N.check_feats_t(cfg_t, g2)
+        assert ft[-1] == SR.COL and len(ft) == 164 and C3_.feats_sha(ft) == N.FEATS_SHA_T, "164열"
+        kinds = P.kind_map_for(cfg_t)
+        assert not LC.kind_problems([SR.COL], kinds) and LC.kinds_of(kinds[SR.COL]) == ("train_stat",), "종류 등록"
+        TR = {"src": train_src}
+        P.check_no_leak(ft, cfg_t, TR, None, where="selftest P15")
+        N.leak_negative(ft, cfg_t, TR, None)                       # actual_energy로 등록하면 실패해야 통과
+        for bad in ({**cfg_t, "extra_src": {**cfg_t["extra_src"], SR.COL: 0}},):
+            try:
+                P.check_no_leak(ft, bad, TR, None, where="selftest P15 늦은 원천")
+            except AssertionError:
+                pass
+            else:
+                return "다름", "원천 시각 대상일 0시(> 전일 17:00)를 통과시킴"
+        try:
+            N.check_feats_t({**cfg_t, "extra": list(cfg_t["extra"])[:-1] + ["x", SR.COL]}, g2)
+        except ValueError:
+            pass
+        else:
+            return "다름", "열 순서가 다른 cfg를 통과시킴"
+        return passed("site_ratio 원천 시각 PAST·종류 train_stat 누출 검사 통과, actual_energy·원천 시각 늦음은 실패, 164열 해시 = 규칙 값, 다른 열 구성은 실패")
+    record("P15: 누출·종류 등록·164열 해시", "통과", leak)
+
+    smp = P.load_smp_train()
+    cfg = {**E4, "target": "cs", "extra": [SR.COL], "extra_src": {SR.COL: SR.SRC}, "extra_kind": {SR.COL: SR.KIND}}
+    F, gen, start, end = p3_frames(train_src, cfg)
+    ts = F[17].ts
+    tr_mask = (ts < start).to_numpy()
+    sel = ((ts >= start) & (ts <= end)).to_numpy()
+    PR = {r: F[r][sel].reset_index(drop=True) for r in P.ROUNDS}
+    real = P.fit
+
+    def lgb_path():
+        p1, m, feats, _, imp = N.train_one("lgb", {**cfg, "n_rounds": 30}, F, PR, tr_mask, smp, 7, total=30)
+        p2 = N.train_one("lgb", {**cfg, "n_rounds": 30}, F, PR, tr_mask, smp, 7, total=30)[0]
+        a = P.train_predict({**cfg, "n_rounds": 30, "params": {"seed": 7}}, F, PR, tr_mask, smp)
+        assert P.fit is real, "fit 복귀"
+        assert feats[-1] == SR.COL and np.array_equal(p1, a) and N.arr_sha(p1) == N.arr_sha(p2), "학생t 경로 ≠ 직접 학습, 또는 같은 시드 2회가 다름"
+        assert 0.0 <= imp["share"] <= 1.0 and 1 <= imp["rank"] <= imp["n"] == len(feats), f"중요도 {imp}"
+        for bad_cfg, tot in (({**cfg, "n_rounds": 30}, 40), ({**cfg, "n_rounds": 30, "extra": []}, 30)):
+            try:
+                N.train_one("lgb", bad_cfg, F, PR, tr_mask, smp, 7, total=tot)
+            except ValueError:
+                pass
+            else:
+                return "다름", "라운드가 다르거나 끝 열이 site_ratio가 아닌 학습을 통과시킴"
+            assert P.fit is real, "예외 뒤 fit 복귀"
+        return passed("학생t 경로(시드만 덮어씀) = 직접 학습(바이트 같음), 같은 시드 2회 값 해시 같음, 끝 열 site_ratio, 중요도 비중·순위, 라운드 불일치·끝 열 없음은 실패, fit 복귀")
+    record("P15: 학생t 학습 경로·설정 확인·결정성 (LightGBM)", "통과", lgb_path)
+
+    def cb_path():
+        p1, m, feats, _, imp = N.train_one("cb", cfg, F, PR, tr_mask, smp, 7, total=20)
+        p2 = N.train_one("cb", cfg, F, PR, tr_mask, smp, 7, total=20)[0]
+        b = C3_.train_predict_cb(cfg, F, PR, tr_mask, smp, 7, fit_fn=lambda X, y, w, sd: N13_.cb_fit_m(X, y, w, sd, iterations=20))[0]
+        assert P.fit is real and C3_.CB_PARAMS["iterations"] == 1200 and C3_.CB_PARAMS["learning_rate"] == 0.06, "fit 복귀·기본 설정"
+        assert feats[-1] == SR.COL and np.abs(p1 - b).max() <= 1e-6 and N.arr_sha(p1) == N.arr_sha(p2), "CatBoostt 경로 ≠ 직접 학습, 또는 같은 시드 2회가 다름"
+        bad = C3_.resolved_problems(C3_.model_params(m), {**C3_.CB_RESOLVED, "iterations": 20, "random_seed": 7})
+        assert not bad and m.tree_count_ == 20 and 0.0 <= imp["share"] <= 1.0, f"CatBoost 설정 {bad}"
+        return passed("CatBoostt 경로(P3 설정, 반복 수만) = 직접 학습, 같은 시드 2회 값 해시 같음, 실제 설정 = P3, 끝 열 site_ratio, CB_PARAMS 그대로, fit 복귀")
+    record("P15: CatBoostt 학습 경로·설정 확인·결정성", "통과", cb_path)
+
+    def gate():
+        rows = []
+        for s_, f_, dd in (("S1", "fold2", -0.5), ("S1", "fold3", -0.3), ("S2", "fold2", -0.4), ("S2", "fold3", -0.2)):
+            rows += [{"experiment": f"cv3p13:P13:{s_}:{f_}", "change": "", "val_W": 100e6}, {"experiment": f"cv3p15:P15:{s_}:{f_}", "change": "", "val_W": 100e6 + dd * 1e6}]
+        memo = "… 판정 v2 fold2·3 → 차이 없음(유지), 최종 차이 없음(유지). A -0.350M, 가드 위반 없음. ΔW …"
+        lg = pd.DataFrame(rows + [{"experiment": N.MEMO, "change": memo, "val_W": "NA"}])
+        ok1, t1 = N.gate_from_log(lg, remaining=10)
+        ok2, _ = N.gate_from_log(lg, remaining=5)
+        ok3, _ = N.gate_from_log(lg.assign(change=lg.change.str.replace("가드 위반 없음", "가드 위반 fold2")), remaining=10)
+        ok4, _ = N.gate_from_log(lg[lg.experiment != N.MEMO], remaining=10)
+        assert ok1 and "A -0.350M" in t1 and "P15 − P13" in t1 and not ok2 and not ok3 and not ok4, f"{ok1} {ok2} {ok3} {ok4} {t1}"
+        return passed("A = 로그 4칸 (P15 − P13) 평균 −0.350M: 10회 남음(−0.3M) 충족, 5회 남음(−0.6M) 불충족, 가드 위반·memo 없음이면 불충족")
+    record("P15: 생성 조건 계산", "통과", gate)
+
+    def tools():
+        import make_dg_submission as MD
+        import diag_fx_gap as DF
+        import check_fx_sub as CF
+        assert MD.DG_SRC_BLEND[("cs", "F1", "G2", "P15")]["s_row"] == "cv3p15:P15:{}:fold3", "DG 표"
+        p = DF.PRESETS["P15"]
+        assert p["p15"] and p["cand_sub"] == "e4csfxgrdcmt5_mirror_dg" and p["base_sub"] == "e4csfxgrdcm5_mirror_dg" and p["base_log"] == "cv3p13:P13:{}:fold3", "차이 크기 preset"
+        assert CF.PRESETS["P15"] == ("[P15-SUB]", "e4csfxgrdcm5_mirror_dg", 60042.9, True) and CF.REPRO_KEY["P15"][0] == "make_p15_submission", "점검 preset"
+        assert CF.P15_DOC_KEYS["164열 해시"] == N.FEATS_SHA_T and CF.P15_MADE == "e4csfxgrdcmt5_mirror", "점검 문서 항목"
+        return passed("make_dg_submission DG 표·diag_fx_gap preset(P15+DG vs P13+DG)·check_fx_sub preset(60,042.9 MWh, 164열 해시)에 P15 한 줄씩")
+    record("P15: 공통 도구 항목", "통과", tools)
+
+    def fixed():
+        for fname in ("cv3_p15.py", "make_p15_submission.py", "site_ratio.py"):
+            with open(os.path.join(P.ROOT, "src", fname), encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+            bad = [a_ for a_ in args if any(x in a_ for x in ("round", "iter", "ratio", "blend", "seed", "thresh", "fold", "-tag", "base", "name", "cell",
+                                                              "lr", "rate", "block", "min", "clip", "fill", "month", "hour"))]
+            assert not bad, f"{fname}: 설정·비율·기준을 바꾸는 인자 {bad}"
+            mods = []
+            for n in ast.walk(tree):
+                mods += [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                if isinstance(n, ast.Constant) and isinstance(n.value, str) and "smp.csv" in n.value and "train" not in n.value:
+                    mods.append(n.value)
+            assert not [m for m in mods if m.split(".")[0] in ("xgboost", "torch", "http", "urllib", "socket", "requests", "ssl") or "smp.csv" in m], f"{fname}: 금지 import·경로"
+            if fname == "site_ratio.py":
+                io_ = [n.func.attr if hasattr(n.func, "attr") else getattr(n.func, "id", "") for n in ast.walk(tree) if isinstance(n, ast.Call)]
+                assert not [x for x in io_ if x in ("open", "read_parquet", "read_csv", "to_parquet", "to_csv")], "site_ratio.py가 파일을 읽거나 씀"
+                assert sorted(m.split(".")[0] for m in mods) == sorted(["__future__", "hashlib", "numpy", "pandas", "leakcheck"]), f"site_ratio.py import {mods}"
+        g2 = P.feats_for(C3_.g2_cfg_plan())
+        assert (N.LGB_ROUNDS, N.CB_ITERS, N.LR, N.N_T, N.RULE_COMMIT, N.P13_MEAN_M, N.STT_TAG, N.CBT_TAG, N.STM_TAG, N.CBM_TAG, N.DET_CELL, N.DET_SEED) == \
+               (1800, 2400, 0.06, 164, "ac2aa6e", 128.834, "E4csF1G2dst", "E4csF1G2cbt", "E4csF1G2dsm", "E4csF1G2cbm", ("S1", "fold2"), 2024), "고정값"
+        assert N.FEATS_SHA_T == C3_.feats_sha(g2 + [SR.COL]) == "b657efa22d56c0cea1478bda4c589c818b4987390803078da1cce6d424e4a54f", "164열 해시"
+        assert (SR.COL, SR.MIN_ROWS, SR.LO, SR.HI, SR.FILL, SR.N_HM, SR.SRC, SR.KIND) == ("site_ratio", 10, 0.0, 3.0, 1.0, 288, LC.PAST, ("train_stat",)), "site_ratio 고정값"
+        assert N.CELLS == [("S1", "fold2"), ("S2", "fold2"), ("S1", "fold3"), ("S2", "fold3")] and P.N_ROUNDS == 600 and P.LGB_PARAMS["learning_rate"] == 0.06, "칸·기본값"
+        with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert all(x in text for x in N.RULE_TEXTS), "CLAUDE.md [P15] 문구"
+        for name in ("pipeline.py", "train_final.py", "cv3.py", "run_all.py", "cv3_seedsets.py", "check_availability.py", "validators.py", "cv3_p3.py", "cv3_p8.py",
+                     "make_p8_submission.py", "make_p3_submission.py", "cv3_p12.py", "cv3_p13.py", "make_p13_submission.py", "cv3_p14.py", "make_p14_submission.py", "leakcheck.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                t2 = ast.parse(fh.read())
+            for n in ast.walk(t2):
+                mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                assert not {"cv3_p15", "make_p15_submission", "site_ratio"} & {m.split(".")[0] for m in mods}, f"{name}가 P15 모듈을 불러옴"
+        return passed("1800·2400·학습률 0.06·164열 해시·site_ratio 규칙값(10행·0~3·1.0·PAST·train_stat)·태그·칸 고정, 규칙을 바꾸는 인자 없음, CLAUDE.md 문구(제출 사전 승인 포함)와 같음, "
+                      "site_ratio.py는 파일 입출력 없음, 공통 경로가 P15 모듈을 불러오지 않음, xgboost·torch·네트워크·평가 SMP 없음")
+    record("P15: 고정값·인자 없음·경로 불변", "통과", fixed)
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -3708,6 +3947,8 @@ def main() -> int:
     p13_tests(train_src)
     print("== P14 학습률 ==", flush=True)
     p14_tests(train_src)
+    print("== P15 발전소 통계 열 ==", flush=True)
+    p15_tests(train_src)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)

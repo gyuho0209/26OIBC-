@@ -26,6 +26,7 @@
       "gfs": "G2"에 "blend": "P8"도 있으면 cv3p8 행 (make_p8_submission이 만든 결합 파일). s·t̄ 확인은 F1과 같다. [P8-SUB] 생성 조건은 make_p8_submission·check_fx_sub가 확인한다.
       "gfs": "G2"에 "blend": "P13"도 있으면 cv3p13 행 (make_p13_submission이 만든 결합 파일). s·t̄ 확인은 F1과 같다. [P13-SUB] 생성 조건은 make_p13_submission·check_fx_sub가 확인한다.
       "gfs": "G2"에 "blend": "P14"도 있으면 cv3p14 행 (make_p14_submission이 만든 결합 파일). s·t̄ 확인은 F1과 같다. [P14-SUB] 생성 조건은 make_p14_submission·check_fx_sub가 확인한다.
+      "gfs": "G2"에 "blend": "P15"도 있으면 cv3p15 행 (make_p15_submission이 만든 결합 파일). s·t̄ 확인은 F1과 같다. [P15-SUB] 생성 조건은 make_p15_submission·check_fx_sub가 확인한다.
 """
 from __future__ import annotations
 import argparse, csv, datetime, hashlib, json, os, subprocess, sys
@@ -79,7 +80,9 @@ DG_SRC_BLEND = {("cs", "F1", "G2", "P2"): {"label": "cs+F1+G2 묶음 결합", "t
                 ("cs", "F1", "G2", "P13"): {"label": "학습량 학생m + CatBoostm 결합", "tier": "P13+DG (판정 v2, fold2·3, P8+DG 대비, 판정은 experiment_log memo:학습량 P13 판정, [SUB-1106] 생성 조건 충족 시에만 생성)",
                                             "s_log": "cv3p13", "s_row": "cv3p13:P13:{}:fold3", "check_dg": True},
                 ("cs", "F1", "G2", "P14"): {"label": "학습률 절반 학생mm + CatBoostmm 결합", "tier": "P14+DG (판정 v2, fold2·3, P13+DG 대비, 판정은 experiment_log memo:학습률 P14 판정, [SUB-1106] 생성 조건 충족 시에만 생성)",
-                                            "s_log": "cv3p14", "s_row": "cv3p14:P14:{}:fold3", "check_dg": True}}
+                                            "s_log": "cv3p14", "s_row": "cv3p14:P14:{}:fold3", "check_dg": True},
+                ("cs", "F1", "G2", "P15"): {"label": "발전소 통계 열 학생t + CatBoostt 결합", "tier": "P15+DG (판정 v2, fold2·3, P13+DG 대비, 판정은 experiment_log memo:발전소 통계 P15 판정, [SUB-1106] 생성 조건 충족 시에만 생성)",
+                                            "s_log": "cv3p15", "s_row": "cv3p15:P15:{}:fold3", "check_dg": True}}
 DG_CHECK_TOL = 1e-6                                   # kWh. 기존 cs+DG 파일을 다시 만들었을 때 허용하는 최대 절대 차이
 
 
