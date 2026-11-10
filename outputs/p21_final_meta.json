@@ -1,0 +1,43 @@
+{
+ "rule_commit": "402795d",
+ "kinds": [
+  "eve",
+  "morn"
+ ],
+ "train_end": "2025-06-01 00:00:00+09:00",
+ "kind": {
+  "eve": {
+   "stat_rows": 183137,
+   "cells": 31,
+   "cond_rows": 92345,
+   "cond_nonzero_pred": 0,
+   "target_rows": 92345,
+   "changed_rows": 92345,
+   "no_stat_rows": 0,
+   "no_stat_share": 0.0,
+   "kwh_added": 29385.77424791031
+  },
+  "morn": {
+   "stat_rows": 80334,
+   "cells": 43,
+   "cond_rows": 39834,
+   "cond_nonzero_pred": 0,
+   "target_rows": 39834,
+   "changed_rows": 39834,
+   "no_stat_rows": 0,
+   "no_stat_share": 0.0,
+   "kwh_added": 19819.937921063283
+  }
+ },
+ "changed_rows": 132179,
+ "kwh_added": 49205.712168973594,
+ "bundle_rows_changed": 1340,
+ "max_abs_diff_site_sum_kwh": 3.637978807091713e-12,
+ "sites10_sha": "E430298622BFB5FA1E7DFEB29B517DE9A4DB9113D73EF807E3F51289D6CBE709",
+ "f10_sha": "277A03E716A3CC663C9E5736FE9FA23F991D3689256B73B6A97003AFC843801B",
+ "comp_sha": "CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE",
+ "gen_sha": "A2C334A5D2DD0983BE78C7AC138E25A013CF70FD9D027515953129EA79964E95",
+ "stats_csv_sha": "A74900C52D67FB1DD5201E9BF2F2B1D8E5AEE09A5629A9DAE3BFC8429662F5FC",
+ "sites_out_sha": "D6C94DC832E0636F59D8A5A218B2DAAC07E485780159DCC2DD9DF0D7968E4B32",
+ "forecast_sha": "6D4A2E04812309E2CC24695E3A9D63D5DD1BFE4D12D9107C4371A7725082AC8F"
+}
