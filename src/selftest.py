@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "cv3_p11", "cv3_p12", "cv3_p13", "make_p13_submission", "cv3_p14", "make_p14_submission", "site_ratio", "cv3_p15", "make_p15_submission", "cv3_p16", "make_p16_submission", "cv3_p17", "make_p17_submission", "run_all"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "cv3_p11", "cv3_p12", "cv3_p13", "make_p13_submission", "cv3_p14", "make_p14_submission", "site_ratio", "cv3_p15", "make_p15_submission", "cv3_p16", "make_p16_submission", "cv3_p17", "make_p17_submission", "cv3_p20", "run_all"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -4366,6 +4366,168 @@ def p19_tests(train_src: dict) -> None:
     record("P19: 고정값·인자 없음·경로 불변", "통과", fixed)
 
 
+def p20_tests(train_src: dict) -> None:
+    import ast
+    import cv3_p20 as N
+    import cv3_p13 as N13_
+    import cv3_p3 as C3_
+    import gefs_features as GF_
+    from gfs_grib import GEFS_LATE_RUNS
+    from cv3_p2 import dg_apply
+
+    def gate_blend():
+        sp = N.screen_pass
+        assert sp(-300_001.0, 300_000.0) and not sp(-300_000.0, 0.0) and not sp(-299_999.0, -1e6), "평균 문턱 (< −0.3M, 경계 불통과)"
+        assert sp(-2e6, 300_000.0) and not sp(-2e6, 300_001.0), "fold2 문턱 (≤ +0.3M, 경계 통과)"
+        rng = np.random.default_rng(20)
+        S, C = rng.uniform(0, 100, 40), rng.uniform(0, 100, 40)
+        t = rng.uniform(2.0, 5.0, 40)
+        a1 = dg_apply(C3_.blend(S, C), -0.005, t, 4.0)
+        a2 = C3_.blend(dg_apply(S, -0.005, t, 4.0), dg_apply(C, -0.005, t, 4.0))
+        assert np.allclose(C3_.blend(S, C), 0.5 * S + 0.5 * C, rtol=0, atol=1e-12) and np.abs(a1 - a2).max() < 1e-9 and C3_.BLEND_WEIGHT == 0.5, "50:50 결합·DG 순서"
+        return passed("평균 −300,001원·fold2 +300,000원 통과, 평균 −300,000원 이상·fold2 +300,001원 불통과, 0.5 × 학생g + 0.5 × CatBoostg = cv3_p3.blend, 결합 뒤 DG = DG 뒤 결합")
+    record("P20: 문턱·50:50 결합", "통과", gate_blend)
+
+    def leak():
+        g2 = C3_.g2_cfg_plan()
+        cfg_t = N.g_cfg(g2)
+        ft = N.check_feats_t(cfg_t, g2)
+        assert ft[-1] == N.COL == "gefs_kt" and len(ft) == 164 and C3_.feats_sha(ft) == N.FEATS_SHA_T, "164열"
+        kinds = P.kind_map_for(cfg_t)
+        assert not LC.kind_problems([N.COL], kinds) and LC.kinds_of(kinds[N.COL]) == ("external_gefs", "solar_calc"), "종류 등록"
+        assert cfg_t["extra_src"][N.COL] == -478, "원천 시각"
+        TR = {"src": train_src}
+        P.check_no_leak(ft, cfg_t, TR, None, where="selftest P20")
+        N.leak_negative(ft, cfg_t, TR, None)                       # 원천 시각 −419분이면 실패해야 통과
+        try:
+            P.check_no_leak(ft, {**cfg_t, "extra_kind": {**cfg_t["extra_kind"], N.COL: ("actual_energy",)}}, TR, None, where="selftest P20 금지 종류")
+        except AssertionError:
+            pass
+        else:
+            return "다름", "gefs_kt를 actual_energy로 등록한 cfg를 통과시킴"
+        for bad in ({**cfg_t, "extra": list(cfg_t["extra"])[:-1] + ["x", N.COL]}, g2):
+            try:
+                N.check_feats_t(bad, g2)
+            except ValueError:
+                pass
+            else:
+                return "다름", "열 구성이 다른 cfg를 통과시킴"
+        try:
+            N.g_cfg(cfg_t)
+        except ValueError:
+            pass
+        else:
+            return "다름", "gefs_kt를 두 번 붙임"
+        return passed("gefs_kt 원천 시각 −478·종류 external_gefs·solar_calc 누출 검사 통과, 원천 −419·actual_energy는 실패, 164열 해시 = 규칙 값([G5] 164열과 같은 구성), 다른 열 구성·중복은 실패")
+    record("P20: 누출·종류 등록·164열 해시", "통과", leak)
+
+    def nan_design():
+        late_days = [pd.Timestamp(d) + pd.Timedelta(days=1) for d in sorted(GEFS_LATE_RUNS)]
+        normal = pd.Timestamp("2024-05-10")
+        ts = pd.DatetimeIndex([d.tz_localize("Asia/Seoul") + pd.Timedelta(hours=h) for d in late_days + [normal] for h in range(1, 25)]).as_unit("us")
+        nan = GF_.expected_nan(ts)
+        day, h, _ = GF_.time_index(ts)
+        in_h = (h >= 6) & (h <= 20)
+        is_late = np.asarray(day.isin(pd.DatetimeIndex(late_days)))
+        assert nan[~in_h].all(), "ts 6~20 밖이 NaN이 아님"
+        assert nan[is_late & in_h].all(), "늦은 실행 대상일 ts 6~20이 NaN이 아님"
+        assert not nan[~is_late & in_h].any(), "보통 날 ts 6~20이 NaN"
+        ev = [f"{d:%Y-%m-%d}" for d in late_days if pd.Timestamp("2025-06-01") <= d <= pd.Timestamp("2026-05-31")]
+        assert ev == ["2025-06-29", "2025-12-19", "2025-12-20", "2026-01-26"], f"평가 구간 늦은 실행 대상일 {ev}"
+        assert tuple(f"{d:%Y-%m-%d}" for d in sorted(GEFS_LATE_RUNS)) == N.LATE_RUNS, "늦은 실행 10일 = 규칙"
+        assert (GF_.G5_MANIFEST_SHA256, GF_.G5_SRC_MIN, GF_.N_RUNS_G5) == (N.GEFS_MANIFEST, -478, 1882), "[G5] 고정값"
+        return passed(f"expected_nan: ts 6~20 밖·늦은 실행 10일 대상일은 NaN, 보통 날 ts 6~20은 값, 평가 구간 늦은 실행 대상일 {ev}, manifest·원천 시각·실행 수 = [G5]")
+    record("P20: gefs_kt 결측 위치 설계·[G5] 고정값", "통과", nan_design)
+
+    smp = P.load_smp_train()
+    cfg = {**E4, "target": "cs", "extra": [N.COL], "extra_src": {N.COL: GF_.G5_SRC_MIN}, "extra_kind": dict(GF_.G5_KINDS)}
+    F, gen, start, end = p3_frames(train_src, cfg)
+    ts = F[17].ts
+    tr_mask = (ts < start).to_numpy()
+    sel = ((ts >= start) & (ts <= end)).to_numpy()
+    PR = {r: F[r][sel].reset_index(drop=True) for r in P.ROUNDS}
+    real = P.fit
+
+    def lgb_path():
+        p1, m, feats, _, imp = N.train_one("lgb", {**cfg, "n_rounds": 30}, F, PR, tr_mask, smp, 7, total=30)
+        p2 = N.train_one("lgb", {**cfg, "n_rounds": 30}, F, PR, tr_mask, smp, 7, total=30)[0]
+        a = P.train_predict({**cfg, "n_rounds": 30, "params": {"seed": 7}}, F, PR, tr_mask, smp)
+        assert P.fit is real, "fit 복귀"
+        assert feats[-1] == N.COL and np.array_equal(p1, a) and N.arr_sha(p1) == N.arr_sha(p2), "학생g 경로 ≠ 직접 학습, 또는 같은 시드 2회가 다름"
+        assert 0.0 <= imp["share"] <= 1.0 and 1 <= imp["rank"] <= imp["n"] == len(feats), f"중요도 {imp}"
+        for bad_cfg, tot in (({**cfg, "n_rounds": 30}, 40), ({**cfg, "n_rounds": 30, "extra": []}, 30)):
+            try:
+                N.train_one("lgb", bad_cfg, F, PR, tr_mask, smp, 7, total=tot)
+            except ValueError:
+                pass
+            else:
+                return "다름", "라운드가 다르거나 끝 열이 gefs_kt가 아닌 학습을 통과시킴"
+            assert P.fit is real, "예외 뒤 fit 복귀"
+        return passed("학생g 경로(시드만 덮어씀) = 직접 학습(바이트 같음), 같은 시드 2회 값 해시 같음, 끝 열 gefs_kt, 중요도 비중·순위, 라운드 불일치·끝 열 없음은 실패, fit 복귀")
+    record("P20: 학생g 학습 경로·설정 확인·결정성 (LightGBM)", "통과", lgb_path)
+
+    def cb_path():
+        p1, m, feats, _, imp = N.train_one("cb", cfg, F, PR, tr_mask, smp, 7, total=20)
+        p2 = N.train_one("cb", cfg, F, PR, tr_mask, smp, 7, total=20)[0]
+        b = C3_.train_predict_cb(cfg, F, PR, tr_mask, smp, 7, fit_fn=lambda X, y, w, sd: N13_.cb_fit_m(X, y, w, sd, iterations=20))[0]
+        assert P.fit is real and C3_.CB_PARAMS["iterations"] == 1200 and C3_.CB_PARAMS["learning_rate"] == 0.06, "fit 복귀·기본 설정"
+        assert feats[-1] == N.COL and np.abs(p1 - b).max() <= 1e-6 and N.arr_sha(p1) == N.arr_sha(p2), "CatBoostg 경로 ≠ 직접 학습, 또는 같은 시드 2회가 다름"
+        bad = C3_.resolved_problems(C3_.model_params(m), {**C3_.CB_RESOLVED, "iterations": 20, "random_seed": 7})
+        assert not bad and m.tree_count_ == 20 and 0.0 <= imp["share"] <= 1.0, f"CatBoost 설정 {bad}"
+        return passed("CatBoostg 경로(P3 설정, 반복 수만) = 직접 학습, 같은 시드 2회 값 해시 같음, 실제 설정 = P3, 끝 열 gefs_kt, CB_PARAMS 그대로, fit 복귀")
+    record("P20: CatBoostg 학습 경로·설정 확인·결정성", "통과", cb_path)
+
+    def gate():
+        rows = []
+        for s_, f_, dd in (("S1", "fold2", -0.5), ("S1", "fold3", -0.3), ("S2", "fold2", -0.4), ("S2", "fold3", -0.2)):
+            rows += [{"experiment": f"cv3p13:P13:{s_}:{f_}", "change": "", "val_W": 100e6}, {"experiment": f"cv3p20:P20:{s_}:{f_}", "change": "", "val_W": 100e6 + dd * 1e6}]
+        memo = "… 판정 v2 fold2·3 → 차이 없음(유지), 최종 차이 없음(유지). A -0.350M, 가드 위반 없음. ΔW …"
+        lg = pd.DataFrame(rows + [{"experiment": N.MEMO, "change": memo, "val_W": "NA"}])
+        ok1, t1 = N.gate_from_log(lg, remaining=9)
+        ok2, _ = N.gate_from_log(lg, remaining=5)
+        ok3, _ = N.gate_from_log(lg.assign(change=lg.change.str.replace("가드 위반 없음", "가드 위반 fold2")), remaining=9)
+        ok4, _ = N.gate_from_log(lg[lg.experiment != N.MEMO], remaining=9)
+        assert ok1 and "A -0.350M" in t1 and "P20 − P13" in t1 and not ok2 and not ok3 and not ok4, f"{ok1} {ok2} {ok3} {ok4} {t1}"
+        return passed("A = 로그 4칸 (P20 − P13) 평균 −0.350M: 9회 남음(−0.3M) 충족, 5회 남음(−0.6M) 불충족, 가드 위반·memo 없음이면 불충족")
+    record("P20: 생성 조건 계산", "통과", gate)
+
+    def fixed():
+        with open(os.path.join(P.ROOT, "src", "cv3_p20.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+        bad = [a_ for a_ in args if any(x in a_ for x in ("round", "iter", "ratio", "blend", "seed", "thresh", "fold", "-tag", "base", "name", "cell",
+                                                          "lr", "rate", "col", "src", "min", "clip", "late", "hour"))]
+        assert not bad, f"cv3_p20.py: 설정·비율·기준을 바꾸는 인자 {bad}"
+        mods = []
+        for n in ast.walk(tree):
+            mods += [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and "smp.csv" in n.value and "train" not in n.value:
+                mods.append(n.value)
+        assert not [m for m in mods if m.split(".")[0] in ("xgboost", "torch", "http", "urllib", "socket", "requests", "ssl") or "smp.csv" in m], "cv3_p20.py: 금지 import·경로"
+        g2 = P.feats_for(C3_.g2_cfg_plan())
+        assert (N.LGB_ROUNDS, N.CB_ITERS, N.LR, N.N_T, N.RULE_COMMIT, N.P13_MEAN_M, N.STG_TAG, N.CBG_TAG, N.STM_TAG, N.CBM_TAG, N.DET_CELL, N.DET_SEED,
+                N.SCREEN_MEAN_THR, N.SCREEN_F2_MAX, N.SCREEN_CELLS, N.STAGE2_CELLS) == \
+               (1800, 2400, 0.06, 164, "25898a1", 128.834, "E4csF1G2dsg", "E4csF1G2cbg", "E4csF1G2dsm", "E4csF1G2cbm", ("S1", "fold2"), 2024,
+                -300_000.0, 300_000.0, [("S1", "fold2"), ("S1", "fold3")], [("S2", "fold2"), ("S2", "fold3")]), "고정값"
+        assert N.FEATS_SHA_T == C3_.feats_sha(g2 + ["gefs_kt"]) == "a5874ceddcc2cc64d99210d6d1a22b5a7a812637be07771f26b877933343fcd2", "164열 해시"
+        assert N.G5_RULE_M == {("S1", "fold2"): 0.175, ("S1", "fold3"): -1.454, ("S2", "fold2"): -0.978, ("S2", "fold3"): -1.665}, "G5 칸별 참고값"
+        assert P.N_ROUNDS == 600 and P.LGB_PARAMS["learning_rate"] == 0.06, "기본값"
+        with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert all(x in text for x in N.RULE_TEXTS), "CLAUDE.md [P20] 문구"
+        assert N.STAGE2_TEXT in N.rule_block(text, N.RULE_KEY2, "[P20-SUB]") and N.SUB_APPROVAL in N.rule_block(text, "[P20-SUB]", "[P20-LB]"), "사전 승인 문구 위치"
+        for name in ("pipeline.py", "train_final.py", "cv3.py", "run_all.py", "cv3_seedsets.py", "check_availability.py", "validators.py", "cv3_p3.py", "cv3_p8.py",
+                     "cv3_p13.py", "make_p13_submission.py", "cv3_p14.py", "cv3_g5.py", "gefs_features.py", "fetch_gefs_avg.py", "leakcheck.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                t2 = ast.parse(fh.read())
+            for n in ast.walk(t2):
+                mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                assert not {"cv3_p20", "make_p20_submission"} & {m.split(".")[0] for m in mods}, f"{name}가 P20 모듈을 불러옴"
+        return passed("1800·2400·학습률 0.06·164열 해시·태그·기준 P13(128.834M)·문턱 −0.3M·+0.3M·1단계·2단계 칸·결정성 칸 고정, 바꾸는 인자 없음, "
+                      "CLAUDE.md 문구(2단계·제출 사전 승인 포함)와 같음, 공통 경로·[G5] 모듈이 P20 모듈을 불러오지 않음, xgboost·torch·네트워크·평가 SMP 없음")
+    record("P20: 고정값·인자 없음·경로 불변", "통과", fixed)
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -4444,6 +4606,8 @@ def main() -> int:
     p17_tests(train_src)
     print("== P19 신경망 학생 ==", flush=True)
     p19_tests(train_src)
+    print("== P20 P13 + gefs_kt ==", flush=True)
+    p20_tests(train_src)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)
