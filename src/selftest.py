@@ -4234,6 +4234,138 @@ def p17_tests(train_src: dict) -> None:
     record("P17: 고정값·인자 없음·경로 불변", "통과", fixed)
 
 
+# ---------------------------------------------------------------- [P19] 신경망 학생 (합성 값, 대회 데이터 학습 없음)
+def p19_tests(train_src: dict) -> None:
+    import ast, importlib.util
+    import cv3_p19 as N
+    import cv3_p11 as N11
+    import cv3_p16 as N16
+    from cv3_p2 import dg_apply
+    smp = P.load_smp_train()
+    has_torch = importlib.util.find_spec("torch") is not None
+    skip = lambda: passed("torch 없음, 건너뜀 (제출 경로 환경, requirements.txt 밖). 실험 사전 확인은 torch 검사에서 멈춘다")
+
+    def gate_blend():
+        sp = N.screen_pass
+        assert sp(-500_001.0, 300_000.0) and not sp(-500_000.0, 0.0) and not sp(-499_999.0, -1e6), "평균 문턱 (< −0.5M, 경계 불통과)"
+        assert sp(-2e6, 300_000.0) and not sp(-2e6, 300_001.0), "fold2 문턱 (≤ +0.3M, 경계 통과)"
+        rng = np.random.default_rng(19)
+        S, C, Nn = (rng.uniform(0, 100, 40) for _ in range(3))
+        t = rng.uniform(2.0, 5.0, 40)
+        a1 = dg_apply(N11.blend3(S, C, Nn), -0.005, t, 4.0)
+        a2 = N11.blend3(*(dg_apply(v, -0.005, t, 4.0) for v in (S, C, Nn)))
+        assert np.allclose(N11.blend3(S, C, Nn), (S + C + Nn) / 3.0, rtol=0, atol=1e-12) and np.abs(a1 - a2).max() < 1e-9, "1/3 결합·DG 순서"
+        return passed("평균 −500,001원·fold2 +300,000원 통과, 평균 −500,000원 이상·fold2 +300,001원 불통과, (학생m + CatBoostm + N′) ÷ 3 = cv3_p11.blend3, 평균 뒤 DG = DG 뒤 평균")
+    record("P19: 문턱·1/3 결합", "통과", gate_blend)
+
+    def swap():
+        ts = pd.Series(pd.date_range("2024-01-01 01:00", periods=48, freq="h", tz="Asia/Seoul").as_unit("us"))
+        start = ts.iloc[30]
+        ex = np.zeros(48, bool)
+        ex[[3, 7, 40]] = True
+        y = np.linspace(0.0, 1.0, 48).astype("float32")
+        F = {17: pd.DataFrame({"ts": ts, "y": y, "exclude": ex})}
+        m = (ts < start).to_numpy()
+        yT = np.full(int(m.sum()), 0.25, dtype="float32")
+        y0, y1, tr = N.swap_label(F, m, yT, start)
+        assert np.array_equal(y0, y) and np.array_equal(F[17].y.to_numpy(), y1) and tr.sum() == 28, "교체 행 수"
+        assert np.all(y1[tr] == 0.25) and np.array_equal(y1[~tr], y[~tr]) and y1[3] == y[3] and y1[40] == y[40], "exclude 행·학습 구간 밖은 그대로"
+        F[17]["y"] = y0
+        for bad_m, bad_y, why in ((m, np.r_[yT[:-1], np.nan].astype("float32"), "NaN"), (m, np.full(len(yT), 1.3, dtype="float32"), "범위 밖"),
+                                  (m, yT[:-1], "길이"), (np.r_[m[:-1], True], np.full(int(m.sum()) + 1, 0.25, dtype="float32"), "교사 행 ≠ 학습 행")):
+            try:
+                N.swap_label(F, bad_m, bad_y, start)
+            except ValueError:
+                assert np.array_equal(F[17].y.to_numpy(), y), f"{why}: 실패 뒤 y가 원래 값이 아님"
+                continue
+            return "다름", f"{why}인 정답을 통과시킴"
+        return passed("교사 행 중 exclude 아닌 행만 ŷ_T(cv3_p8.set_student_y), exclude·학습 구간 밖 행은 그대로, NaN·범위 밖·길이 다름·교사 행 ≠ 학습 행이면 멈추고 y를 되돌림")
+    record("P19: 정답 교체·되돌리기 (가짜 프레임)", "통과", swap)
+
+    def path_eq():
+        cfg = {**E4, "target": "cs", "n_rounds": 5}
+        F, _, _, _ = p3_frames(train_src, cfg, n=24 * 130)
+        ts = F[17].ts
+        start, end = ts.iloc[24 * 110], ts.iloc[24 * 130 - 1]
+        tr_mask = (ts < start).to_numpy()
+        sel = ((ts >= start) & (ts <= end)).to_numpy()
+        PR = {r: F[r][sel].reset_index(drop=True) for r in P.ROUNDS}
+        real = P.fit
+        el = N11.expect_last_of(start)
+        p11, _, _, i11 = N11.train_predict_nn(cfg, F, PR, tr_mask, smp, 7, el, max_epochs=2)
+        p0, m0, feats, i0 = N.train_predict_nt(cfg, F, PR, tr_mask, smp, 7, el, F[17].y.to_numpy(dtype="float32"), max_epochs=2)
+        assert P.fit is real and p0.tobytes() == np.asarray(p11, dtype="float64").tobytes() and i0["E_star"] == i11["E_star"], "정답이 같으면 P11 경로와 예측 바이트가 같아야 함"
+        assert i0["label_rows"] == int(tr_mask.sum()) and isinstance(m0, N11.NNModel), "정답 도달 행 수"
+        m = tr_mask.copy()
+        yT = np.clip(F[17].y.to_numpy(dtype="float32")[m] * 0.8 + 0.05, 0.0, 1.2).astype("float32")
+        y0, y1, _ = N.swap_label(F, m, yT, start)
+        try:
+            pT, _, _, _ = N.train_predict_nt(cfg, F, PR, tr_mask, smp, 7, el, y1, max_epochs=2)
+            assert P.fit is real and pT.tobytes() != p0.tobytes(), "정답을 바꿨는데 예측이 같음"
+            try:
+                N.train_predict_nt(cfg, F, PR, tr_mask, smp, 7, el, y0, max_epochs=2)
+            except ValueError as e:
+                assert "학습 정답" in str(e), str(e)
+            else:
+                return "다름", "기대 정답과 다른 정답이 들어갔는데 통과시킴"
+            assert P.fit is real, "예외 뒤 fit이 복귀하지 않음"
+        finally:
+            F[17]["y"] = y0
+        return passed(f"정답이 같으면 cv3_p11.train_predict_nn과 예측 바이트·E* 같음(같은 신경망 경로), 교사 정답이면 예측이 바뀜, "
+                      "들어간 정답 ≠ clip(ŷ_T ÷ cs 분모, 0, 3)이면 멈춤, 학습·예외 뒤 pipeline.fit 복귀")
+    record("P19: 신경망 경로 = P11, 정답 도달 확인", "통과", path_eq if has_torch else skip)
+
+    def meta_keys():
+        now = N.now_meta({"teacher_y_sha": "a", "teacher_seed": 2024, "label_sha": "b"})
+        assert now["nn"] == {k: list(v) if isinstance(v, tuple) else v for k, v in N11.NN.items()} and now["torch"] == N11.TORCH_VER and now["label"] == "teacher_oof", "설정 메타"
+        info = {"seed": 7, **{k: 1 for k in N11.SEED_INFO_KEYS}, "label_ok": True, "rep": False}
+        assert not set(info) & set(now), "학습 정보 키와 설정 키가 겹침"
+        assert {k: N.make_seed_meta(now, info)[k] for k in now} == now, "저장 메타의 설정 값"
+        try:
+            N.make_seed_meta(now, {**info, "torch": "덮어쓰는 값"})
+        except AssertionError:
+            return passed("설정 메타 = P11 신경망 설정(nn·torch 2.15.0) + 정답 교사 OOF·교사 해시·정답 해시, 학습 정보 키가 설정 키를 덮어쓰면 멈춤")
+        return "다름", "설정 키를 덮어쓰는 메타를 통과시킴"
+    record("P19: 시드 메타 키", "통과", meta_keys)
+
+    def fixed():
+        with open(os.path.join(P.ROOT, "src", "cv3_p19.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+        bad = [a_ for a_ in args if any(x in a_ for x in ("epoch", "lr", "batch", "hidden", "drop", "weight", "ratio", "blend", "seed", "thresh", "fold", "-tag",
+                                                          "sub", "base", "hold", "thread", "label", "teacher", "alpha"))]
+        assert not bad, f"설정·정답·비율·기준을 바꾸는 인자 {bad}"
+        assert (N.NN_FIXED == N11.NN, N.TAG, N.STM_TAG, N.CBM_TAG, N.NN_TAG, N.RULE_COMMIT, N.P13_MEAN_M, N.SCREEN_MEAN_THR, N.SCREEN_F2_MAX,
+                N.SCREEN_CELLS, N.STAGE2_CELLS, N.DET_CELL, N.DET_SEED) == \
+               (True, "E4csF1G2nt", "E4csF1G2dsm", "E4csF1G2cbm", "E4csF1G2nn", "758fc8a", 128.834, -500_000.0, 300_000.0,
+                [("S1", "fold2"), ("S1", "fold3")], [("S2", "fold2"), ("S2", "fold3")], ("S1", "fold3"), 2024), "고정값"
+        assert N.NN_FIXED == {"hidden": (256, 256, 128), "dropout": 0.1, "lr": 1e-3, "weight_decay": 1e-4, "batch": 2048, "max_epochs": 60, "patience": 6,
+                              "clip_z": 10.0, "std_floor": 1e-12, "holdout_days": 61, "threads": 8, "interop": 1}, "신경망 설정 = [P11-SCREEN]"
+        assert sorted(N.DSM10_SHA256) == [7, 42, 123, 2024, 31337] and all(len(v) == 64 for v in N.DSM10_SHA256.values()), "학생m 10회차 해시"
+        with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert all(x in text for x in N.RULE_TEXTS + tuple(N16.CBM10_SHA256.values())), "CLAUDE.md [P19] 문구"
+        top = [x.name for n in tree.body if isinstance(n, ast.Import) for x in n.names] + [n.module or "" for n in tree.body if isinstance(n, ast.ImportFrom)]
+        assert "torch" not in [m.split(".")[0] for m in top], "torch를 모듈 맨 위에서 불러옴 (함수 안에서만)"
+        bad = []
+        for n in ast.walk(tree):
+            mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+            bad += [m for m in mods if m.split(".")[0] in ("catboost", "xgboost", "torch", "http", "urllib", "socket", "requests", "ssl")]
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and "smp.csv" in n.value:
+                bad.append(n.value)
+        assert not bad, f"금지 import·경로 {bad}"
+        for name in ("pipeline.py", "train_final.py", "cv3.py", "run_all.py", "cv3_seedsets.py", "check_availability.py", "validators.py", "cv3_p8.py",
+                     "cv3_p11.py", "cv3_p13.py", "cv3_p14.py", "cv3_p16.py", "make_p13_submission.py", "make_p16_submission.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                t2 = ast.parse(fh.read())
+            for n in ast.walk(t2):
+                mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                assert "cv3_p19" not in [m.split(".")[0] for m in mods], f"{name}가 cv3_p19를 불러옴"
+        return passed("신경망 설정 = cv3_p11.NN([P11-SCREEN]), 태그 E4csF1G2nt, 기준 P13(128.834M), 문턱 −0.5M·+0.3M, 1단계·2단계 칸, 결정성 칸, 학생m 해시 5개, "
+                      "바꾸는 인자 없음, CLAUDE.md 문구(사전 승인 포함)와 같음, torch는 cv3_p11 함수 안에서만, 공통 경로가 cv3_p19를 불러오지 않음, catboost·네트워크·평가 SMP 없음")
+    record("P19: 고정값·인자 없음·경로 불변", "통과", fixed)
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -4310,6 +4442,8 @@ def main() -> int:
     p16_tests(train_src)
     print("== P17 최근 연도 가중 ==", flush=True)
     p17_tests(train_src)
+    print("== P19 신경망 학생 ==", flush=True)
+    p19_tests(train_src)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)
