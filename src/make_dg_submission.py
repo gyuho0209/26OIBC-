@@ -88,7 +88,9 @@ DG_SRC_BLEND = {("cs", "F1", "G2", "P2"): {"label": "cs+F1+G2 묶음 결합", "t
                 ("cs", "F1", "G2", "P16"): {"label": "섞은 정답 학생h + CatBoostm 결합", "tier": "P16+DG (판정 v2, fold2·3, P13+DG 대비, 판정은 experiment_log memo:학생 정답 섞기 P16 판정, [SUB-1106] 생성 조건 충족 시에만 생성)",
                                             "s_log": "cv3p16", "s_row": "cv3p16:P16:{}:fold3", "check_dg": True},
                 ("cs", "F1", "G2", "P17"): {"label": "최근 연도 가중 학생r + CatBoostr 결합", "tier": "P17+DG (판정 v2, fold2·3, P13+DG 대비, 판정은 experiment_log memo:최근 연도 가중 P17 판정, [SUB-1106] 생성 조건 충족 시에만 생성)",
-                                            "s_log": "cv3p17", "s_row": "cv3p17:P17:{}:fold3", "check_dg": True}}
+                                            "s_log": "cv3p17", "s_row": "cv3p17:P17:{}:fold3", "check_dg": True},
+                ("cs", "F1", "G2", "P21"): {"label": "P13 + 황혼 행 채우기(학습 구간 고정 통계)", "tier": "P21+DG (판정 v2, fold2·3, P13+DG 대비, 판정은 experiment_log memo:황혼 행 P21 판정, [P21-SUB] 생성 조건 충족 시에만 생성)",
+                                            "s_log": "cv3p21", "s_row": "cv3p21:P21:{}:fold3", "check_dg": True}}
 DG_CHECK_TOL = 1e-6                                   # kWh. 기존 cs+DG 파일을 다시 만들었을 때 허용하는 최대 절대 차이
 
 

@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "cv3_p11", "cv3_p12", "cv3_p13", "make_p13_submission", "cv3_p14", "make_p14_submission", "site_ratio", "cv3_p15", "make_p15_submission", "cv3_p16", "make_p16_submission", "cv3_p17", "make_p17_submission", "cv3_p20", "run_all"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "cv3_p11", "cv3_p12", "cv3_p13", "make_p13_submission", "cv3_p14", "make_p14_submission", "site_ratio", "cv3_p15", "make_p15_submission", "cv3_p16", "make_p16_submission", "cv3_p17", "make_p17_submission", "cv3_p20", "cv3_p21", "make_p21_submission", "run_all"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -4528,6 +4528,111 @@ def p20_tests(train_src: dict) -> None:
     record("P20: 고정값·인자 없음·경로 불변", "통과", fixed)
 
 
+def p21_tests() -> None:
+    import ast
+    import cv3_p21 as N
+    import make_p21_submission as MK
+    import features as FT_
+
+    def geom():
+        e0 = np.array([-0.1, 0.0, 0.1, -0.1, -4.9, -5.0, 0.0, -1.0, -2.5])
+        e1 = np.array([3.0, 0.1, 5.0, -0.2, -6.0, -6.0, -1.0, 0.0, 4.9])
+        eve, morn = N.cond("eve", e0, e1), N.cond("morn", e0, e1)
+        assert eve.tolist() == [True, True, False, False, False, False, False, False, True], f"저녁 조건 {eve.tolist()}"
+        assert morn.tolist() == [False, False, False, True, True, False, True, False, False], f"아침 조건 {morn.tolist()}"
+        assert not (eve & morn).any(), "저녁·아침 겹침"
+        assert N.cell_bin("eve", e0, np.array([0.1, 4.99, 5.0, 12.3, 0, 0, 0, 0, 9.9])).tolist()[:4] == [0, 0, 1, 2], "저녁 5° 구간"
+        assert N.cell_bin("morn", np.array([-4.9, -0.5, 0.0, -1.0]), np.zeros(4)).tolist() == [-5, -1, 0, -1], "아침 1° 구간"
+        ll = pd.DataFrame({"lat": [36.0], "lon": [127.5]}, index=["X"])
+        ts = pd.Series(pd.date_range("2024-06-15 14:00", periods=10, freq="h", tz="Asia/Seoul"))
+        a = N.elev(ts, ["X"] * 10, ll, 1)
+        b = FT_.solar(pd.DatetimeIndex(ts) - pd.Timedelta(hours=1), np.full(10, 36.0), np.full(10, 127.5))[0].astype("float64")
+        assert np.array_equal(a, b), "elev = features.solar(ts − 1시간)"
+        return passed("저녁 = 고도(ts) ≤ 0 ∧ 고도(ts−1h) > 0, 아침 = −5° < 고도(ts) ≤ 0 ∧ 상승(−5° 정확히 제외), 겹침 없음, 저녁 floor(e1 ÷ 5)·아침 floor(e0 ÷ 1), elev = features.solar")
+    record("P21: 고도 조건·칸", "통과", geom)
+
+    def stats_():
+        assert N.wmedian(np.array([3.0, 1.0, 2.0]), np.ones(3)) == 2.0 and N.wmedian(np.array([1.0, 2.0]), np.ones(2)) == 1.0, "가중 중앙값(절반 이상이 처음 되는 값)"
+        assert N.wmedian(np.array([1.0, 2.0, 3.0]), np.array([1.0, 1.0, 5.0])) == 3.0, "가중치"
+        ll = pd.DataFrame({"lat": [36.0, 36.0], "lon": [127.5, 127.5]}, index=["A", "B"])
+        ts = pd.date_range("2024-06-10 00:00", "2024-06-20 23:00", freq="h", tz="Asia/Seoul").as_unit("us").append(
+            pd.date_range("2024-12-10 00:00", "2024-12-20 23:00", freq="h", tz="Asia/Seoul").as_unit("us"))
+        gen = pd.DataFrame({"site_id": np.repeat(["A", "B"], len(ts)), "ts": np.tile(ts, 2), "energy": 5.0})
+        gen["ts"] = pd.to_datetime(gen.ts).dt.as_unit("us")
+        end = pd.Timestamp("2024-12-20 00:00", tz="Asia/Seoul")
+        rows = N.stat_rows(gen, end, "eve", ll)
+        assert len(rows) > 0 and rows.ts.dt.hour.isin(range(15, 23)).all() and (rows.ts < end).all(), "저녁 통계 행"
+        assert set(rows.m.unique()) == {6, 12} and (rows.b >= 0).all(), "칸"
+        cap = pd.Series({"A": 100.0, "B": 50.0})
+        smp = pd.Series(100.0, index=pd.DatetimeIndex(rows.ts.unique()))
+        smp.iloc[0] = np.nan
+        st, tab = N.stat_table(rows, smp, cap)
+        assert set(st) == {(int(m), int(b)) for m, b in zip(rows.m, rows.b)} and all(abs(v - 0.05) < 1e-12 or abs(v - 0.1) < 1e-12 for v in st.values()), f"값 {st}"
+        assert int(tab.n_rows.sum()) == len(rows) - int((rows.ts == smp.index[0]).sum()), "가중치 NaN 행 제외"
+        st2, _ = N.stat_table(N.stat_rows(gen.assign(energy=500.0), end, "eve", ll), smp, cap)
+        assert all(v == 1.2 for v in st2.values()), "이용률 1.2로 자름"
+        rm = N.stat_rows(gen, end, "morn", ll)
+        assert len(rm) > 0 and rm.ts.dt.hour.isin(range(3, 11)).all() and (rm.b <= 0).all() and (rm.b >= -5).all(), "아침 통계 행"
+        return passed("가중 중앙값 = 진단 Q wmedian, 통계 행은 ts < 끝·고도 조건·저녁 ts 시 15~22·아침 3~10, 칸 (월, 구간), 가중치 NaN 행 제외, 이용률 0~1.2")
+    record("P21: 가중 중앙값·통계 표", "통과", stats_)
+
+    def add_():
+        rng = np.random.default_rng(21)
+        n, nb = 400, 30
+        site = np.where(rng.random(n) < 0.3, 0.0, rng.uniform(0, 50, n))
+        pos = rng.integers(0, nb, n)
+        B = np.bincount(pos, weights=site, minlength=nb)
+        ok = (site == 0) & (rng.random(n) < 0.7)
+        val = np.where(ok, rng.uniform(0, 3, n), 0.0)
+        new = site.copy()
+        new[ok] = val[ok]
+        add = N.fill_add(nb, pos, val, ok)
+        assert np.abs((B + add) - np.bincount(pos, weights=new, minlength=nb)).max() < 1e-9, "B′ = 바꾼 뒤 묶음 합"
+        assert np.array_equal((B + add)[add == 0], B[add == 0]), "바꾼 행 없는 묶음은 그대로"
+        assert N.lookup({(6, 0): 0.1}, np.array([6]), np.array([0])).tolist() == [0.1] and np.isnan(N.lookup({(6, 0): 0.1}, np.array([6]), np.array([1]))).all(), "칸 없음 NaN"
+        return passed("B + 바꾼 행 값 묶음 합 = 발전소 값을 바꾼 뒤 묶음 합(바꾼 행은 0이던 행), 바꾼 행 없는 묶음은 B 그대로, 통계 없는 칸은 NaN(0 유지)")
+    record("P21: 묶음 더하기", "통과", add_)
+
+    def gates():
+        c = [(s, f) for f in N.JUDGE for s in N.RUN_SETS]
+        base = {x: 100.0 for x in c}
+        assert N.morning_included(base, {x: 99.0 for x in c}) and not N.morning_included(base, {x: 100.0 for x in c}), "같으면 저녁만"
+        assert not N.morning_included(base, {("S1", "fold2"): 99.0, ("S2", "fold2"): 99.0, ("S1", "fold3"): 101.0, ("S2", "fold3"): 100.0}), "한 fold라도 아니면 저녁만"
+        assert N.morning_included(base, {("S1", "fold2"): 99.0, ("S2", "fold2"): 100.5, ("S1", "fold3"): 99.0, ("S2", "fold3"): 99.0}), "두 세트 평균"
+        g = N.gate
+        assert g("리더보드 후보", [], {"fold2": -1.0, "fold3": -1.0}, 9) and not g("차이 없음(유지)", [], {"fold2": -1.0, "fold3": -1.0}, 9), "리더보드 후보만"
+        assert not g("리더보드 후보", ["fold3"], {"fold2": -1.0, "fold3": -1.0}, 9) and not g("리더보드 후보", [], {"fold2": 0.0, "fold3": -1.0}, 9), "가드·두 fold < 0"
+        assert not g("리더보드 후보", [], {"fold2": -1.0, "fold3": -1.0}, 2) and g("리더보드 후보", [], {"fold2": -1.0, "fold3": -1.0}, 3), "남은 2회 이하"
+        lg = pd.DataFrame({"experiment": [N.MEMO], "change": ["… 아침 포함 예 (…). Q1c 대조 통과. [P21-SUB] 생성 조건 충족(…)"]})
+        assert MK.decision(lg)[:2] == (True, True), "memo 읽기 (충족·아침 포함)"
+        assert MK.decision(lg.assign(change="아침 포함 아니오 [P21-SUB] 생성 조건 불충족"))[:2] == (False, False), "memo 읽기 (불충족)"
+        assert MK.decision(lg.iloc[:0])[0] is False, "memo 없음"
+        return passed("아침 포함 = 두 fold 모두 두 세트 평균 W 감소(같으면 저녁만), 생성 조건 = 리더보드 후보 + 가드 위반 없음 + 두 fold ΔW < 0 + 남은 제출 3회 이상, A 기준 없음, memo 읽기")
+    record("P21: 아침 포함 결정·생성 조건", "통과", gates)
+
+    def fixed():
+        assert N.Q1C == {("S1", "fold2"): -128_393.0, ("S2", "fold2"): -128_289.0, ("S1", "fold3"): -271_194.0, ("S2", "fold3"): -272_061.0} and N.Q1C_TOL == 1000.0, "Q1c"
+        assert N.UCLIP == 1.2 and N.RULE_COMMIT == "402795d" and N.GEN_SHA.startswith("A2C334A5") and MK.SITES10_SHA.startswith("E4302986") and MK.F10_SHA.endswith("801B"), "고정값"
+        assert MK.NAME == "e4csfxgrdcmw5_mirror" and MK.DG_NAME == "e4csfxgrdcmw5_mirror_dg" and MK.REF_MWH == 60042.9 and MK.NIGHT0 == (22, 23, 0, 1, 2, 3, 4, 5), "제출 이름·기준"
+        with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert all(x in text for x in N.RULE_TEXTS), "CLAUDE.md [P21] 문구"
+        i, j = text.find("[P21-SUB] (2026-11-11 02:43"), text.find("[P21-LB] (2026-11-11 02:43")
+        assert 0 <= i < j and N.SUB_APPROVAL in text[i:j] and N.SUB_TEXT in text[i:j], "생성 조건·사전 승인 위치"
+        for name in ("pipeline.py", "train_final.py", "cv3.py", "run_all.py", "cv3_seedsets.py", "cv3_p13.py", "make_p13_submission.py", "make_dg_submission.py", "cv3_p8.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                t2 = ast.parse(fh.read())
+            for n in ast.walk(t2):
+                mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                assert not {"cv3_p21", "make_p21_submission"} & {m.split(".")[0] for m in mods}, f"{name}가 P21 모듈을 불러옴"
+        for name in ("cv3_p21.py", "make_p21_submission.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                src = fh.read()
+            assert "raw/smp.csv" not in src and "import lightgbm" not in src and "import catboost" not in src and "import torch" not in src, f"{name}: 평가 SMP·학습 패키지"
+        return passed("Q1c 대조 값·1,000원·이용률 상한·해시·이름 고정, CLAUDE.md [P21] 문구(생성 조건·사전 승인 위치) 같음, 공통 경로가 P21 모듈을 불러오지 않음, 평가 SMP·학습 패키지 없음")
+    record("P21: 고정값·문구·경로 불변", "통과", fixed)
+
+
 # ---------------------------------------------------------------- 학습 가중치
 def weight_tests() -> None:
     smp = P.load_smp_train()
@@ -4608,6 +4713,8 @@ def main() -> int:
     p19_tests(train_src)
     print("== P20 P13 + gefs_kt ==", flush=True)
     p20_tests(train_src)
+    print("== P21 황혼 행 채우기 ==", flush=True)
+    p21_tests()
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)
