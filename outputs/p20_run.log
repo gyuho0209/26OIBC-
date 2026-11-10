@@ -1,0 +1,399 @@
+
+===== cv3_p20 시작 2026-11-10 23:48:24 | 인자 {'run': True, 'screen_report': False, 'report_only': False, 'log': False, 'no_other_training': True, 'resume': False, 'check_only': False} =====
+[단계 완료] 권역 표: 겹침 없음, 점 수 합 257, 시·도청 소재지 17곳 일치
+[단계 완료] 규칙 확인: 피처 164개(앞 163개 = G2 해시, 끝 gefs_kt), 164열 해시 a5874ceddcc2cc64…, 학습률 0.06, 학생 1800라운드, CatBoost 2400회, 비율 0.5·0.5, gefs_kt 원천 -478분·external_gefs·solar_calc, 늦은 실행 10일
+[단계 완료] 버전: requirements.txt 20개 = 설치 버전 (catboost 1.2.10, numpy 2.5.3, pandas 3.0.6, lightgbm 4.7.0)
+0:	learn: 0.7096409	total: 149ms	remaining: 149ms
+1:	learn: 0.7007641	total: 151ms	remaining: 0us
+[단계 완료] P3 CatBoost 설정 확인 (기본값 포함, 저장 예측을 만든 설정)
+[단계 완료] 전원: 전원 연결
+  자체 테스트 실행 (src/selftest.py)
+[단계 완료] selftest: 일치 268/268
+[단계 완료] 기준 P13+DG W = 로그 cv3p13 4개 (1원 이내, 세트 파일 설정 같음), 4칸 평균 128.834M | 교사 OOF 저장본 4칸 확인 (cv3_p8.set_meta_ok)
+[단계 완료] 기준 P13+DG 확인 (cv3_p14.check_p13_base와 같은 함수)
+[단계 완료] 저장본: GFS manifest SHA256 일치
+[단계 완료] 받기 점검: 실행 1,882회, 메시지 5,646개, 저장 단위 (E, D) {(0, 0): 4546, (0, -1): 1100}, 값 0.0~965.0 W/m², 게시 시각 최댓값 -478.5분, 없음·NaN·문제 0건 (0분 01초)
+[단계 완료] GEFS 평균 저장본: manifest SHA256 8E718E66F09E29B1… 일치, 대상일 1,882일 (2021-03-24~2026-05-31)
+[단계 완료] 학습 프레임 준비 0분 39초
+[단계 완료] E4 시드 42 fold1 재현: 57.140587M, 로그와 차이 +0.000원 (0분 23초)
+[단계 완료] G2 열 생성·결측 위치 확인 (학습·평가 프레임) 0분 31초, 피처 해시 = G2, 실측 열 없음
+[단계 완료] gefs_kt 열 생성 (0분 01초): 결측 위치 = 설계(학습·평가 프레임, gefs_features.expected_nan), 결측률 학습 0.4690%·평가 38.1849%, 학습 프레임 값 해시 6cb03f917d5f0786…, 평가 구간 늦은 실행 대상일 ['2025-06-29', '2025-12-19', '2025-12-20', '2026-01-26']
+[단계 완료] 누출 검사 통과: 입력 164개(gefs_kt 원천 시각 -478분 ≤ −420·종류 external_gefs·solar_calc), 원천 시각 −419분 시험 cfg는 실패
+[A] 원천 종류별 피처 수 (피처 164개, 여러 종류인 피처는 종류마다 셈)
+  forecast_A          56
+  forecast_B         121
+  site_static          9
+  calendar             9
+  solar_calc          14 [규정 확인 필요]
+  train_stat           0
+  external_gfs        12
+  external_gefs        1
+  holiday              0
+  actual_energy        0 (금지)
+  observed_weather     0 (금지)
+  smp                  0 (금지)
+  종류 조합별:
+     84  forecast_B
+     35  forecast_A+forecast_B
+     20  forecast_A
+      7  external_gfs+solar_calc
+      5  external_gfs
+      4  site_static+calendar+solar_calc
+      3  calendar
+      3  site_static
+      1  forecast_A+forecast_B+site_static+calendar+solar_calc
+      1  forecast_B+site_static+calendar+solar_calc
+      1  external_gefs+solar_calc
+  [규정 확인 필요] solar_calc 사용 피처 14개: ['elev', 'azim', 'cosz', 'ghi_cs', 'ghi_cs_clr_a', 'ghi_cs_clr_b', 'gfs_kt', 'gfs_kt_sudo', 'gfs_kt_gangwon', 'gfs_kt_chungcheong', 'gfs_kt_honam', 'gfs_kt_yeongnam', 'gfs_kt_jeju', 'gefs_kt']
+  정적 검사: 통과
+[B] 동적 검사: 학습 2,186,599행, 평가 2,216,280행 (예측값 쓰는 태양고도>0 1,112,516행)
+  외부 자료 열 13개: 같은 시각 같은 값 검사 통과
+  보고서 저장: outputs\p20_availability_report.csv (164행)
+  상태: OK 164, 실패 0, 경고만 0 / 164개
+[OK] 평가 구간 동적 검사 (P20 164열)
+[단계 완료] 평가 구간 동적 검사 통과 (164열): 실패 없음, 경고 없음 | gefs_kt 결측률 학습 0.4686%·평가 0.9779%, 최빈값 비율 0.07%·0.14%, OK [규정 확인 필요]
+[단계 완료] G2 경로 확인: S1 fold2 시드 2024 G2 재학습 = cv3g2 저장본 (최대 차이 0.0e+00 kWh, 1분 30초)
+[단계 완료] 블록 확인 (S1 fold2): 경계 ['2022-04-22', '2022-10-07', '2023-03-02'], 학습 행 [119750, 120265, 118998, 119331] (평균 ±10% 이내, 날짜 연속)
+[단계 완료] 실측 확인: 13열, 최대 ts A 2023-06-01 00:00:00+09:00·B 2023-06-01 00:00:00+09:00 (< 2023-06-01 01:00:00+09:00), 중복 키 A 2·B 0 → 평균, 범위 밖 → NaN wa_wind_speed 14, wb_cloud 433, wb_uv_idx 380, wb_wind_speed 206, 2021-11 B 52,560행 NaN | 교사 프레임 실측 결측% wa_cloud 0.0, wa_temp 0.0, wa_humidity 0.0, wa_rain 0.0, wa_wind_speed 0.0, wb_cloud 1.94, wb_temp 1.94, wb_rel_hum 1.94, wb_uv_idx 1.94, wb_vis 1.94, wb_wind_speed 1.94, wb_dew_point 1.94, wb_precip_1h 1.94
+[단계 완료] 교사 누출 검사: 플래그 있으면 통과(실측 13열 제외, 163열은 평소대로), 플래그만 빼면 실패
+  교사 OOF S1 fold2: 저장본 사용 (설정 같음)
+[단계 완료] 학생g 정답 교체: S1 fold2 학습 478,344행의 y ← 저장된 교사 OOF ŷ_T (교사 시드 2024, 다시 학습하지 않음)
+  학습 시작: 학생g S1 fold2 시드 2024 | 23:54:04 | 전원 연결
+[단계 완료] 학생g S1 fold2 시드 2024 저장: 학습+예측 4분 44초 (학습 4분 27초), 학습 478,344행, 모델 설정 확인 통과, gefs_kt 중요도 비중 0.0478·순위 2/164
+  학습 시작: 학생g S1 fold2 시드 2024 (결정성 확인 2회차) | 23:58:48 | 전원 연결
+[단계 완료] 학생g S1 fold2 시드 2024 (결정성 확인 2회차) 저장: 학습+예측 4분 48초 (학습 4분 30초), 학습 478,344행, 모델 설정 확인 통과, gefs_kt 중요도 비중 0.0478·순위 2/164
+[단계 완료] 결정성 확인: 학생g S1 fold2 시드 2024 2회 학습 → 값 해시 aa87db5c66023b69… 같음, 파일 SHA256 5DE9BA609C5A4430… 같음
+  학습 시작: 학생g S1 fold2 시드 31337 | 00:03:37 | 전원 연결
+[단계 완료] 학생g S1 fold2 시드 31337 저장: 학습+예측 4분 53초 (학습 4분 35초), 학습 478,344행, 모델 설정 확인 통과, gefs_kt 중요도 비중 0.0195·순위 8/164
+  학습 시작: 학생g S1 fold2 시드 1234 | 00:08:31 | 전원 연결
+[단계 완료] 학생g S1 fold2 시드 1234 저장: 학습+예측 4분 49초 (학습 4분 31초), 학습 478,344행, 모델 설정 확인 통과, gefs_kt 중요도 비중 0.0286·순위 4/164
+[단계 완료] 학생g S1 fold2 세트 파일 저장: 시드 [2024, 31337, 1234]
+  학습 시작: CatBoostg S1 fold2 시드 2024 | 00:13:21 | 전원 연결
+0:	learn: 0.2823466	total: 105ms	remaining: 4m 12s
+100:	learn: 0.1463424	total: 11.8s	remaining: 4m 28s
+200:	learn: 0.1392067	total: 23.7s	remaining: 4m 18s
+300:	learn: 0.1283216	total: 35.9s	remaining: 4m 10s
+400:	learn: 0.1156383	total: 48.4s	remaining: 4m 1s
+500:	learn: 0.1077756	total: 1m	remaining: 3m 50s
+600:	learn: 0.1024757	total: 1m 13s	remaining: 3m 38s
+700:	learn: 0.0984016	total: 1m 25s	remaining: 3m 27s
+800:	learn: 0.0948666	total: 1m 37s	remaining: 3m 15s
+900:	learn: 0.0920465	total: 1m 50s	remaining: 3m 3s
+1000:	learn: 0.0895360	total: 2m 3s	remaining: 2m 52s
+1100:	learn: 0.0874176	total: 2m 15s	remaining: 2m 40s
+1200:	learn: 0.0853022	total: 2m 28s	remaining: 2m 28s
+1300:	learn: 0.0835360	total: 2m 41s	remaining: 2m 16s
+1400:	learn: 0.0816886	total: 2m 54s	remaining: 2m 4s
+1500:	learn: 0.0802303	total: 3m 7s	remaining: 1m 52s
+1600:	learn: 0.0789541	total: 3m 20s	remaining: 1m 40s
+1700:	learn: 0.0776958	total: 3m 34s	remaining: 1m 28s
+1800:	learn: 0.0766303	total: 3m 47s	remaining: 1m 15s
+1900:	learn: 0.0755766	total: 4m	remaining: 1m 3s
+2000:	learn: 0.0745379	total: 4m 13s	remaining: 50.5s
+2100:	learn: 0.0736735	total: 4m 25s	remaining: 37.8s
+2200:	learn: 0.0728370	total: 4m 38s	remaining: 25.2s
+2300:	learn: 0.0720159	total: 4m 50s	remaining: 12.5s
+2399:	learn: 0.0712328	total: 5m 2s	remaining: 0us
+[단계 완료] CatBoostg S1 fold2 시드 2024 저장: 학습+예측 5분 03초 (학습 5분 02초), 학습 478,344행, 모델 설정 확인 통과, gefs_kt 중요도 비중 0.0157·순위 15/164
+  학습 시작: CatBoostg S1 fold2 시드 2024 (결정성 확인 2회차) | 00:18:25 | 전원 연결
+0:	learn: 0.2823466	total: 106ms	remaining: 4m 14s
+100:	learn: 0.1463424	total: 11.7s	remaining: 4m 26s
+200:	learn: 0.1392067	total: 23.5s	remaining: 4m 16s
+300:	learn: 0.1283216	total: 35.7s	remaining: 4m 8s
+400:	learn: 0.1156383	total: 48.2s	remaining: 4m
+500:	learn: 0.1077756	total: 1m	remaining: 3m 49s
+600:	learn: 0.1024757	total: 1m 12s	remaining: 3m 38s
+700:	learn: 0.0984016	total: 1m 25s	remaining: 3m 26s
+800:	learn: 0.0948666	total: 1m 37s	remaining: 3m 15s
+900:	learn: 0.0920465	total: 1m 50s	remaining: 3m 3s
+1000:	learn: 0.0895360	total: 2m 3s	remaining: 2m 52s
+1100:	learn: 0.0874176	total: 2m 15s	remaining: 2m 40s
+1200:	learn: 0.0853022	total: 2m 28s	remaining: 2m 28s
+1300:	learn: 0.0835360	total: 2m 41s	remaining: 2m 16s
+1400:	learn: 0.0816886	total: 2m 54s	remaining: 2m 4s
+1500:	learn: 0.0802303	total: 3m 7s	remaining: 1m 52s
+1600:	learn: 0.0789541	total: 3m 20s	remaining: 1m 40s
+1700:	learn: 0.0776958	total: 3m 34s	remaining: 1m 27s
+1800:	learn: 0.0766303	total: 3m 46s	remaining: 1m 15s
+1900:	learn: 0.0755766	total: 3m 59s	remaining: 1m 2s
+2000:	learn: 0.0745379	total: 4m 11s	remaining: 50.2s
+2100:	learn: 0.0736735	total: 4m 24s	remaining: 37.6s
+2200:	learn: 0.0728370	total: 4m 36s	remaining: 25s
+2300:	learn: 0.0720159	total: 4m 48s	remaining: 12.4s
+2399:	learn: 0.0712328	total: 5m	remaining: 0us
+[단계 완료] CatBoostg S1 fold2 시드 2024 (결정성 확인 2회차) 저장: 학습+예측 5분 01초 (학습 5분 00초), 학습 478,344행, 모델 설정 확인 통과, gefs_kt 중요도 비중 0.0157·순위 15/164
+[단계 완료] 결정성 확인: CatBoostg S1 fold2 시드 2024 2회 학습 → 값 해시 a5afd8fb22b13880… 같음, 파일 SHA256 FFF2B4E4B365441D… 같음
+  학습 시작: CatBoostg S1 fold2 시드 31337 | 00:23:27 | 전원 연결
+0:	learn: 0.2829682	total: 105ms	remaining: 4m 10s
+100:	learn: 0.1477207	total: 11.9s	remaining: 4m 30s
+200:	learn: 0.1401326	total: 23.8s	remaining: 4m 20s
+300:	learn: 0.1287986	total: 36.3s	remaining: 4m 13s
+400:	learn: 0.1146620	total: 49.3s	remaining: 4m 6s
+500:	learn: 0.1073756	total: 1m 1s	remaining: 3m 54s
+600:	learn: 0.1018493	total: 1m 14s	remaining: 3m 43s
+700:	learn: 0.0976531	total: 1m 27s	remaining: 3m 31s
+800:	learn: 0.0941605	total: 1m 40s	remaining: 3m 20s
+900:	learn: 0.0913426	total: 1m 53s	remaining: 3m 9s
+1000:	learn: 0.0889599	total: 2m 6s	remaining: 2m 57s
+1100:	learn: 0.0870024	total: 2m 19s	remaining: 2m 44s
+1200:	learn: 0.0851290	total: 2m 31s	remaining: 2m 31s
+1300:	learn: 0.0832464	total: 2m 44s	remaining: 2m 18s
+1400:	learn: 0.0818271	total: 2m 56s	remaining: 2m 5s
+1500:	learn: 0.0805078	total: 3m 8s	remaining: 1m 53s
+1600:	learn: 0.0792301	total: 3m 21s	remaining: 1m 40s
+1700:	learn: 0.0781476	total: 3m 33s	remaining: 1m 27s
+1800:	learn: 0.0770935	total: 3m 46s	remaining: 1m 15s
+1900:	learn: 0.0759778	total: 3m 58s	remaining: 1m 2s
+2000:	learn: 0.0750533	total: 4m 11s	remaining: 50.1s
+2100:	learn: 0.0740885	total: 4m 24s	remaining: 37.6s
+2200:	learn: 0.0731090	total: 4m 36s	remaining: 25s
+2300:	learn: 0.0722824	total: 4m 49s	remaining: 12.4s
+2399:	learn: 0.0715136	total: 5m 1s	remaining: 0us
+[단계 완료] CatBoostg S1 fold2 시드 31337 저장: 학습+예측 5분 02초 (학습 5분 01초), 학습 478,344행, 모델 설정 확인 통과, gefs_kt 중요도 비중 0.0110·순위 22/164
+  학습 시작: CatBoostg S1 fold2 시드 1234 | 00:28:30 | 전원 연결
+0:	learn: 0.2835211	total: 95.5ms	remaining: 3m 49s
+100:	learn: 0.1459556	total: 11.9s	remaining: 4m 31s
+200:	learn: 0.1389850	total: 23.8s	remaining: 4m 20s
+300:	learn: 0.1281920	total: 36.1s	remaining: 4m 11s
+400:	learn: 0.1149508	total: 49.3s	remaining: 4m 5s
+500:	learn: 0.1070131	total: 1m 2s	remaining: 3m 55s
+600:	learn: 0.1015307	total: 1m 14s	remaining: 3m 43s
+700:	learn: 0.0974267	total: 1m 27s	remaining: 3m 31s
+800:	learn: 0.0940187	total: 1m 40s	remaining: 3m 20s
+900:	learn: 0.0910687	total: 1m 53s	remaining: 3m 8s
+1000:	learn: 0.0886228	total: 2m 5s	remaining: 2m 55s
+1100:	learn: 0.0862839	total: 2m 18s	remaining: 2m 43s
+1200:	learn: 0.0844738	total: 2m 30s	remaining: 2m 30s
+1300:	learn: 0.0828141	total: 2m 43s	remaining: 2m 17s
+1400:	learn: 0.0812975	total: 2m 55s	remaining: 2m 5s
+1500:	learn: 0.0799882	total: 3m 7s	remaining: 1m 52s
+1600:	learn: 0.0786794	total: 3m 20s	remaining: 1m 39s
+1700:	learn: 0.0774770	total: 3m 32s	remaining: 1m 27s
+1800:	learn: 0.0763558	total: 3m 45s	remaining: 1m 14s
+1900:	learn: 0.0753683	total: 3m 57s	remaining: 1m 2s
+2000:	learn: 0.0743922	total: 4m 10s	remaining: 49.9s
+2100:	learn: 0.0734264	total: 4m 22s	remaining: 37.4s
+2200:	learn: 0.0726012	total: 4m 35s	remaining: 24.9s
+2300:	learn: 0.0717725	total: 4m 47s	remaining: 12.4s
+2399:	learn: 0.0710382	total: 4m 59s	remaining: 0us
+[단계 완료] CatBoostg S1 fold2 시드 1234 저장: 학습+예측 5분 00초 (학습 4분 59초), 학습 478,344행, 모델 설정 확인 통과, gefs_kt 중요도 비중 0.0211·순위 6/164
+[단계 완료] CatBoostg S1 fold2 세트 파일 저장: 시드 [2024, 31337, 1234]
+[단계 완료] 블록 확인 (S1 fold3): 경계 ['2022-11-22', '2023-07-17', '2024-01-28'], 학습 행 [276117, 276369, 276610, 274951] (평균 ±10% 이내, 날짜 연속)
+[단계 완료] 실측 확인: 13열, 최대 ts A 2024-06-01 00:00:00+09:00·B 2024-06-01 00:00:00+09:00 (< 2024-06-01 01:00:00+09:00), 중복 키 A 4·B 0 → 평균, 범위 밖 → NaN wa_wind_speed 14, wb_cloud 433, wb_uv_idx 380, wb_wind_speed 206, 2021-11 B 52,560행 NaN | 교사 프레임 실측 결측% wa_cloud 0.0, wa_temp 0.0, wa_humidity 0.0, wa_rain 0.0, wa_wind_speed 0.0, wb_cloud 0.84, wb_temp 0.84, wb_rel_hum 0.84, wb_uv_idx 0.84, wb_vis 0.84, wb_wind_speed 0.84, wb_dew_point 0.84, wb_precip_1h 0.84
+[단계 완료] 교사 누출 검사: 플래그 있으면 통과(실측 13열 제외, 163열은 평소대로), 플래그만 빼면 실패
+  교사 OOF S1 fold3: 저장본 사용 (설정 같음)
+[단계 완료] 학생g 정답 교체: S1 fold3 학습 1,104,047행의 y ← 저장된 교사 OOF ŷ_T (교사 시드 2024, 다시 학습하지 않음)
+  학습 시작: 학생g S1 fold3 시드 2024 | 00:33:35 | 전원 연결
+[단계 완료] 학생g S1 fold3 시드 2024 저장: 학습+예측 9분 07초 (학습 8분 35초), 학습 1,104,047행, 모델 설정 확인 통과, gefs_kt 중요도 비중 0.0503·순위 2/164
+  학습 시작: 학생g S1 fold3 시드 31337 | 00:42:44 | 전원 연결
+[단계 완료] 학생g S1 fold3 시드 31337 저장: 학습+예측 9분 03초 (학습 8분 30초), 학습 1,104,047행, 모델 설정 확인 통과, gefs_kt 중요도 비중 0.0200·순위 6/164
+  학습 시작: 학생g S1 fold3 시드 1234 | 00:51:48 | 전원 연결
+[단계 완료] 학생g S1 fold3 시드 1234 저장: 학습+예측 8분 58초 (학습 8분 27초), 학습 1,104,047행, 모델 설정 확인 통과, gefs_kt 중요도 비중 0.0335·순위 4/164
+[단계 완료] 학생g S1 fold3 세트 파일 저장: 시드 [2024, 31337, 1234]
+  학습 시작: CatBoostg S1 fold3 시드 2024 | 01:00:48 | 전원 연결
+0:	learn: 0.2755664	total: 224ms	remaining: 8m 56s
+100:	learn: 0.1429684	total: 22.7s	remaining: 8m 36s
+200:	learn: 0.1384935	total: 45.1s	remaining: 8m 12s
+300:	learn: 0.1321264	total: 1m 7s	remaining: 7m 51s
+400:	learn: 0.1211606	total: 1m 31s	remaining: 7m 34s
+500:	learn: 0.1146582	total: 1m 55s	remaining: 7m 16s
+600:	learn: 0.1096781	total: 2m 18s	remaining: 6m 55s
+700:	learn: 0.1061403	total: 2m 42s	remaining: 6m 34s
+800:	learn: 0.1029232	total: 3m 6s	remaining: 6m 13s
+900:	learn: 0.1006158	total: 3m 30s	remaining: 5m 50s
+1000:	learn: 0.0986347	total: 3m 55s	remaining: 5m 29s
+1100:	learn: 0.0967104	total: 4m 20s	remaining: 5m 7s
+1200:	learn: 0.0948863	total: 4m 46s	remaining: 4m 45s
+1300:	learn: 0.0932635	total: 5m 10s	remaining: 4m 22s
+1400:	learn: 0.0919250	total: 5m 34s	remaining: 3m 58s
+1500:	learn: 0.0907024	total: 5m 57s	remaining: 3m 34s
+1600:	learn: 0.0895883	total: 6m 20s	remaining: 3m 9s
+1700:	learn: 0.0886684	total: 6m 42s	remaining: 2m 45s
+1800:	learn: 0.0877616	total: 7m 4s	remaining: 2m 21s
+1900:	learn: 0.0869626	total: 7m 26s	remaining: 1m 57s
+2000:	learn: 0.0862241	total: 7m 48s	remaining: 1m 33s
+2100:	learn: 0.0855268	total: 8m 11s	remaining: 1m 9s
+2200:	learn: 0.0849049	total: 8m 33s	remaining: 46.5s
+2300:	learn: 0.0843417	total: 8m 56s	remaining: 23.1s
+2399:	learn: 0.0838318	total: 9m 18s	remaining: 0us
+[단계 완료] CatBoostg S1 fold3 시드 2024 저장: 학습+예측 9분 20초 (학습 9분 18초), 학습 1,104,047행, 모델 설정 확인 통과, gefs_kt 중요도 비중 0.0114·순위 25/164
+  학습 시작: CatBoostg S1 fold3 시드 31337 | 01:10:09 | 전원 연결
+0:	learn: 0.2782467	total: 214ms	remaining: 8m 33s
+100:	learn: 0.1435124	total: 23.7s	remaining: 8m 59s
+200:	learn: 0.1384971	total: 47.1s	remaining: 8m 35s
+300:	learn: 0.1321867	total: 1m 10s	remaining: 8m 12s
+400:	learn: 0.1205653	total: 1m 34s	remaining: 7m 51s
+500:	learn: 0.1137260	total: 1m 58s	remaining: 7m 28s
+600:	learn: 0.1090702	total: 2m 21s	remaining: 7m 4s
+700:	learn: 0.1057787	total: 2m 45s	remaining: 6m 40s
+800:	learn: 0.1027459	total: 3m 9s	remaining: 6m 18s
+900:	learn: 0.1001395	total: 3m 33s	remaining: 5m 55s
+1000:	learn: 0.0978656	total: 3m 57s	remaining: 5m 31s
+1100:	learn: 0.0958218	total: 4m 21s	remaining: 5m 8s
+1200:	learn: 0.0941835	total: 4m 45s	remaining: 4m 44s
+1300:	learn: 0.0925972	total: 5m 8s	remaining: 4m 20s
+1400:	learn: 0.0913133	total: 5m 31s	remaining: 3m 56s
+1500:	learn: 0.0900251	total: 5m 54s	remaining: 3m 32s
+1600:	learn: 0.0889447	total: 6m 17s	remaining: 3m 8s
+1700:	learn: 0.0879681	total: 6m 40s	remaining: 2m 44s
+1800:	learn: 0.0869837	total: 7m 3s	remaining: 2m 20s
+1900:	learn: 0.0861991	total: 7m 27s	remaining: 1m 57s
+2000:	learn: 0.0855966	total: 7m 49s	remaining: 1m 33s
+2100:	learn: 0.0849110	total: 8m 12s	remaining: 1m 10s
+2200:	learn: 0.0842109	total: 8m 34s	remaining: 46.5s
+2300:	learn: 0.0835184	total: 8m 57s	remaining: 23.1s
+2399:	learn: 0.0830313	total: 9m 18s	remaining: 0us
+[단계 완료] CatBoostg S1 fold3 시드 31337 저장: 학습+예측 9분 20초 (학습 9분 19초), 학습 1,104,047행, 모델 설정 확인 통과, gefs_kt 중요도 비중 0.0212·순위 12/164
+  학습 시작: CatBoostg S1 fold3 시드 1234 | 01:19:31 | 전원 연결
+0:	learn: 0.2773601	total: 236ms	remaining: 9m 25s
+100:	learn: 0.1430470	total: 23.3s	remaining: 8m 49s
+200:	learn: 0.1379282	total: 46.4s	remaining: 8m 28s
+300:	learn: 0.1315170	total: 1m 10s	remaining: 8m 9s
+400:	learn: 0.1200890	total: 1m 34s	remaining: 7m 53s
+500:	learn: 0.1139690	total: 1m 59s	remaining: 7m 31s
+600:	learn: 0.1092826	total: 2m 22s	remaining: 7m 7s
+700:	learn: 0.1056442	total: 2m 46s	remaining: 6m 42s
+800:	learn: 0.1026410	total: 3m 10s	remaining: 6m 19s
+900:	learn: 0.1000281	total: 3m 34s	remaining: 5m 56s
+1000:	learn: 0.0978635	total: 3m 57s	remaining: 5m 32s
+1100:	learn: 0.0959756	total: 4m 21s	remaining: 5m 9s
+1200:	learn: 0.0942789	total: 4m 45s	remaining: 4m 45s
+1300:	learn: 0.0929022	total: 5m 8s	remaining: 4m 20s
+1400:	learn: 0.0916391	total: 5m 31s	remaining: 3m 56s
+1500:	learn: 0.0904848	total: 5m 54s	remaining: 3m 32s
+1600:	learn: 0.0894873	total: 6m 18s	remaining: 3m 8s
+1700:	learn: 0.0885019	total: 6m 41s	remaining: 2m 44s
+1800:	learn: 0.0874755	total: 7m 4s	remaining: 2m 21s
+1900:	learn: 0.0866091	total: 7m 27s	remaining: 1m 57s
+2000:	learn: 0.0857266	total: 7m 50s	remaining: 1m 33s
+2100:	learn: 0.0849796	total: 8m 13s	remaining: 1m 10s
+2200:	learn: 0.0843051	total: 8m 36s	remaining: 46.7s
+2300:	learn: 0.0837736	total: 8m 59s	remaining: 23.2s
+2399:	learn: 0.0831759	total: 9m 22s	remaining: 0us
+[단계 완료] CatBoostg S1 fold3 시드 1234 저장: 학습+예측 9분 24초 (학습 9분 22초), 학습 1,104,047행, 모델 설정 확인 통과, gefs_kt 중요도 비중 0.0153·순위 16/164
+[단계 완료] CatBoostg S1 fold3 세트 파일 저장: 시드 [2024, 31337, 1234]
+[단계 완료] 1단계 학습 (학생g 6회, CatBoostg 6회, 결정성 확인 2회)
+===== [P20-SCREEN] 1단계 선별 (S1·fold2, S1·fold3) 2026-11-11 01:29:01 =====
+S1 fold2: P13+DG W 92,635,637원 (로그 cv3p13 1원 이내) → P20+DG W 91,761,540원, ΔW -874,097원 (-0.874M)
+S1 fold3: P13+DG W 164,752,528원 (로그 cv3p13 1원 이내) → P20+DG W 165,601,843원, ΔW +849,316원 (+0.849M)
+두 칸 평균 ΔW -12,391원 (-0.012M) (문턱 < -0.3M, 경계 불통과) | fold2·S1 ΔW -0.874M (문턱 ≤ +0.3M, 경계 통과)
+→ 미달 → P20을 닫는다 (2단계 실행 안 함)
+
+=== (참고, 선별에 안 씀) 세트 파일 gefs_kt 값 해시 6cb03f917d5f0786… (4개 같음) ===
+[S1 fold2] 단독+DG W: 학생g 94,042,639 | CatBoostg 94,604,949 | 학생m 94,898,705 | CatBoostm 94,937,434 (원)
+  학생g − 학생m -0.856M, CatBoostg − CatBoostm -0.332M
+  한낮(ts 11~15) 오차 상관(DG 뒤): 학생g·CatBoostg 0.9242, 학생m·CatBoostm(P13) 0.9338, 학생g·학생m 0.9957, CatBoostg·CatBoostm 0.9850
+  분산 효과 0.5 × (W_Sg + W_Cg) − W_P20 = +2.562M
+  시간대별 ΔW (백만 원): 밤(20~6) -0.001, 아침(7~10) -0.074, 한낮(11~15) -0.813, 오후(16~19) +0.014
+  f030 저장 단위별 ΔW (ts 10~15 행): 1 W/m² -0.615M(3,336행), 10 W/m² -0.251M(1,032행)
+  G5 같은 칸 ΔW(G5+DG − G2+DG, 로그) +0.175M ↔ P20 ΔW -0.874M
+[S1 fold3] 단독+DG W: 학생g 170,805,436 | CatBoostg 168,311,704 | 학생m 171,462,586 | CatBoostm 165,986,841 (원)
+  학생g − 학생m -0.657M, CatBoostg − CatBoostm +2.325M
+  한낮(ts 11~15) 오차 상관(DG 뒤): 학생g·CatBoostg 0.9407, 학생m·CatBoostm(P13) 0.9428, 학생g·학생m 0.9960, CatBoostg·CatBoostm 0.9853
+  분산 효과 0.5 × (W_Sg + W_Cg) − W_P20 = +3.957M
+  시간대별 ΔW (백만 원): 밤(20~6) -0.003, 아침(7~10) -0.027, 한낮(11~15) +0.864, 오후(16~19) +0.016 | fold3 대상일 2025-01-01~2025-05-31 ΔW +0.460M
+  f030 저장 단위별 ΔW (ts 10~15 행): 1 W/m² +0.609M(3,408행), 10 W/m² +0.231M(972행)
+  G5 같은 칸 ΔW(G5+DG − G2+DG, 로그) -1.454M ↔ P20 ΔW +0.849M
+G5 칸별 ΔW 로그 값 = 규칙 문구 값(소수 셋째 자리): True
+
+=== (참고) gefs_kt 중요도 (학생g LightGBM gain 비중, CatBoostg 기본 중요도 비중, 164열 중 순위; G5 LightGBM 5.72%·3위) ===
+       모델 세트  fold    시드       비중  순위  열 수
+      학생g S1 fold2  2024 0.047772   2  164
+      학생g S1 fold2 31337 0.019508   8  164
+      학생g S1 fold2  1234 0.028556   4  164
+      학생g S1 fold3  2024 0.050321   2  164
+      학생g S1 fold3 31337 0.020040   6  164
+      학생g S1 fold3  1234 0.033528   4  164
+CatBoostg S1 fold2  2024 0.015687  15  164
+CatBoostg S1 fold2 31337 0.011030  22  164
+CatBoostg S1 fold2  1234 0.021104   6  164
+CatBoostg S1 fold3  2024 0.011418  25  164
+CatBoostg S1 fold3 31337 0.021194  12  164
+CatBoostg S1 fold3  1234 0.015330  16  164
+학생g 비중 중앙값 0.0310(범위 0.0195~0.0503), 순위 중앙값 4/164; CatBoostg 비중 중앙값 0.0155(범위 0.0110~0.0212), 순위 중앙값 16/164
+결정성 확인(fold2·S1 시드 2024 2회) 학생g 값·파일 같음, CatBoostg 값·파일 같음
+
+=== (참고) 학습 시간 ===
+    model set  fold  seed   rep  fit_sec  t_sec  gk_share  gk_rank
+      학생g  S1 fold2  2024 False    267.3  284.1  0.047772        2
+      학생g  S1 fold2  2024  True    270.2  288.1  0.047772        2
+      학생g  S1 fold2 31337 False    275.2  293.4  0.019508        8
+      학생g  S1 fold2  1234 False    271.8  289.2  0.028556        4
+CatBoostg  S1 fold2  2024 False    302.7  303.5  0.015687       15
+CatBoostg  S1 fold2  2024  True    300.9  301.8  0.015687       15
+CatBoostg  S1 fold2 31337 False    301.5  302.4  0.011030       22
+CatBoostg  S1 fold2  1234 False    299.9  300.7  0.021104        6
+      학생g  S1 fold3  2024 False    515.8  547.6  0.050321        2
+      학생g  S1 fold3 31337 False    510.7  543.1  0.020040        6
+      학생g  S1 fold3  1234 False    507.4  538.8  0.033528        4
+CatBoostg  S1 fold3  2024 False    559.0  560.5  0.011418       25
+CatBoostg  S1 fold3 31337 False    559.1  560.7  0.021194       12
+CatBoostg  S1 fold3  1234 False    562.7  564.3  0.015330       16
+학습+예측 합 94분 38초 (14회, 결정성 2회차 포함)
+
+기록: C:\Users\Administrator\Desktop\OBIC 경진대회\outputs/p20_screen.txt
+[단계 완료] 1단계 선별 보고
+
+1단계 미달 → P20을 닫는다. 기록은 --screen-report --log
+
+===== cv3_p20 시작 2026-11-11 01:29:15 | 인자 {'run': False, 'screen_report': True, 'report_only': False, 'log': True, 'no_other_training': False, 'resume': False, 'check_only': False} =====
+===== [P20-SCREEN] 1단계 선별 (S1·fold2, S1·fold3) 2026-11-11 01:29:25 =====
+S1 fold2: P13+DG W 92,635,637원 (로그 cv3p13 1원 이내) → P20+DG W 91,761,540원, ΔW -874,097원 (-0.874M)
+S1 fold3: P13+DG W 164,752,528원 (로그 cv3p13 1원 이내) → P20+DG W 165,601,843원, ΔW +849,316원 (+0.849M)
+두 칸 평균 ΔW -12,391원 (-0.012M) (문턱 < -0.3M, 경계 불통과) | fold2·S1 ΔW -0.874M (문턱 ≤ +0.3M, 경계 통과)
+→ 미달 → P20을 닫는다 (2단계 실행 안 함)
+
+=== (참고, 선별에 안 씀) 세트 파일 gefs_kt 값 해시 6cb03f917d5f0786… (4개 같음) ===
+[S1 fold2] 단독+DG W: 학생g 94,042,639 | CatBoostg 94,604,949 | 학생m 94,898,705 | CatBoostm 94,937,434 (원)
+  학생g − 학생m -0.856M, CatBoostg − CatBoostm -0.332M
+  한낮(ts 11~15) 오차 상관(DG 뒤): 학생g·CatBoostg 0.9242, 학생m·CatBoostm(P13) 0.9338, 학생g·학생m 0.9957, CatBoostg·CatBoostm 0.9850
+  분산 효과 0.5 × (W_Sg + W_Cg) − W_P20 = +2.562M
+  시간대별 ΔW (백만 원): 밤(20~6) -0.001, 아침(7~10) -0.074, 한낮(11~15) -0.813, 오후(16~19) +0.014
+  f030 저장 단위별 ΔW (ts 10~15 행): 1 W/m² -0.615M(3,336행), 10 W/m² -0.251M(1,032행)
+  G5 같은 칸 ΔW(G5+DG − G2+DG, 로그) +0.175M ↔ P20 ΔW -0.874M
+[S1 fold3] 단독+DG W: 학생g 170,805,436 | CatBoostg 168,311,704 | 학생m 171,462,586 | CatBoostm 165,986,841 (원)
+  학생g − 학생m -0.657M, CatBoostg − CatBoostm +2.325M
+  한낮(ts 11~15) 오차 상관(DG 뒤): 학생g·CatBoostg 0.9407, 학생m·CatBoostm(P13) 0.9428, 학생g·학생m 0.9960, CatBoostg·CatBoostm 0.9853
+  분산 효과 0.5 × (W_Sg + W_Cg) − W_P20 = +3.957M
+  시간대별 ΔW (백만 원): 밤(20~6) -0.003, 아침(7~10) -0.027, 한낮(11~15) +0.864, 오후(16~19) +0.016 | fold3 대상일 2025-01-01~2025-05-31 ΔW +0.460M
+  f030 저장 단위별 ΔW (ts 10~15 행): 1 W/m² +0.609M(3,408행), 10 W/m² +0.231M(972행)
+  G5 같은 칸 ΔW(G5+DG − G2+DG, 로그) -1.454M ↔ P20 ΔW +0.849M
+G5 칸별 ΔW 로그 값 = 규칙 문구 값(소수 셋째 자리): True
+
+=== (참고) gefs_kt 중요도 (학생g LightGBM gain 비중, CatBoostg 기본 중요도 비중, 164열 중 순위; G5 LightGBM 5.72%·3위) ===
+       모델 세트  fold    시드       비중  순위  열 수
+      학생g S1 fold2  2024 0.047772   2  164
+      학생g S1 fold2 31337 0.019508   8  164
+      학생g S1 fold2  1234 0.028556   4  164
+      학생g S1 fold3  2024 0.050321   2  164
+      학생g S1 fold3 31337 0.020040   6  164
+      학생g S1 fold3  1234 0.033528   4  164
+CatBoostg S1 fold2  2024 0.015687  15  164
+CatBoostg S1 fold2 31337 0.011030  22  164
+CatBoostg S1 fold2  1234 0.021104   6  164
+CatBoostg S1 fold3  2024 0.011418  25  164
+CatBoostg S1 fold3 31337 0.021194  12  164
+CatBoostg S1 fold3  1234 0.015330  16  164
+학생g 비중 중앙값 0.0310(범위 0.0195~0.0503), 순위 중앙값 4/164; CatBoostg 비중 중앙값 0.0155(범위 0.0110~0.0212), 순위 중앙값 16/164
+결정성 확인(fold2·S1 시드 2024 2회) 학생g 값·파일 같음, CatBoostg 값·파일 같음
+
+=== (참고) 학습 시간 ===
+    model set  fold  seed   rep  fit_sec  t_sec  gk_share  gk_rank
+      학생g  S1 fold2  2024 False    267.3  284.1  0.047772        2
+      학생g  S1 fold2  2024  True    270.2  288.1  0.047772        2
+      학생g  S1 fold2 31337 False    275.2  293.4  0.019508        8
+      학생g  S1 fold2  1234 False    271.8  289.2  0.028556        4
+CatBoostg  S1 fold2  2024 False    302.7  303.5  0.015687       15
+CatBoostg  S1 fold2  2024  True    300.9  301.8  0.015687       15
+CatBoostg  S1 fold2 31337 False    301.5  302.4  0.011030       22
+CatBoostg  S1 fold2  1234 False    299.9  300.7  0.021104        6
+      학생g  S1 fold3  2024 False    515.8  547.6  0.050321        2
+      학생g  S1 fold3 31337 False    510.7  543.1  0.020040        6
+      학생g  S1 fold3  1234 False    507.4  538.8  0.033528        4
+CatBoostg  S1 fold3  2024 False    559.0  560.5  0.011418       25
+CatBoostg  S1 fold3 31337 False    559.1  560.7  0.021194       12
+CatBoostg  S1 fold3  1234 False    562.7  564.3  0.015330       16
+학습+예측 합 94분 38초 (14회, 결정성 2회차 포함)
+experiment_log에 memo:P13 gefs_kt P20 선별 판정 추가
+
+기록: C:\Users\Administrator\Desktop\OBIC 경진대회\outputs/p20_screen.txt
