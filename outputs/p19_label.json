@@ -1,0 +1,20 @@
+{
+ "S1_fold2": {
+  "rows": 478344,
+  "abs_teacher_minus_y": 0.060346,
+  "teacher_mean": 0.329537,
+  "y_mean": 0.328492,
+  "label_sha": "921bc97e967b83326ecb4cbdd0d1d0eccb8fddc96170518c1b5d16cee35afe6b",
+  "teacher_y_sha": "d58cc0486db5bc53f91b7ce53eb8b6621eca0f71f7bcc2ca7847a890240f4a6a",
+  "teacher_rows": 479170
+ },
+ "S1_fold3": {
+  "rows": 1104047,
+  "abs_teacher_minus_y": 0.056984,
+  "teacher_mean": 0.320911,
+  "y_mean": 0.318991,
+  "label_sha": "1f6b92d1a3ffcc4aa8ccacad53e656222c94f01478b6b28126249743cc05e619",
+  "teacher_y_sha": "f0059e5b3f494c95bbc06c1fb4c3e51257dc80f6e64e11b7bff341fb7c69af36",
+  "teacher_rows": 1106829
+ }
+}
