@@ -682,6 +682,60 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
   - 학생t·CatBoostt 발전소별 중앙값 `data/processed/test_pred_sites_e4csfxgrdcmt5_mirror.parquet` `B0D5D91D8D6F5D1C16BF3A8D06F47A252006FBAE8295973CB148F6BD2DF7AA31`
 - **재현 한계:** 이 파일은 한 번 만들었고 다시 만들어 해시를 대조하지 않았다. `run_all.py`에 없다. 코드 제출 대상(리더보드 최고점)이 되면 `run_all.py`에 넣고 새 폴더에서 다시 실행해 해시를 대조해야 한다.
 
+### P21 경로 (2026-11-11 손 실행으로 생성, `run_all` 없음)
+
+`e4csfxgrdcmw5_mirror`는 10회차 `e4csfxgrdcm5_mirror`(P13)의 발전소별 예측에서 지금 0으로 예측하는 황혼 행만 학습 구간 고정 통계로 바꾼 DG 전 파일이다. `e4csfxgrdcmw5_mirror_dg`는 그 뒤 [DG]를 적용한 파일이다. 모델 학습은 없다. 규칙은 CLAUDE.md [P21]·[P21-SUB]·[P21-LB](2026-11-11 02:43 고정, 커밋 402795d), 설계는 `docs/PLAN_p21_20261111.md`, 근거는 진단 Q1(`docs/DIAG_E_20261109.md` 13장)이다.
+- **판정:** 2026-11-11 판정 v2 리더보드 후보다(A −0.275M, 가드 위반 없음, 아침 포함, `outputs/experiment_log.csv`의 `memo:황혼 행 P21 판정`).
+- **생성 근거:** [P21-SUB] 생성 조건(이 실험 전용: 리더보드 후보 + 가드 위반 없음 + 두 fold ΔW < 0)을 충족해, 결과 전 사용자 사전 승인으로 만들었다. **이 기록을 쓴 시점에 미제출**이다.
+- **`run_all.py`:** 없다. 리더보드 최고점이 되면 `run_all.py`에 넣고 새 폴더 재현이 필요하다(재현은 대회 마감 뒤 최종 최고점으로 한 번만, 2026-11-08 사용자 결정).
+- 새 외부 소스·패키지·다운로드는 없다. 평가 구간 실적·SMP는 읽지 않는다.
+
+**정의 (`src/cv3_p21.py`):**
+- **고도:** 고도(ts) = `features.solar(ts)`의 태양 고도(구간 중앙 ts − 30분), 고도(ts − 1시간) = `features.solar(ts − 1시간)`.
+- **저녁 대상:** 고도(ts) ≤ 0, 고도(ts − 1시간) > 0, 지금 발전소 예측 = 0. 칸 = (ts 달력 월, floor(고도(ts − 1시간) ÷ 5°)).
+- **아침 대상:** −5° < 고도(ts) ≤ 0, 고도(ts − 1시간) < 고도(ts), 지금 발전소 예측 = 0. 칸 = (ts 달력 월, floor(고도(ts) ÷ 1°)). [P21] 판정의 아침 포함 결정(fold2·fold3 모두 W 감소)에 따라 포함한다.
+- **통계 값:** 칸별 이용률 clip(실적 ÷ 설비용량, 0, 1.2)의 가중 중앙값(가중치 train SMP(ts) × k(ts) × 설비용량, 유한하고 0보다 큰 행만; 값 순 누적 가중치가 처음으로 절반 이상이 되는 값).
+- **통계 행:** 원본 생성량 `data/raw/train/generation.parquet`(SHA256 `A2C334A5D2DD0983BE78C7AC138E25A013CF70FD9D027515953129EA79964E95`)에서 ts ≤ TRAIN_END(2025-06-01 00:00)인 같은 고도 조건 행이다. exclude 처리는 하지 않는다.
+  - 저녁 183,137행·31칸, 아침 80,334행·43칸이다.
+  - 표는 `outputs/p21_stats_final.csv`(SHA256 `A74900C52D67FB1DD5201E9BF2F2B1D8E5AEE09A5629A9DAE3BFC8429662F5FC`, 칸·행 수·가중치 합·값, 집계만)다.
+- **새 값:** 대상 행 = 칸 통계 × 설비용량, 통계가 없으면 0 유지(이번 평가 구간에서는 통계 없는 대상 행 0개).
+
+**계산 순서 (`src/make_p21_submission.py`):**
+
+1. **입력:** 10회차 발전소별 예측 `data/processed/test_pred_sites_e4csfxgrdcm5_mirror.parquet`(SHA256 `E430298622BFB5FA1E7DFEB29B517DE9A4DB9113D73EF807E3F51289D6CBE709`, 학생m kwh_st·CatBoostm kwh_cb 시드 5개 중앙값)를 쓴다. 발전소 결합 = 0.5 × kwh_st + 0.5 × kwh_cb(`cv3_p3.blend`)다.
+2. **10회차 DG 전 묶음 재현:** `make_p3_submission.group_forecast`·`blend_forecast`로 다시 만들어 `e4csfxgrdcm5_mirror/forecast.csv`(SHA256 `277A03E716A3CC663C9E5736FE9FA23F991D3689256B73B6A97003AFC843801B`)와 바이트까지 같은지 확인한다.
+3. **대상 행 채우기:**
+   - 저녁 92,345행, 아침 39,834행, 합계 132,179행이 대상이다. 조건 중 예측이 0이 아닌 행은 0개다.
+   - 대상 행에서는 학생m·CatBoostm이 둘 다 0이다.
+   - 새 값 합은 저녁 29,385.8 kWh, 아침 19,819.9 kWh, 합계 49,205.7 kWh다.
+4. **DG 전 묶음:** 10회차 DG 전 묶음 + 그 묶음·시각에서 바꾼 행 값의 합(바뀐 묶음·시각 1,340개, 나머지는 10회차와 같은 값)이다.
+   - 발전소 값을 바꾼 뒤 다시 묶음 합을 낸 값과의 최대 차는 3.6e-12 kWh다.
+   - 구성은 `e4csfxgrdcm5_mirror`의 `composition.csv`(SHA256 `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE`, mirror) 그대로다.
+5. **DG:** `make_dg_submission`으로 max(0, B′ × (1 + s(t − t̄)))를 적용한다. [DG-final] s·t̄는 그대로다(s −0.510%/년(기울기 대상 208곳), t̄ 4.392년(2024-05-23), P13과 같은 값).
+
+손으로 실행할 때:
+
+```powershell
+# 3절 "P13 경로"까지 (10회차 e4csfxgrdcm5_mirror·_dg와 test_pred_sites_e4csfxgrdcm5_mirror.parquet가 있어야 한다)
+& $py src\cv3_p21.py --run --log                                              # 판정 (memo:황혼 행 P21 판정, 아침 포함 여부·생성 조건)
+& $py src\make_p21_submission.py                                              # 10회차 발전소별 예측 + 황혼 행 채우기 → e4csfxgrdcmw5_mirror
+& $py src\make_dg_submission.py --src e4csfxgrdcmw5_mirror --name e4csfxgrdcmw5_mirror_dg   # [DG] 후처리
+& $py src\make_p21_submission.py --check e4csfxgrdcmw5_mirror_dg             # [P21-SUB] 1)~9) 조건 검사
+```
+
+- **사전 확인 (`make_p21_submission`):** [P21-SUB] 생성 조건 기록(memo), CLAUDE.md [P21] 문구 = 코드, 원본 생성량·10회차 발전소별 예측·DG 전 forecast·구성 해시, 10회차 DG 전 묶음 바이트 재현.
+- **소요 시간:** 따로 재지 않았다(모델 학습 없음). DG 후처리는 selftest(273/273)를 함께 돌린다.
+- **예측 합계 (MWh):**
+  - DG 전 60,563.5(G1 30,150.7 / G2 30,412.8).
+  - DG 뒤 60,091.7(G1 29,915.8 / G2 30,175.9). 10회차 `e4csfxgrdcm5_mirror_dg`(60,042.9) 대비 +0.081%.
+- **파일 해시 (원본, Windows):**
+  - `e4csfxgrdcmw5_mirror/forecast.csv` `6D4A2E04812309E2CC24695E3A9D63D5DD1BFE4D12D9107C4371A7725082AC8F`
+  - `e4csfxgrdcmw5_mirror_dg/forecast.csv` `A578EB21FFFB6DAD3C17F7EED5F693980B9765BDD222FFF8308C9B203A7188B2`
+  - 두 `composition.csv` `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE`(다른 제출 파일과 같음)
+  - 발전소별 예측 `data/processed/test_pred_sites_e4csfxgrdcmw5_mirror.parquet`(kwh_st·kwh_cb·kwh_p21·changed) `D6C94DC832E0636F59D8A5A218B2DAAC07E485780159DCC2DD9DF0D7968E4B32`
+  - 메타 `outputs/p21_final_meta.json`(대상·바꾼 행 수, 통계 칸 수, 해시)
+- **재현 한계:** 이 파일은 한 번 만들었고 다시 만들어 해시를 대조하지 않았다. `run_all.py`에 없다. 코드 제출 대상(리더보드 최고점)이 되면 `run_all.py`에 넣고 새 폴더에서 다시 실행해 해시를 대조해야 한다.
+
 ## 4. 단계별 소요 시간 (2026-10-22 실측, 위 하드웨어, 전원 연결)
 
 | 단계 | 시간 | 비고 |
