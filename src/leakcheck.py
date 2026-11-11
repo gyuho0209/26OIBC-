@@ -17,6 +17,7 @@ PAST   : 예측 시점보다 한참 전에 확정된 값 (예: fold 시작 이�
 외부 자료 (2026-11-03 추가, [GFS]): external_gfs = 받아 둔 NOAA GFS. 조건은 [공식, 10/28 공지·1:1 답변] 그대로다.
 전날 17시 이전 공개분만(원천 시각 검사), 발전소 좌표 없이 정한 넓은 영역의 요약값을 모든 발전소에 같은 값으로만(check_availability의 F4 검사).
 external_gefs (2026-11-05 추가, [G4]) = 받아 둔 NOAA GEFS. 조건은 external_gfs와 같다.
+external_cams (2026-11-11 추가, [P22]) = 받아 둔 CAMS 전 지구 예보(ADS, CC-BY-4.0). 조건은 external_gfs와 같다.
 """
 from __future__ import annotations
 
@@ -31,8 +32,9 @@ ALLOWED_KINDS = ("forecast_A", "forecast_B",
                  "train_stat",           # 학습 기간 고정 통계 (예: 관측소별 학습 구간 기압 분위)
                  "external_gfs",         # 받아 둔 NOAA GFS의 넓은 영역 요약값 (모든 발전소에 같은 값)
                  "external_gefs",        # 받아 둔 NOAA GEFS의 넓은 영역 요약값 (모든 발전소에 같은 값). [G4]에서 처음 사용
+                 "external_cams",        # 받아 둔 CAMS 전 지구 예보의 넓은 영역 요약값 (모든 발전소에 같은 값). [P22]에서 처음 사용
                  "holiday")              # 코드에 적은 휴일 달력 (src/holidays_kr.py). [공식, 운영 공지 10/27] 허용, [H]에서 처음 사용
-EXTERNAL_KINDS = ("external_gfs", "external_gefs")       # 외부 자료 종류 → 같은 시각에 모든 행이 같은 값이어야 함 (F4)
+EXTERNAL_KINDS = ("external_gfs", "external_gefs", "external_cams")       # 외부 자료 종류 → 같은 시각에 모든 행이 같은 값이어야 함 (F4)
 # 금지: 평가 구간에 없음 (발전 실적, 실측 기상, SMP) (→ 2026-11-04 공휴일 달력은 10/27 공지에 맞춰 허용 종류로 옮겼다)
 FORBIDDEN_KINDS = ("actual_energy", "observed_weather", "smp")
 REVIEW_KINDS = ("solar_calc",)

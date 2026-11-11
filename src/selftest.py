@@ -187,7 +187,7 @@ MODULES = ["leakcheck", "pipeline", "validators", "check_submission", "train_fin
            "diag_mirror_premise", "diag_distance_daytype", "diag_sameday_split", "diag_aging",
            "diag_alignment_outage", "diag_snow_count", "diag_snow", "diag_ab_missing", "rejudge_tiers", "cv3_acenter",
            "train_final_ab", "diag_judge_power", "cv3_nobr10", "cv3_nbr", "cv3_e3check", "check_availability",
-           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "cv3_p11", "cv3_p12", "cv3_p13", "make_p13_submission", "cv3_p14", "make_p14_submission", "site_ratio", "cv3_p15", "make_p15_submission", "cv3_p16", "make_p16_submission", "cv3_p17", "make_p17_submission", "cv3_p20", "cv3_p21", "make_p21_submission", "run_all"]
+           "gfs_grib", "gfs_features", "fetch_gfs", "cv3_gfs", "cv3_g2", "holidays_kr", "lowdemand_features", "cv3_h", "fetch_gfs_vars", "cv3_g3", "gefs_features", "fetch_gefs_spr", "cv3_g4", "cv3_p2", "make_p2_submission", "cv3_p1", "make_p1_submission", "fetch_gefs_avg", "cv3_g5", "cv3_p3", "make_p3_submission", "diag_p3_threads", "cv3_p4", "cv3_p5", "cv3_p6", "cv3_p8", "make_p8_submission", "cv3_p9", "cv3_p11", "cv3_p12", "cv3_p13", "make_p13_submission", "cv3_p14", "make_p14_submission", "site_ratio", "cv3_p15", "make_p15_submission", "cv3_p16", "make_p16_submission", "cv3_p17", "make_p17_submission", "cv3_p20", "cv3_p21", "make_p21_submission", "cams_grib", "cams_features", "fetch_cams", "cv3_p22", "run_all"]
 
 
 # ---------------------------------------------------------------- A·B 전용 모델
@@ -4662,6 +4662,286 @@ def import_test():
     return passed(f"{len(MODULES)}개")
 
 
+def _grib1(vals: np.ndarray, X: np.ndarray, *, la1=38.8, lo1=125.2, di=0.4, dj=0.4, table=128, param=169, run=None, step=33, tri=0, D=0, E=0,
+           nbits=16, R_bytes=b"\x00\x00\x00\x00", edition=1, flag=0x80, scan=0, bflag=0, unit=1) -> bytes:
+    """[P22 selftest] 합성 GRIB1 메시지 (단순 압축, 위경도 격자). X = 압축 정수, vals는 모양만 쓴다."""
+    import datetime as dt_
+    run = run or dt_.datetime(2023, 1, 15, 12)
+    nj, ni = vals.shape
+
+    def sm(v, n):
+        return ((abs(v) | (1 << (8 * n - 1))) if v < 0 else v).to_bytes(n, "big")
+    pds = bytearray(28)
+    pds[0:3] = (28).to_bytes(3, "big")
+    pds[3], pds[7], pds[8] = table, flag, param
+    pds[12], pds[13], pds[14], pds[15], pds[16] = run.year % 100 or 100, run.month, run.day, run.hour, run.minute
+    pds[17], pds[18], pds[19], pds[20] = unit, step, 0, tri
+    pds[24] = (run.year - 1) // 100 + 1
+    pds[26:28] = sm(D, 2)
+    gds = bytearray(32)
+    gds[0:3] = (32).to_bytes(3, "big")
+    gds[5] = 0
+    gds[6:8], gds[8:10] = ni.to_bytes(2, "big"), nj.to_bytes(2, "big")
+    gds[10:13], gds[13:16] = sm(round(la1 * 1000), 3), sm(round(lo1 * 1000), 3)
+    gds[16] = 0x80
+    gds[17:20], gds[20:23] = sm(round((la1 - dj * (nj - 1)) * 1000), 3), sm(round((lo1 + di * (ni - 1)) * 1000), 3)
+    gds[23:25], gds[25:27], gds[27] = round(di * 1000).to_bytes(2, "big"), round(dj * 1000).to_bytes(2, "big"), scan
+    bits = "".join(format(int(x), f"0{nbits}b") for x in X.ravel())
+    bits += "0" * (-len(bits) % 8)
+    data = int(bits, 2).to_bytes(len(bits) // 8, "big") if bits else b""
+    bds = bytearray(11) + data
+    bds[0:3] = len(bds).to_bytes(3, "big")
+    bds[3], bds[4:6], bds[6:10], bds[10] = bflag, sm(E, 2), R_bytes, nbits
+    body = bytes(pds) + bytes(gds) + bytes(bds) + b"7777"
+    return b"GRIB" + (8 + len(body)).to_bytes(3, "big") + bytes([edition]) + body
+
+
+def p22_tests(train_src: dict) -> None:
+    import ast, datetime as dt_
+    import cv3_p22 as N
+    import cv3_p13 as N13_
+    import cv3_p3 as C3_
+    import cams_grib as CG_
+    import cams_features as CF_
+    from cv3_p2 import dg_apply
+
+    def gate_blend():
+        sp = N.screen_pass
+        assert sp(-300_001.0, 300_000.0) and not sp(-300_000.0, 0.0) and not sp(-299_999.0, -1e6), "평균 문턱 (< −0.3M, 경계 불통과)"
+        assert sp(-2e6, 300_000.0) and not sp(-2e6, 300_001.0), "fold2 문턱 (≤ +0.3M, 경계 통과)"
+        rng = np.random.default_rng(22)
+        S, C = rng.uniform(0, 100, 40), rng.uniform(0, 100, 40)
+        t = rng.uniform(2.0, 5.0, 40)
+        a1 = dg_apply(C3_.blend(S, C), -0.005, t, 4.0)
+        a2 = C3_.blend(dg_apply(S, -0.005, t, 4.0), dg_apply(C, -0.005, t, 4.0))
+        assert np.allclose(C3_.blend(S, C), 0.5 * S + 0.5 * C, rtol=0, atol=1e-12) and np.abs(a1 - a2).max() < 1e-9 and C3_.BLEND_WEIGHT == 0.5, "50:50 결합·DG 순서"
+        return passed("평균 −300,001원·fold2 +300,000원 통과, 평균 −300,000원 이상·fold2 +300,001원 불통과, 0.5 × 학생e + 0.5 × CatBooste = cv3_p3.blend, 결합 뒤 DG = DG 뒤 결합")
+    record("P22: 문턱·50:50 결합", "통과", gate_blend)
+
+    def leak():
+        g2 = C3_.g2_cfg_plan()
+        cfg_t = N.e_cfg(g2)
+        ft = N.check_feats_t(cfg_t, g2)
+        assert ft[-2:] == N.COLS == ["cams_kt", "cams_tcc"] and len(ft) == 165 and C3_.feats_sha(ft) == N.FEATS_SHA_T, "165열"
+        kinds = P.kind_map_for(cfg_t)
+        assert not LC.kind_problems(N.COLS, kinds) and all(LC.kinds_of(kinds[c]) == ("external_cams",) for c in N.COLS), "종류 등록"
+        assert all(cfg_t["extra_src"][c] == -1020 for c in N.COLS) and "external_cams" in LC.EXTERNAL_KINDS and "external_cams" in LC.ALLOWED_KINDS, "원천 시각·F4 대상"
+        TR = {"src": train_src}
+        P.check_no_leak(ft, cfg_t, TR, None, where="selftest P22")
+        N.leak_negative(ft, cfg_t, TR, None)                       # 열마다 원천 시각 −419분이면 실패해야 통과
+        for c in N.COLS:
+            try:
+                P.check_no_leak(ft, {**cfg_t, "extra_kind": {**cfg_t["extra_kind"], c: ("actual_energy",)}}, TR, None, where="selftest P22 금지 종류")
+            except AssertionError:
+                pass
+            else:
+                return "다름", f"{c}를 actual_energy로 등록한 cfg를 통과시킴"
+        for bad in ({**cfg_t, "extra": list(cfg_t["extra"])[:-2] + ["cams_tcc", "cams_kt"]}, g2):
+            try:
+                N.check_feats_t(bad, g2)
+            except ValueError:
+                pass
+            else:
+                return "다름", "열 구성·순서가 다른 cfg를 통과시킴"
+        try:
+            N.e_cfg(cfg_t)
+        except ValueError:
+            pass
+        else:
+            return "다름", "CAMS 열을 두 번 붙임"
+        return passed("cams_kt·cams_tcc 원천 −1020·종류 external_cams(F4 대상) 누출 검사 통과, 열마다 원천 −419·actual_energy는 실패, 165열 해시 = 규칙 값, 순서 바뀜·중복은 실패")
+    record("P22: 누출·종류 등록·165열 해시", "통과", leak)
+
+    def grib():
+        rng = np.random.default_rng(5)
+        X = rng.integers(0, 2 ** 16, size=(15, 13))
+        vals = np.zeros((15, 13))
+        m1 = _grib1(vals, X, table=228, param=129, step=40, D=1, E=-3, R_bytes=bytes.fromhex("41100000"))   # R = 1.0
+        o = CG_.decode(m1)
+        want = (1.0 + X * 2.0 ** -3) / 10.0
+        assert o["pid"] == 228129 and o["step"] == 40 and o["run"] == dt_.datetime(2023, 1, 15, 12) and o["values"].shape == (15, 13), "머리 정보"
+        assert np.array_equal(o["values"], want.astype("float64")), "값 = (R + X·2^E) ÷ 10^D"
+        lat, lon = CG_.grid_axes(o)
+        assert np.isclose(lat[0], 38.8) and np.isclose(lat[-1], 33.2) and np.isclose(lon[0], 125.2) and np.isclose(lon[-1], 130.0), "축 (북→남, 서→동)"
+        assert int(CG_.box_mask(lat, lon).sum()) == 195, "사각형 195점"
+        m2 = _grib1(vals, X, param=164, step=41, tri=0)
+        assert [x["pid"] for x in map(CG_.decode, CG_.messages(m1 + m2))] == [228129, 164], "메시지 나누기"
+        for bad, why in ((_grib1(vals, X, edition=2), "GRIB2"), (_grib1(vals, X, flag=0xC0), "비트맵"), (_grib1(vals, X, scan=64), "주사 방식"),
+                         (_grib1(vals, X, bflag=0x40), "복잡 압축"), (_grib1(vals, X, tri=113), "시간 범위"), (_grib1(vals, X, unit=0), "시간 단위")):
+            try:
+                CG_.decode(bad)
+            except ValueError:
+                continue
+            return "다름", f"{why} 메시지를 받음"
+        try:
+            CG_.messages(m1 + b"xx" + m2)
+        except ValueError:
+            pass
+        else:
+            return "다름", "메시지 사이 잡음을 받음"
+        return passed("합성 GRIB1: pid 228129·예보 시간·실행 시각, 값 = (R + X·2^E) ÷ 10^D (E·D 음수 포함, R IBM 실수), 축 북→남·서→동·195점, "
+                      "GRIB2·비트맵·주사 방식 64·복잡 압축·알 수 없는 시간 범위·시간 단위·사이 잡음은 거부")
+    record("P22: GRIB1 해독기", "통과", grib)
+
+    def features():
+        run = dt_.date(2024, 3, 1)
+        box = np.ones((2, 2), dtype=bool)
+        V = {}
+        for s in CG_.STEPS:                                  # ssrd 시간 평균 F(L) = L W/m², ssrdc 100 W/m², tcc(s) = s/100
+            V[(run, 169, s)] = np.full((2, 2), 3600.0 * sum(range(1, s + 1)))
+            V[(run, 228129, s)] = np.full((2, 2), 3600.0 * 100 * s)
+            V[(run, 164, s)] = np.full((2, 2), s / 100.0)
+        r = CF_.run_hours(V, run, box)
+        L = np.arange(33, 48)
+        assert r.shape == (15, 3) and np.allclose(r[:, 0], L) and np.allclose(r[:, 1], 100.0) and np.allclose(r[:, 2], (2 * L - 1) / 200), "run_hours (L 33~47)"
+        V2 = dict(V)
+        V2[(run, 169, 40)] = V2[(run, 169, 39)] - 7200.0         # 줄어드는 누적 → 그 시간 0, 다음 시간 큼
+        r2 = CF_.run_hours(V2, run, box)
+        assert r2[40 - 33, 0] == 0.0 and r2[39 - 33, 0] >= 0, "음수 일사는 격자점에서 0"
+        day = run + dt_.timedelta(days=2)
+        t = CF_.make_table([day], [r])
+        ts = pd.DatetimeIndex([pd.Timestamp(day).tz_localize("Asia/Seoul") + pd.Timedelta(hours=h) for h in range(1, 25)]).as_unit("us")
+        c = CF_.cams_columns(ts, t)
+        h = np.arange(1, 25)
+        ok = (h >= 6) & (h <= 20)
+        kt_want = np.minimum((27 + h[ok]) / np.maximum(100.0, 50.0), 3.0)
+        assert np.allclose(c["cams_kt"][ok], kt_want, atol=1e-6) and np.allclose(c["cams_tcc"][ok], (2 * (27 + h[ok]) - 1) / 200, atol=1e-6), "L = 27 + h"
+        assert np.isnan(c["cams_kt"][~ok]).all() and np.isnan(c["cams_tcc"][~ok]).all(), "h 6~20 밖 NaN"
+        assert np.array_equal(np.isnan(c["cams_kt"]), CF_.expected_nan(ts)), "expected_nan = 실제 결측"
+        far = pd.DatetimeIndex([pd.Timestamp("2021-01-18 12:00", tz="Asia/Seoul"), pd.Timestamp("2026-06-01 12:00", tz="Asia/Seoul"),
+                                pd.Timestamp("2021-01-19 12:00", tz="Asia/Seoul")]).as_unit("us")
+        assert CF_.expected_nan(far).tolist() == [True, True, False], "받은 실행 범위 밖 대상일 NaN"
+        rr = r.copy()
+        rr[:, 1] = 10.0                                       # 분모 10 → 하한 50
+        k2 = CF_.cams_columns(ts, CF_.make_table([day], [rr]))["cams_kt"][ok]
+        assert np.allclose(k2, (27 + h[ok]) / 50.0, atol=1e-6), "분모 하한 50"
+        rr[:, 0] = 1000.0                                     # 1000 ÷ 50 = 20 → 상한 3.0
+        k3 = CF_.cams_columns(ts, CF_.make_table([day], [rr]))["cams_kt"][ok]
+        assert np.allclose(k3, 3.0), "상한 3.0"
+        fr = pd.DataFrame({"ts": ts, "site_id": "PV1", "gfs_kt": 0.0, **{g: 0.0 for g in CF_.G2_FEATS}})
+        FR = {17: fr.copy()}
+        src = CF_.attach_p22(FR, t, "selftest")
+        assert list(FR[17].columns[-2:]) == CF_.P22_FEATS and src == {"cams_kt": -1020, "cams_tcc": -1020}, "붙이기·원천 시각"
+        try:
+            CF_.attach_p22(FR, t, "selftest 중복")
+        except AssertionError:
+            pass
+        else:
+            return "다름", "CAMS 열을 두 번 붙임"
+        assert CF_.CAMS_MANIFEST_SHA256 is None or len(CF_.CAMS_MANIFEST_SHA256) == 64, "manifest 해시 자리"
+        return passed("run_hours: 누적 차분 ÷ 3600(격자점 음수는 0)·tcc 앞뒤 평균, 행 = L 33~47, ts 시 h ↔ L = 27 + h, h 6~20 밖 NaN = expected_nan, "
+                      "받은 실행 범위 밖 대상일 NaN, kt 하한 50·상한 3.0, attach_p22 열 순서·원천 −1020·중복 거부")
+    record("P22: CAMS 열 계산·결측 설계", "통과", features)
+
+    def fetch_plan():
+        ms = CG_.months()
+        n = sum((l - f).days + 1 for f, l in ms)
+        req = CG_.request_for(*ms[0])
+        assert len(ms) == 65 and ms[0] == (dt_.date(2021, 1, 17), dt_.date(2021, 1, 31)) and ms[-1] == (dt_.date(2026, 5, 1), dt_.date(2026, 5, 29)), "달 65개"
+        assert n == len(CG_.run_days()) == CF_.N_RUNS == 1959, "실행 1,959회"
+        assert req == {"variable": list(CG_.VARS), "date": ["2021-01-17/2021-01-31"], "time": ["12:00"], "leadtime_hour": [str(s) for s in range(32, 48)],
+                       "type": ["forecast"], "data_format": "grib", "area": [39, 125, 33, 130]}, "요청 내용"
+        assert max((l - f).days + 1 for f, l in ms) * len(CG_.VARS) * len(CG_.STEPS) <= 1488 < 10000, "요청 비용 ≤ 1,488 (한도 10,000)"
+        assert CG_.SRC_MIN == -1020 == 22 * 60 - 2 * 1440 + 9 * 60, "원천 시각 = D-2 22:00 UTC"
+        return passed("달 65건(2021-01-17~2026-05-29 실행 1,959회), 요청 = 변수 3·12 UTC·예보 시간 32~47·grib·사각형, 비용 ≤ 1,488, 원천 −1020 = D-2 22:00 UTC")
+    record("P22: 받기 계획", "통과", fetch_plan)
+
+    smp = P.load_smp_train()
+    cfg = {**E4, "target": "cs", "extra": list(N.COLS), "extra_src": {c: CF_.P22_SRC_MIN for c in N.COLS}, "extra_kind": dict(CF_.P22_KINDS)}
+    F, gen, start, end = p3_frames(train_src, cfg)
+    ts = F[17].ts
+    tr_mask = (ts < start).to_numpy()
+    sel = ((ts >= start) & (ts <= end)).to_numpy()
+    PR = {r: F[r][sel].reset_index(drop=True) for r in P.ROUNDS}
+    real = P.fit
+
+    def lgb_path():
+        p1, m, feats, _, imp = N.train_one("lgb", {**cfg, "n_rounds": 30}, F, PR, tr_mask, smp, 7, total=30)
+        p2 = N.train_one("lgb", {**cfg, "n_rounds": 30}, F, PR, tr_mask, smp, 7, total=30)[0]
+        a = P.train_predict({**cfg, "n_rounds": 30, "params": {"seed": 7}}, F, PR, tr_mask, smp)
+        assert P.fit is real, "fit 복귀"
+        assert feats[-2:] == N.COLS and np.array_equal(p1, a) and N.arr_sha(p1) == N.arr_sha(p2), "학생e 경로 ≠ 직접 학습, 또는 같은 시드 2회가 다름"
+        assert set(imp) == set(N.COLS) and all(0.0 <= v["share"] <= 1.0 and 1 <= v["rank"] <= v["n"] == len(feats) for v in imp.values()), f"중요도 {imp}"
+        for bad_cfg, tot in (({**cfg, "n_rounds": 30}, 40), ({**cfg, "n_rounds": 30, "extra": ["cams_tcc", "cams_kt"]}, 30)):
+            try:
+                N.train_one("lgb", bad_cfg, F, PR, tr_mask, smp, 7, total=tot)
+            except ValueError:
+                pass
+            else:
+                return "다름", "라운드가 다르거나 끝 두 열이 규칙 순서가 아닌 학습을 통과시킴"
+            assert P.fit is real, "예외 뒤 fit 복귀"
+        return passed("학생e 경로(시드만 덮어씀) = 직접 학습(바이트 같음), 같은 시드 2회 값 해시 같음, 끝 두 열 cams_kt·cams_tcc, 두 열 중요도, 라운드 불일치·열 순서 바뀜은 실패, fit 복귀")
+    record("P22: 학생e 학습 경로·설정 확인·결정성 (LightGBM)", "통과", lgb_path)
+
+    def cb_path():
+        p1, m, feats, _, imp = N.train_one("cb", cfg, F, PR, tr_mask, smp, 7, total=20)
+        p2 = N.train_one("cb", cfg, F, PR, tr_mask, smp, 7, total=20)[0]
+        b = C3_.train_predict_cb(cfg, F, PR, tr_mask, smp, 7, fit_fn=lambda X, y, w, sd: N13_.cb_fit_m(X, y, w, sd, iterations=20))[0]
+        assert P.fit is real and C3_.CB_PARAMS["iterations"] == 1200 and C3_.CB_PARAMS["learning_rate"] == 0.06, "fit 복귀·기본 설정"
+        assert feats[-2:] == N.COLS and np.abs(p1 - b).max() <= 1e-6 and N.arr_sha(p1) == N.arr_sha(p2), "CatBooste 경로 ≠ 직접 학습, 또는 같은 시드 2회가 다름"
+        bad = C3_.resolved_problems(C3_.model_params(m), {**C3_.CB_RESOLVED, "iterations": 20, "random_seed": 7})
+        assert not bad and m.tree_count_ == 20 and set(imp) == set(N.COLS), f"CatBoost 설정 {bad}"
+        return passed("CatBooste 경로(P3 설정, 반복 수만) = 직접 학습, 같은 시드 2회 값 해시 같음, 실제 설정 = P3, 끝 두 열 CAMS, CB_PARAMS 그대로, fit 복귀")
+    record("P22: CatBooste 학습 경로·설정 확인·결정성", "통과", cb_path)
+
+    def gate():
+        rows = []
+        for s_, f_, dd in (("S1", "fold2", -0.5), ("S1", "fold3", -0.3), ("S2", "fold2", -0.4), ("S2", "fold3", -0.2)):
+            rows += [{"experiment": f"cv3p13:P13:{s_}:{f_}", "change": "", "val_W": 100e6}, {"experiment": f"cv3p22:P22:{s_}:{f_}", "change": "", "val_W": 100e6 + dd * 1e6}]
+        memo = "… 판정 v2 fold2·3 → 차이 없음(유지), 최종 차이 없음(유지). A -0.350M, 가드 위반 없음. ΔW …"
+        lg = pd.DataFrame(rows + [{"experiment": N.MEMO, "change": memo, "val_W": "NA"}])
+        ok1, t1 = N.gate_from_log(lg, remaining=8)
+        ok2, _ = N.gate_from_log(lg, remaining=5)
+        ok3, _ = N.gate_from_log(lg.assign(change=lg.change.str.replace("가드 위반 없음", "가드 위반 fold2")), remaining=8)
+        ok4, _ = N.gate_from_log(lg[lg.experiment != N.MEMO], remaining=8)
+        assert ok1 and "A -0.350M" in t1 and "P22 − P13" in t1 and not ok2 and not ok3 and not ok4, f"{ok1} {ok2} {ok3} {ok4} {t1}"
+        return passed("A = 로그 4칸 (P22 − P13) 평균 −0.350M: 8회 남음(−0.3M) 충족, 5회 남음(−0.6M) 불충족, 가드 위반·memo 없음이면 불충족")
+    record("P22: 생성 조건 계산", "통과", gate)
+
+    def fixed():
+        bad_mods = ("xgboost", "torch", "http", "urllib", "socket", "requests", "ssl", "cdsapi", "ecmwf", "multiurl")
+        for fname in ("cv3_p22.py", "cams_features.py", "cams_grib.py"):
+            with open(os.path.join(P.ROOT, "src", fname), encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            mods = []
+            for n in ast.walk(tree):
+                mods += [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                if isinstance(n, ast.Constant) and isinstance(n.value, str) and "smp.csv" in n.value and "train" not in n.value:
+                    mods.append(n.value)
+            assert not [m for m in mods if m.split(".")[0] in bad_mods or "smp.csv" in m], f"{fname}: 금지 import·경로 {mods}"
+            if fname == "cv3_p22.py":
+                args = [n.args[0].value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+                bad = [a_ for a_ in args if any(x in a_ for x in ("round", "iter", "ratio", "blend", "seed", "thresh", "fold", "-tag", "base", "name", "cell",
+                                                                  "lr", "rate", "col", "src", "min", "clip", "step", "hour", "area"))]
+                assert not bad, f"cv3_p22.py: 설정·비율·기준을 바꾸는 인자 {bad}"
+        with open(os.path.join(P.ROOT, "src", "fetch_cams.py"), encoding="utf-8") as fh:
+            ftree = ast.parse(fh.read())
+        top = [x.name for n in ftree.body if isinstance(n, ast.Import) for x in n.names] + [n.module or "" for n in ftree.body if isinstance(n, ast.ImportFrom)]
+        assert not [m for m in top if m.split(".")[0] in bad_mods], "fetch_cams: 접속 패키지는 함수 안에서만 불러옴"
+        g2 = P.feats_for(C3_.g2_cfg_plan())
+        assert (N.LGB_ROUNDS, N.CB_ITERS, N.LR, N.N_T, N.RULE_COMMIT, N.P13_MEAN_M, N.STE_TAG, N.CBE_TAG, N.STM_TAG, N.CBM_TAG, N.DET_CELL, N.DET_SEED,
+                N.SCREEN_MEAN_THR, N.SCREEN_F2_MAX, N.SCREEN_CELLS, N.STAGE2_CELLS) == \
+               (1800, 2400, 0.06, 165, "9422267", 128.834, "E4csF1G2dse", "E4csF1G2cbe", "E4csF1G2dsm", "E4csF1G2cbm", ("S1", "fold2"), 2024,
+                -300_000.0, 300_000.0, [("S1", "fold2"), ("S1", "fold3")], [("S2", "fold2"), ("S2", "fold3")]), "고정값"
+        assert N.FEATS_SHA_T == C3_.feats_sha(g2 + ["cams_kt", "cams_tcc"]) == "7b4c46ce73ebea4d0479516af7e17755d514466eceddbcb56ea675f726975cde", "165열 해시"
+        assert N.CYCLE_SPLIT == {"fold2": (dt_.date(2023, 6, 29), "47r3", "48r1"), "fold3": (dt_.date(2024, 11, 14), "48r1", "49r1")}, "판 경계 (PLAN 5장)"
+        assert (CG_.STEPS, CG_.L_OFF, CG_.AREA, CG_.RUN_HOUR, CG_.SRC_MIN) == (list(range(32, 48)), 27, [39, 125, 33, 130], 12, -1020), "CAMS 고정값"
+        with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert all(x in text for x in N.RULE_TEXTS), "CLAUDE.md [P22] 문구"
+        assert N.STAGE2_TEXT in N.rule_block(text, N.RULE_KEY, "[P22-SUB]") and N.SUB_APPROVAL in N.rule_block(text, "[P22-SUB]", "[P22-LB]"), "사전 승인 문구 위치"
+        for name in ("pipeline.py", "train_final.py", "cv3.py", "run_all.py", "cv3_seedsets.py", "check_availability.py", "validators.py", "cv3_p3.py", "cv3_p8.py",
+                     "cv3_p13.py", "make_p13_submission.py", "cv3_p14.py", "cv3_p20.py", "cv3_p21.py", "make_p21_submission.py", "gfs_features.py", "leakcheck.py"):
+            with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
+                t2 = ast.parse(fh.read())
+            for n in ast.walk(t2):
+                mods = [x.name for x in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else []
+                assert not {"cv3_p22", "cams_features", "cams_grib", "fetch_cams"} & {m.split(".")[0] for m in mods}, f"{name}가 P22 모듈을 불러옴"
+        return passed("1800·2400·학습률 0.06·165열 해시·태그·기준 P13(128.834M)·문턱 −0.3M·+0.3M·칸 고정, 판 경계·CAMS 예보 시간·영역·원천 −1020 고정, 바꾸는 인자 없음, "
+                      "CLAUDE.md 문구와 같음, cv3_p22·cams_features·cams_grib에 접속 패키지·평가 SMP 없음(fetch_cams는 함수 안에서만), 공통 경로가 P22 모듈을 불러오지 않음")
+    record("P22: 고정값·인자 없음·경로 불변", "통과", fixed)
+
+
 def main() -> int:
     sites = pd.read_csv(f"{P.RAW}/sites.csv")
     print("== 모듈 불러오기 ==", flush=True)
@@ -4715,6 +4995,8 @@ def main() -> int:
     p20_tests(train_src)
     print("== P21 황혼 행 채우기 ==", flush=True)
     p21_tests()
+    print("== P22 P13 + CAMS ==", flush=True)
+    p22_tests(train_src)
     print("== 묶음 구성 검사 ==", flush=True)
     group_tests(sites, pd.read_csv(f"{P.PROC}/composition_mirror.csv"))
     print("== 제출 검사 ==", flush=True)
