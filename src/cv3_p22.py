@@ -77,6 +77,10 @@ DET_TEXT = "fold2·S1 시드 2024 두 모델 결정성 2회째"
 STAGE2_TEXT = "(사용자 사전 승인 2026-11-11, 결과 전: 1단계가 통과하면 승인 없이 2단계(fold2·S2, fold3·S2 × 시드 11·99·777 × 두 모델)를 실행하고 판정까지 기록한다)"
 SUB_APPROVAL = "(사용자 사전 승인 2026-11-11, 결과 전: 충족하면 승인 없이 제출 파일을 만들고 [P22-SUB] 점검까지 한다. 제출은 하지 않는다)"
 RULE_TEXTS = (RULE_KEY, CHANGE_TEXT, SRC_TEXT, DEF_TEXT, BLEND_TEXT, SCREEN_TEXT, DET_TEXT, STAGE2_TEXT, SUB_APPROVAL, FEATS_SHA_T)
+# 단락 경계 = [P22-SUB]·[P22-LB] 단락 머리말 (2026-11-13 정정: 11/12 결정 기록 본문의 "[P22-SUB] 생성" 문구가
+# 처음 나오는 "[P22-SUB]"가 되어 [P22] 단락이 해시 기록 앞에서 끊겼다. 규칙 문구·값은 그대로)
+SUB_HEAD = "[P22-SUB] (2026-11-11 16:25"
+LB_HEAD = "[P22-LB] (2026-11-11 16:25"
 SCREEN_MEAN_THR = -300_000.0          # 원. 두 칸 평균 ΔW가 미만(<)이면 통과, −300,000원 정확히는 불통과
 SCREEN_F2_MAX = 300_000.0             # 원. fold2·S1 ΔW가 이하(≤)이면 통과, +300,000원 정확히는 통과
 SCREEN_CELLS = [("S1", "fold2"), ("S1", "fold3")]
@@ -237,9 +241,11 @@ def check_rule(need_store: bool = False) -> None:
     for key in RULE_TEXTS:
         if key not in text:
             sys.exit(f"[사전 확인 실패] CLAUDE.md 문구가 코드와 다름: {key}")
-    if STAGE2_TEXT not in rule_block(text, RULE_KEY, "[P22-SUB]") or SUB_APPROVAL not in rule_block(text, "[P22-SUB]", "[P22-LB]"):
+    if text.count(SUB_HEAD) != 1 or text.count(LB_HEAD) != 1:
+        sys.exit("[사전 확인 실패] CLAUDE.md [P22-SUB]·[P22-LB] 머리말이 하나씩이 아님")
+    if STAGE2_TEXT not in rule_block(text, RULE_KEY, SUB_HEAD) or SUB_APPROVAL not in rule_block(text, SUB_HEAD, LB_HEAD):
         sys.exit("[사전 확인 실패] CLAUDE.md [P22]·[P22-SUB]의 사전 승인 문구 위치가 다름")
-    if need_store and (CF.CAMS_MANIFEST_SHA256 is None or CF.CAMS_MANIFEST_SHA256 not in rule_block(text, RULE_KEY, "[P22-SUB]")):
+    if need_store and (CF.CAMS_MANIFEST_SHA256 is None or CF.CAMS_MANIFEST_SHA256 not in rule_block(text, RULE_KEY, SUB_HEAD)):
         sys.exit("[사전 확인 실패] CAMS manifest 해시가 코드(cams_features)와 CLAUDE.md [P22] 정정 표시에 같이 있어야 함")
     plan = plan_regions()
     if plan != G2_REGIONS or list(plan) != G2_FEATS:
@@ -936,7 +942,7 @@ def run(a) -> None:
         print("\n1단계 미달 → P22를 닫는다. 기록은 --screen-report --log", flush=True)
         return
     with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
-        if STAGE2_TEXT not in rule_block(fh.read(), RULE_KEY, "[P22-SUB]"):
+        if STAGE2_TEXT not in rule_block(fh.read(), RULE_KEY, SUB_HEAD):
             stop.set()
             sys.exit("[중단] CLAUDE.md [P22]에 2단계 사전 승인 표시가 없음 → 2단계 학습 안 함")
     done("2단계 시작 조건: 1단계 통과, 사용자 사전 승인 표시 있음")

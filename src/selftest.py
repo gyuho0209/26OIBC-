@@ -4973,7 +4973,8 @@ def p22_tests(train_src: dict) -> None:
         with open(os.path.join(P.ROOT, "CLAUDE.md"), encoding="utf-8") as fh:
             text = fh.read()
         assert all(x in text for x in N.RULE_TEXTS), "CLAUDE.md [P22] 문구"
-        assert N.STAGE2_TEXT in N.rule_block(text, N.RULE_KEY, "[P22-SUB]") and N.SUB_APPROVAL in N.rule_block(text, "[P22-SUB]", "[P22-LB]"), "사전 승인 문구 위치"
+        assert N.STAGE2_TEXT in N.rule_block(text, N.RULE_KEY, N.SUB_HEAD) and N.SUB_APPROVAL in N.rule_block(text, N.SUB_HEAD, N.LB_HEAD), "사전 승인 문구 위치"
+        assert N.CF.CAMS_MANIFEST_SHA256 in N.rule_block(text, N.RULE_KEY, N.SUB_HEAD), "CAMS manifest 해시가 [P22] 단락 안"
         for name in ("pipeline.py", "train_final.py", "cv3.py", "run_all.py", "cv3_seedsets.py", "check_availability.py", "validators.py", "cv3_p3.py", "cv3_p8.py",
                      "cv3_p13.py", "make_p13_submission.py", "cv3_p14.py", "cv3_p20.py", "cv3_p21.py", "make_p21_submission.py", "gfs_features.py", "leakcheck.py"):
             with open(os.path.join(P.ROOT, "src", name), encoding="utf-8") as fh:
