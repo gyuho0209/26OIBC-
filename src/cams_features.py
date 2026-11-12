@@ -25,7 +25,7 @@ from gfs_features import G2_FEATS, kt_ratio, time_index
 
 OUT = os.path.join(P.ROOT, "data", "external", "cams")
 RAW = os.path.join(OUT, "raw")
-CAMS_MANIFEST_SHA256 = None          # 다운로드 뒤 --verify 값을 [P22] 정정 표시와 함께 적는다. None이면 저장본을 읽지 않는다
+CAMS_MANIFEST_SHA256 = "1A0C95C05C26284E13FF15EF4D4C6B10705D80DD92179E001DBCF39A737A314F"   # 2026-11-13 01:43 받기 완료 뒤 --verify 값, CLAUDE.md [P22] 정정 표시와 같음
 N_RUNS = 1959
 P22_SRC_MIN = CG.SRC_MIN             # −1020 (D-1 07:00 KST)
 P22_FEATS = ["cams_kt", "cams_tcc"]
