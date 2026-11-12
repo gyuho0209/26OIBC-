@@ -18,6 +18,8 @@
     python src/diag_fx_gap.py --preset P15 [--log] [--cand-sub <폴더>]  # P15+DG vs P13+DG ([P15-SUB]). fold3 후보는 cv3_p15.bundle_w_p15, 기준은 cv3_p13.bundle_w_p13
     python src/diag_fx_gap.py --preset P16 [--log] [--cand-sub <폴더>]  # P16+DG vs P13+DG ([P16-SUB]). fold3 후보는 cv3_p16.bundle_w_p16, 기준은 cv3_p13.bundle_w_p13
     python src/diag_fx_gap.py --preset P17 [--log] [--cand-sub <폴더>]  # P17+DG vs P13+DG ([P17-SUB]). fold3 후보는 cv3_p17.bundle_w_p17, 기준은 cv3_p13.bundle_w_p13
+    python src/diag_fx_gap.py --preset P22 [--log] [--cand-sub <폴더>]  # P22+DG vs P13+DG ([P22-SUB]). fold3 후보는 cv3_p22.bundle_w_p22, 기준은 cv3_p13.bundle_w_p13 (둘 다 P21 없음),
+                                                                         #   평가 구간 기준은 12회차 e4csfxgrdcmw5_mirror_dg (둘 다 P21 적용)
 
 값 = 묶음·시각별 |후보 예측 − 기준 예측|의 평균 ÷ 예측 평균.
   (1) fold3 검증 예측, 시드 세트 S1·S2 (세트 안 시드 3개의 발전소별 중앙값, mirror, fold3 학습 구간의 s·t̄)
@@ -100,7 +102,12 @@ PRESETS = {
     "P17": {"cand_tag": "E4csF1G2dsr", "base_tag": "E4csF1G2dsm", "cand_sub": "e4csfxgrdcmr5_mirror_dg", "base_sub": "e4csfxgrdcm5_mirror_dg", "p17": True,
             "cand_log": "cv3p17:P17:{}:" + FOLD, "base_log": "cv3p13:P13:{}:" + FOLD, "cand_label": "P17+DG", "base_label": "P13+DG",
             "memo": "memo:P17 제출 전 점검", "rule": "규칙: [P17-SUB] 2026-11-09 00:21 고정", "next": "P17"},
+    # [P22-SUB] (PLAN_p22 8장): (1) fold3 검증 P22+DG vs P13+DG (둘 다 P21 없음), (2) 평가 구간 e4csfxgrdcmew5_mirror_dg vs e4csfxgrdcmw5_mirror_dg (둘 다 P21 적용)
+    "P22": {"cand_tag": "E4csF1G2dse", "base_tag": "E4csF1G2dsm", "cand_sub": "e4csfxgrdcmew5_mirror_dg", "base_sub": "e4csfxgrdcmw5_mirror_dg", "p22": True,
+            "cand_log": "cv3p22:P22:{}:" + FOLD, "base_log": "cv3p13:P13:{}:" + FOLD, "cand_label": "P22+DG", "base_label": "P13+DG",
+            "memo": "memo:P22 제출 전 점검", "rule": "규칙: [P22-SUB] 2026-11-11 16:25 고정", "next": "P22"},
 }
+P21DG_SHA = "A578EB21FFFB6DAD3C17F7EED5F693980B9765BDD222FFF8308C9B203A7188B2"   # e4csfxgrdcmw5_mirror_dg, 리더보드 12회차 ([P22-SUB] 기준)
 P3DG_SHA_PREFIX = "7D26B6B13153EAC7"              # e4csfxgrc5_mirror_dg, 리더보드 8회차 (REPRODUCE 5절)
 P8DG_SHA_PREFIX = "B41A651FB8248335"              # e4csfxgrdc5_mirror_dg, 리더보드 9회차 ([P13-SUB] 기준)
 P13DG_SHA_PREFIX = "24B90D986432B353"             # e4csfxgrdcm5_mirror_dg, 리더보드 10회차 ([P14-SUB] 기준)
@@ -161,6 +168,8 @@ def main() -> int:
         sys.exit(f"[중단] {base_sub} 해시가 생성 기록과 다름: {sha[base_sub][:16]}")
     if a.preset in ("P14", "P15", "P16", "P17") and not sha[base_sub].startswith(P13DG_SHA_PREFIX):
         sys.exit(f"[중단] {base_sub} 해시가 생성 기록과 다름: {sha[base_sub][:16]}")
+    if a.preset == "P22" and sha[base_sub] != P21DG_SHA:
+        sys.exit(f"[중단] {base_sub} 해시가 생성 기록과 다름: {sha[base_sub][:16]}")
     c1, c2 = (pd.read_csv(os.path.join(SUB, n, "composition.csv")) for n in (cand_sub, base_sub))
     if not c1.equals(c2):
         sys.exit("[중단] 두 제출 파일의 구성이 다름")
@@ -190,10 +199,15 @@ def main() -> int:
     par = dg_params(sites, cap)
     T1, REF, W_c, W_b = {}, {}, {}, {}
     for st in RUN_SETS:
-        if c.get("p8") or c.get("p13") or c.get("p14") or c.get("p15") or c.get("p16") or c.get("p17"):   # [P8] 증류 학생 + CatBoost vs P3+DG. [P13] 학생m·CatBoostm vs P8+DG. [P14]~[P17] vs P13+DG
+        if c.get("p8") or c.get("p13") or c.get("p14") or c.get("p15") or c.get("p16") or c.get("p17") or c.get("p22"):   # [P8] 증류 학생 + CatBoost vs P3+DG. [P13] 학생m·CatBoostm vs P8+DG. [P14]~[P17]·[P22] vs P13+DG
             from cv3_p8 import bundle_w_p8
             from cv3_p3 import bundle_w_p3
-            if c.get("p17"):
+            if c.get("p22"):
+                from cv3_p13 import bundle_w_p13
+                from cv3_p22 import bundle_w_p22
+                gf, ff, rf = bundle_w_p22(st, FOLD, par, mirror, cap, smp, smp_df)[:3]
+                gb, fb, rb = bundle_w_p13(st, FOLD, par, mirror, cap, smp, smp_df)[:3]
+            elif c.get("p17"):
                 from cv3_p13 import bundle_w_p13
                 from cv3_p17 import bundle_w_p17
                 gf, ff, rf = bundle_w_p17(st, FOLD, par, mirror, cap, smp, smp_df)[:3]
