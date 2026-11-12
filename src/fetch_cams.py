@@ -3,7 +3,8 @@
 사용:
     python -I src/fetch_cams.py --test          # 연결 시험 1회: 실행 2023-01-15 12 UTC, ssrd 1개, 예보 시간 32·33, 사각형
     python -I src/fetch_cams.py --test-decode   # 해독 확인 1회: 같은 실행, 변수 3개, 예보 시간 27~51(대상일 0~24시 KST, 밤·낮 모두)
-    python -I src/fetch_cams.py --all           # 65건(달마다 1건) 요청·내려받기, manifest 작성. 이미 받은 달은 건너뜀, 작업 ID는 jobs.json에 남겨 이어 받음
+    python -I src/fetch_cams.py --all           # 남은 달을 6달까지 묶어 순차 요청·내려받기 → 달별 파일로 나눠 manifest 작성. 이미 받은 달은 건너뜀, 작업 ID는 jobs.json에 남겨 이어 받음
+                                                # (→ 2026-11-12 사용자 결정: 처음 35달은 달마다 1건으로 받았고, 그 뒤는 대기열 지연 때문에 묶음 요청. 자료 내용은 같다)
     python -I src/fetch_cams.py --verify        # 받기 점검 (접속 없음)
 
 키: cdsapi가 ~/.cdsapirc를 스스로 읽는다. 이 스크립트는 키 파일을 열지 않고, 키를 출력·기록하지 않는다.
@@ -30,7 +31,15 @@ MAX_OUTSTANDING = 1                  # ADS 응답 "Maximum number queued request
 POLL_S = 15
 HOLD_S = 120
 QUEUE_MSG = "Maximum number queued requests"
-MAN_COLS = ["month", "first_run", "last_run", "request_sha256", "request_id", "created_utc", "started_utc", "finished_utc", "downloaded_utc", "bytes", "sha256"]
+MAN_COLS = ["month", "first_run", "last_run", "request_sha256", "request_id", "created_utc", "started_utc", "finished_utc", "downloaded_utc", "bytes", "sha256", "chunk"]
+# (→ 2026-11-12 사용자 결정) 묶음 요청: ADS 대기열이 요청마다 46분~4시간 넘게 걸려 65건을 마감(11/12 18:00) 안에 받을 수 없어서, 남은 달을 이어진 달끼리
+# CHUNK_MONTHS개까지(비용 ≤ COST_LIMIT) 1건으로 요청한다. 변수·실행·예보 시간·영역·형식은 달 요청과 같고, 받은 파일을 메시지마다 실행 날짜의 달로 나눠
+# 원래 순서대로 이어 붙인 달별 파일(raw/YYYYMM.grib)과 manifest 행을 만든다(chunk 열 = 묶음 키, request_id·시각은 묶음 요청 값). 묶음 원본은 raw/chunks/에 두고 chunks.csv에 해시를 적는다.
+CHUNK_MONTHS = 6
+COST_LIMIT = 10000                   # ADS 비용 API 한도 (PLAN 4장: 비용 = 실행 일수 × 예보 시간 16 × 변수 3, 한 달 31일 1,488)
+CHUNKS = os.path.join(OUT, "chunks.csv")
+RAW_CHUNK = os.path.join(RAW, "chunks")
+CHUNK_COLS = ["chunk", "first_run", "last_run", "months", "request_sha256", "request_id", "created_utc", "started_utc", "finished_utc", "downloaded_utc", "bytes", "sha256", "n_msg"]
 
 
 def sha_file(p: str) -> str:
@@ -193,6 +202,54 @@ def month_key(first: dt.date) -> str:
     return f"{first:%Y%m}"
 
 
+def req_cost(first: dt.date, last: dt.date) -> int:
+    """ADS 비용 = 실행 일수 × 예보 시간 수 × 변수 수 (비용 API 값 1,488 = 31 × 16 × 3과 같은 식)."""
+    return ((last - first).days + 1) * len(CG.STEPS) * len(CG.VARS)
+
+
+def chunk_key(ms: list[tuple[dt.date, dt.date]]) -> str:
+    return month_key(ms[0][0]) if len(ms) == 1 else f"{month_key(ms[0][0])}-{month_key(ms[-1][0])}"
+
+
+def group_chunks(todo: list[tuple[dt.date, dt.date]]) -> list[tuple[str, list[tuple[dt.date, dt.date]]]]:
+    """남은 달(시간 순) → [(키, 달 목록)]. 이어진 달끼리 CHUNK_MONTHS개까지, 비용 ≤ COST_LIMIT로 묶는다. 한 달짜리 키는 달 키(YYYYMM)와 같다."""
+    out, cur = [], []
+    for f, l in todo:
+        if cur and (len(cur) >= CHUNK_MONTHS or cur[-1][1] + dt.timedelta(days=1) != f or req_cost(cur[0][0], l) > COST_LIMIT):
+            out.append(cur)
+            cur = []
+        cur.append((f, l))
+    if cur:
+        out.append(cur)
+    return [(chunk_key(c), c) for c in out]
+
+
+def key_months(k: str, rng: dict) -> list[tuple[dt.date, dt.date]]:
+    """작업 키(YYYYMM 또는 YYYYMM-YYYYMM) → 달 목록."""
+    a, b = (k.split("-") + [k])[:2]
+    return [rng[m] for m in sorted(rng) if a <= m <= b]
+
+
+def split_by_month(blob: bytes, ms: list[tuple[dt.date, dt.date]]) -> tuple[dict[str, bytes], int]:
+    """묶음 파일 → ({달: 그 달 실행의 메시지를 원래 순서대로 이은 바이트}, 메시지 수). 메시지 구성이 요청(실행 × 변수 3 × 예보 시간 16)과 다르면 ValueError."""
+    msgs = CG.messages(blob)
+    if sum(len(m) for m in msgs) != len(blob):
+        raise ValueError("메시지 길이 합 ≠ 파일 크기")
+    parts = {month_key(f): [] for f, _ in ms}
+    want = {(f + dt.timedelta(days=i), pid, s) for f, l in ms for i in range((l - f).days + 1) for pid in CG.VARS.values() for s in CG.STEPS}
+    got = []
+    for m in msgs:
+        o = CG.decode(m)
+        k = f"{o['run']:%Y%m}"
+        if k not in parts:
+            raise ValueError(f"요청 밖 달의 메시지 {k}")
+        parts[k].append(m)
+        got.append((o["run"].date(), o["pid"], o["step"]))
+    if len(got) != len(set(got)) or set(got) != want:
+        raise ValueError(f"메시지 구성이 요청과 다름 ({len(got)}개, 요청 {len(want)}개)")
+    return {k: b"".join(v) for k, v in parts.items()}, len(msgs)
+
+
 def read_manifest() -> pd.DataFrame:
     if not os.path.exists(MANIFEST):
         return pd.DataFrame(columns=MAN_COLS)
@@ -206,8 +263,17 @@ def write_manifest(rows: list[dict]) -> None:
         w = csv.DictWriter(f, fieldnames=MAN_COLS, lineterminator="\n")
         w.writeheader()
         for r in rows:
-            w.writerow({k: r[k] for k in MAN_COLS})
+            w.writerow({k: r.get(k, "") for k in MAN_COLS})
     os.replace(tmp, MANIFEST)
+
+
+def append_chunk_row(row: dict) -> None:
+    new = not os.path.exists(CHUNKS)
+    with open(CHUNKS, "a", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=CHUNK_COLS, lineterminator="\n")
+        if new:
+            w.writeheader()
+        w.writerow({k: row[k] for k in CHUNK_COLS})
 
 
 def load_jobs() -> dict:
@@ -224,33 +290,52 @@ def save_jobs(jobs: dict) -> None:
     os.replace(tmp, JOBS)
 
 
+def write_month_file(k: str, data: bytes) -> str:
+    """달별 파일을 쓴다. 이미 있으면 바이트가 같을 때만 그대로 두고, 다르면 멈춘다(덮어쓰지 않음)."""
+    target = os.path.join(RAW, f"{k}.grib")
+    if os.path.exists(target):
+        with open(target, "rb") as f:
+            if f.read() != data:
+                raise SystemExit(f"[전체 받기 멈춤] 이미 있는 {k}.grib와 나눈 바이트가 다름 (덮어쓰지 않음)")
+        return target
+    tmp = target + ".part"
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, target)
+    return target
+
+
 def fetch_all() -> None:
-    """65건을 MAX_OUTSTANDING건까지 동시에 걸어 두고 끝난 것부터 내려받는다. 같은 요청의 실패는 1번만 다시 보내고, 또 실패하면 멈춘다."""
+    """남은 달을 묶음(group_chunks)으로 MAX_OUTSTANDING건까지 걸어 두고 끝난 것부터 내려받는다. 여러 달 묶음은 달별 파일로 나눈다.
+    jobs.json의 작업(달 키 또는 묶음 키)은 다시 제출하지 않고 이어 받는다. 같은 요청의 실패는 1번만 다시 보내고, 또 실패하면 멈춘다."""
     os.makedirs(RAW, exist_ok=True)
     cl = client()
     ms = CG.months()
+    rng = {month_key(f): (f, l) for f, l in ms}
     rows = read_manifest().to_dict("records")
     done = {r["month"] for r in rows}
-    jobs = load_jobs()                       # month → {"request_id", "tries", "submitted_local"}
+    jobs = load_jobs()                       # 작업 키 → {"request_id", "tries", "submitted_local"}
+    covered = {month_key(f) for k in jobs for f, _ in key_months(k, rng)}
     todo = [(f, l) for f, l in ms if month_key(f) not in done]
-    print(f"[전체 받기] 달 {len(ms)}개, 받은 달 {len(done)}개, 남은 달 {len(todo)}개, 걸어 둔 작업 {len(jobs)}개 ({time.strftime('%Y-%m-%d %H:%M:%S')})", flush=True)
+    queue = group_chunks([(f, l) for f, l in todo if month_key(f) not in covered])
+    print(f"[전체 받기] 달 {len(ms)}개, 받은 달 {len(done)}개, 남은 달 {len(todo)}개, 걸어 둔 작업 {len(jobs)}개 {sorted(jobs)}, "
+          f"새 요청 {len(queue)}건 {[k for k, _ in queue]} (비용 {[req_cost(c[0][0], c[-1][1]) for _, c in queue]}, 한도 {COST_LIMIT}) ({time.strftime('%Y-%m-%d %H:%M:%S')})", flush=True)
+    if any(req_cost(c[0][0], c[-1][1]) > COST_LIMIT for _, c in queue):
+        raise SystemExit("[전체 받기 멈춤] 비용 한도를 넘는 묶음")
     t_start = time.time()
     remotes, last = {}, {}
     for k, j in jobs.items():
         remotes[k] = cl.get_remote(j["request_id"])
-    queue = [(f, l) for f, l in todo if month_key(f) not in jobs]
-    rng = {month_key(f): (f, l) for f, l in ms}
     hold = [0.0]                             # 대기 한도 거절 뒤 이 시각(time.time())까지 새로 제출하지 않음
     while remotes or queue:
         while queue and len(remotes) < MAX_OUTSTANDING and time.time() >= hold[0]:
-            f, l = queue.pop(0)
-            k = month_key(f)
-            req = CG.request_for(f, l)
+            k, c = queue.pop(0)
+            req = CG.request_for(c[0][0], c[-1][1])
             r = cl.submit(CG.DATASET, req)
             remotes[k] = r
             jobs[k] = {"request_id": r.request_id, "tries": jobs.get(k, {}).get("tries", 0) + 1, "submitted_local": time.strftime("%Y-%m-%d %H:%M:%S")}
             save_jobs(jobs)
-            print(f"  {k} 제출 {r.request_id} (시도 {jobs[k]['tries']}, {time.strftime('%H:%M:%S')})", flush=True)
+            print(f"  {k} 제출 {r.request_id} (시도 {jobs[k]['tries']}, 달 {len(c)}개, 비용 {req_cost(c[0][0], c[-1][1])}, {time.strftime('%H:%M:%S')})", flush=True)
         for k in list(remotes):
             r = remotes[k]
             try:
@@ -262,20 +347,46 @@ def fetch_all() -> None:
                 print(f"  {k} {st} ({time.strftime('%H:%M:%S')})", flush=True)
                 last[k] = st
             if st == "successful":
-                f, l = rng[k]
-                target = os.path.join(RAW, f"{k}.grib")
-                tmp = target + ".part"
-                r.download(tmp)
-                os.replace(tmp, target)
+                c = key_months(k, rng)
+                f, l = c[0][0], c[-1][1]
                 req = CG.request_for(f, l)
-                row = {"month": k, "first_run": f"{f:%Y-%m-%d}", "last_run": f"{l:%Y-%m-%d}", "request_sha256": req_sha(req), "request_id": r.request_id,
-                       "created_utc": iso(r.created_at), "started_utc": iso(r.started_at), "finished_utc": iso(r.finished_at),
-                       "downloaded_utc": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%dT%H:%M:%SZ"), "bytes": str(os.path.getsize(target)), "sha256": sha_file(target)}
-                rows.append(row)
+                stamp = {"request_sha256": req_sha(req), "request_id": r.request_id, "created_utc": iso(r.created_at), "started_utc": iso(r.started_at),
+                         "finished_utc": iso(r.finished_at)}
+                if len(c) == 1:                                # 달 1개: 받은 파일이 곧 달별 파일
+                    target = os.path.join(RAW, f"{k}.grib")
+                    tmp = target + ".part"
+                    r.download(tmp)
+                    os.replace(tmp, target)
+                    rows.append({"month": k, "first_run": f"{f:%Y-%m-%d}", "last_run": f"{l:%Y-%m-%d}", **stamp,
+                                 "downloaded_utc": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%dT%H:%M:%SZ"), "bytes": str(os.path.getsize(target)),
+                                 "sha256": sha_file(target), "chunk": ""})
+                    got_b = int(rows[-1]["bytes"])
+                else:                                          # 묶음: 원본을 raw/chunks/에 두고 실행 날짜의 달로 나눈다
+                    os.makedirs(RAW_CHUNK, exist_ok=True)
+                    ctarget = os.path.join(RAW_CHUNK, f"{k}.grib")
+                    tmp = ctarget + ".part"
+                    r.download(tmp)
+                    os.replace(tmp, ctarget)
+                    dl = pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%dT%H:%M:%SZ")
+                    with open(ctarget, "rb") as fh:
+                        blob = fh.read()
+                    try:
+                        parts, nmsg = split_by_month(blob, c)
+                    except ValueError as e:
+                        save_jobs(jobs)
+                        raise SystemExit(f"[전체 받기 멈춤] {k} 묶음 파일을 달로 나눌 수 없음: {e}")
+                    for mf, ml in c:
+                        mk = month_key(mf)
+                        target = write_month_file(mk, parts[mk])
+                        rows.append({"month": mk, "first_run": f"{mf:%Y-%m-%d}", "last_run": f"{ml:%Y-%m-%d}", **stamp, "downloaded_utc": dl,
+                                     "bytes": str(os.path.getsize(target)), "sha256": sha_file(target), "chunk": k})
+                    append_chunk_row({"chunk": k, "first_run": f"{f:%Y-%m-%d}", "last_run": f"{l:%Y-%m-%d}", "months": str(len(c)), **stamp,
+                                      "downloaded_utc": dl, "bytes": str(len(blob)), "sha256": sha_file(ctarget), "n_msg": str(nmsg)})
+                    got_b = len(blob)
                 write_manifest(rows)
                 del remotes[k], jobs[k]
                 save_jobs(jobs)
-                print(f"  {k} 받음 {int(row['bytes']):,} B ({len(rows)}/{len(ms)}, {(time.time() - t_start) / 60:.1f}분)", flush=True)
+                print(f"  {k} 받음 {got_b:,} B, 달 {len(c)}개 ({len(rows)}/{len(ms)}, {(time.time() - t_start) / 60:.1f}분)", flush=True)
             elif st in ("failed", "rejected", "dismissed", "deleted"):
                 try:
                     r.results_ready
@@ -283,10 +394,11 @@ def fetch_all() -> None:
                 except Exception as e:
                     msg = str(e)[:500]
                 del remotes[k]
+                item = (k, key_months(k, rng))
                 if QUEUE_MSG in msg:                       # 서버 대기 한도: 자료 실패가 아니라 횟수에 넣지 않고 기다렸다 다시 보낸다
                     jobs.pop(k, None)
                     save_jobs(jobs)
-                    queue.insert(0, rng[k])
+                    queue.insert(0, item)
                     hold[0] = time.time() + HOLD_S
                     print(f"  {k} 대기 한도로 거절 → {HOLD_S}초 뒤 다시 제출 (실패 횟수에 넣지 않음)", flush=True)
                     continue
@@ -294,7 +406,7 @@ def fetch_all() -> None:
                 if jobs[k]["tries"] >= 2:
                     save_jobs(jobs)
                     raise SystemExit(f"[전체 받기 멈춤] {k} 같은 요청이 2번 실패: {msg}")
-                queue.insert(0, rng[k])
+                queue.insert(0, item)
         if remotes or queue:
             time.sleep(POLL_S)
     print(f"[전체 받기] 끝: {len(rows)}/{len(ms)}개, {(time.time() - t_start) / 60:.1f}분 ({time.strftime('%Y-%m-%d %H:%M:%S')})", flush=True)

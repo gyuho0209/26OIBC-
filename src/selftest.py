@@ -4846,6 +4846,50 @@ def p22_tests(train_src: dict) -> None:
         return passed("달 65건(2021-01-17~2026-05-29 실행 1,959회), 요청 = 변수 3·12 UTC·예보 시간 32~47·grib·사각형, 비용 ≤ 1,488, 원천 −1020 = D-2 22:00 UTC")
     record("P22: 받기 계획", "통과", fetch_plan)
 
+    def fetch_chunks():
+        import fetch_cams as FC_
+        ms = CG_.months()
+        rng = {FC_.month_key(f): (f, l) for f, l in ms}
+        for todo in (ms, ms[35:], ms[36:]):
+            g = FC_.group_chunks(todo)
+            flat = [x for _, c in g for x in c]
+            assert flat == list(todo), "남은 달을 순서대로 한 번씩"
+            for k, c in g:
+                assert 1 <= len(c) <= FC_.CHUNK_MONTHS and FC_.req_cost(c[0][0], c[-1][1]) <= FC_.COST_LIMIT, "6달·비용 한도"
+                assert all(c[i][1] + dt_.timedelta(days=1) == c[i + 1][0] for i in range(len(c) - 1)), "이어진 달"
+                assert FC_.key_months(k, rng) == c, "키 ↔ 달 목록"
+        g36 = FC_.group_chunks(ms[36:])
+        assert [k for k, _ in g36] == ["202401-202406", "202407-202412", "202501-202506", "202507-202512", "202601-202605"], "2024-01 뒤 묶음 5건"
+        assert max(FC_.req_cost(c[0][0], c[-1][1]) for _, c in FC_.group_chunks(ms)) == 8832, "최대 비용 8,832"
+        assert FC_.group_chunks([ms[0], ms[2]]) == [("202101", [ms[0]]), ("202103", [ms[2]])] and FC_.key_months("202312", rng) == [ms[35]], "끊긴 달·달 키"
+        vals = np.zeros((2, 2))
+        runs = [dt_.datetime(2024, 1, 31, 12), dt_.datetime(2024, 2, 1, 12)]
+        msgs = [(r, _grib1(vals, np.full((2, 2), i % 65536), table=128 if pid != 228129 else 228, param=pid % 1000, run=r, step=s))
+                for i, (pid, s, r) in enumerate((pid, s, r) for pid in CG_.VARS.values() for s in CG_.STEPS for r in runs)]
+        msgs = msgs[1::2] + msgs[0::2]                     # 실행이 섞인 순서
+        sub = [(dt_.date(2024, 1, 31), dt_.date(2024, 1, 31)), (dt_.date(2024, 2, 1), dt_.date(2024, 2, 1))]
+        blob = b"".join(m for _, m in msgs)
+        parts, n = FC_.split_by_month(blob, sub)
+        assert n == 96 and sorted(parts) == ["202401", "202402"], "메시지 96개·달 2개"
+        for k, r in (("202401", runs[0]), ("202402", runs[1])):
+            assert parts[k] == b"".join(m for rr, m in msgs if rr == r), f"{k} = 그 달 메시지를 원래 순서대로 이음"
+        assert sum(map(len, parts.values())) == len(blob), "바이트 합"
+        for bad, why in ((b"".join(m for _, m in msgs[:-1]), "빠진 메시지"), (blob + msgs[0][1], "겹친 메시지")):
+            try:
+                FC_.split_by_month(bad, sub)
+            except ValueError:
+                continue
+            return "다름", f"{why}를 받음"
+        try:
+            FC_.split_by_month(blob, sub[:1])
+        except ValueError:
+            pass
+        else:
+            return "다름", "요청 밖 달을 받음"
+        return passed("묶음: 남은 달을 순서대로 6달·비용 ≤ 10,000(최대 8,832)·이어진 달끼리, 2024-01 뒤 5건, 키 ↔ 달 목록. 나누기: 실행이 섞인 합성 메시지 96개를 "
+                      "달별로 원래 순서대로 이음, 바이트 합 같음, 빠진·겹친 메시지·요청 밖 달은 거부")
+    record("P22: 묶음 받기·달 나누기", "통과", fetch_chunks)
+
     smp = P.load_smp_train()
     cfg = {**E4, "target": "cs", "extra": list(N.COLS), "extra_src": {c: CF_.P22_SRC_MIN for c in N.COLS}, "extra_kind": dict(CF_.P22_KINDS)}
     F, gen, start, end = p3_frames(train_src, cfg)
