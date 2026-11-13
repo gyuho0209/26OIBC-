@@ -1,0 +1,67 @@
+===== [P22] 1단계 선별 (S1·fold2, S1·fold3) 2026-11-13 05:04:29 =====
+S1 fold2: P13+DG W 92,635,637원 (로그 cv3p13 1원 이내) → P22+DG W 90,691,287원, ΔW -1,944,350원 (-1.944M)
+S1 fold3: P13+DG W 164,752,528원 (로그 cv3p13 1원 이내) → P22+DG W 164,375,338원, ΔW -377,190원 (-0.377M)
+두 칸 평균 ΔW -1,160,770원 (-1.161M) (문턱 < -0.3M, 경계 불통과) | fold2·S1 ΔW -1.944M (문턱 ≤ +0.3M, 경계 통과)
+→ 통과
+
+=== (참고, 선별에 안 씀) 세트 파일 CAMS 열 값 해시 759b8e51b9d2d146… (4개 같음) ===
+[S1 fold2] 단독+DG W: 학생e 93,562,015 | CatBooste 92,590,550 | 학생m 94,898,705 | CatBoostm 94,937,434 (원)
+  학생e − 학생m -1.337M, CatBooste − CatBoostm -2.347M
+  한낮(ts 11~15) 오차 상관(DG 뒤): 학생e·CatBooste 0.9236, 학생m·CatBoostm(P13) 0.9338, 학생e·학생m 0.9945, CatBooste·CatBoostm 0.9805
+  분산 효과 0.5 × (W_Se + W_Ce) − W_P22 = +2.385M
+  시간대별 ΔW (백만 원): 밤(20~6) +0.001, 아침(7~10) -0.165, 한낮(11~15) -1.614, 오후(16~19) -0.166
+  판별 ΔW (대상일 기준, PLAN 5장): 47r3 -0.110M, 48r1 -1.835M
+[S1 fold3] 단독+DG W: 학생e 170,668,490 | CatBooste 166,024,697 | 학생m 171,462,586 | CatBoostm 165,986,841 (원)
+  학생e − 학생m -0.794M, CatBooste − CatBoostm +0.038M
+  한낮(ts 11~15) 오차 상관(DG 뒤): 학생e·CatBooste 0.9375, 학생m·CatBoostm(P13) 0.9428, 학생e·학생m 0.9940, CatBooste·CatBoostm 0.9760
+  분산 효과 0.5 × (W_Se + W_Ce) − W_P22 = +3.971M
+  시간대별 ΔW (백만 원): 밤(20~6) +0.001, 아침(7~10) +0.180, 한낮(11~15) -0.295, 오후(16~19) -0.263 | fold3 대상일 2025-01-01~2025-05-31 ΔW -0.248M
+  판별 ΔW (대상일 기준, PLAN 5장): 48r1 -0.091M, 49r1 -0.286M
+
+=== (참고) CAMS 열 중요도 (학생e LightGBM gain 비중, CatBooste 기본 중요도 비중, 165열 중 순위) ===
+       모델        열 세트  fold    시드       비중  순위  열 수
+      학생e  cams_kt S1 fold2  2024 0.015152   9  165
+      학생e cams_tcc S1 fold2  2024 0.006847  29  165
+      학생e  cams_kt S1 fold2 31337 0.011115  10  165
+      학생e cams_tcc S1 fold2 31337 0.006718  31  165
+      학생e  cams_kt S1 fold2  1234 0.012892   9  165
+      학생e cams_tcc S1 fold2  1234 0.007081  29  165
+      학생e  cams_kt S1 fold3  2024 0.011777  11  165
+      학생e cams_tcc S1 fold3  2024 0.006353  28  165
+      학생e  cams_kt S1 fold3 31337 0.011557  12  165
+      학생e cams_tcc S1 fold3 31337 0.006344  29  165
+      학생e  cams_kt S1 fold3  1234 0.009172  16  165
+      학생e cams_tcc S1 fold3  1234 0.006346  29  165
+CatBooste  cams_kt S1 fold2  2024 0.017456  13  165
+CatBooste cams_tcc S1 fold2  2024 0.007903  32  165
+CatBooste  cams_kt S1 fold2 31337 0.020302   8  165
+CatBooste cams_tcc S1 fold2 31337 0.012296  19  165
+CatBooste  cams_kt S1 fold2  1234 0.017333  12  165
+CatBooste cams_tcc S1 fold2  1234 0.021085   4  165
+CatBooste  cams_kt S1 fold3  2024 0.024914   6  165
+CatBooste cams_tcc S1 fold3  2024 0.008739  33  165
+CatBooste  cams_kt S1 fold3 31337 0.017145  12  165
+CatBooste cams_tcc S1 fold3 31337 0.008647  31  165
+CatBooste  cams_kt S1 fold3  1234 0.026543   5  165
+CatBooste cams_tcc S1 fold3  1234 0.009666  32  165
+학생e cams_kt 비중 중앙값 0.0117(범위 0.0092~0.0152), 순위 중앙값 10/165; 학생e cams_tcc 비중 중앙값 0.0065(범위 0.0063~0.0071), 순위 중앙값 29/165; CatBooste cams_kt 비중 중앙값 0.0189(범위 0.0171~0.0265), 순위 중앙값 10/165; CatBooste cams_tcc 비중 중앙값 0.0092(범위 0.0079~0.0211), 순위 중앙값 32/165
+결정성 확인(fold2·S1 시드 2024 2회) 학생e 값·파일 같음, CatBooste 값·파일 같음
+
+=== (참고) 학습 시간 ===
+    model set  fold  seed   rep  fit_sec  t_sec  kt_share  kt_rank  tcc_share  tcc_rank
+      학생e  S1 fold2  2024 False    254.8  272.6  0.015152        9   0.006847        29
+      학생e  S1 fold2  2024  True    262.7  279.7  0.015152        9   0.006847        29
+      학생e  S1 fold2 31337 False    269.7  287.3  0.011115       10   0.006718        31
+      학생e  S1 fold2  1234 False    261.4  277.1  0.012892        9   0.007081        29
+CatBooste  S1 fold2  2024 False    325.9  326.8  0.017456       13   0.007903        32
+CatBooste  S1 fold2  2024  True    322.6  323.5  0.017456       13   0.007903        32
+CatBooste  S1 fold2 31337 False    317.5  318.3  0.020302        8   0.012296        19
+CatBooste  S1 fold2  1234 False    314.2  315.1  0.017333       12   0.021085         4
+      학생e  S1 fold3  2024 False    487.5  517.5  0.011777       11   0.006353        28
+      학생e  S1 fold3 31337 False    490.5  520.4  0.011557       12   0.006344        29
+      학생e  S1 fold3  1234 False    492.2  521.6  0.009172       16   0.006346        29
+CatBooste  S1 fold3  2024 False    639.5  641.0  0.024914        6   0.008739        33
+CatBooste  S1 fold3 31337 False    624.5  626.0  0.017145       12   0.008647        31
+CatBooste  S1 fold3  1234 False    630.1  631.7  0.026543        5   0.009666        32
+학습+예측 합 97분 38초 (14회, 결정성 2회차 포함)
+

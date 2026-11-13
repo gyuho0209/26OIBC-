@@ -739,6 +739,85 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
   - 메타 `outputs/p21_final_meta.json`(대상·바꾼 행 수, 통계 칸 수, 해시) `CB2F0C88D691FA82CD9818572F12D51F058D66B94BCAB1EBB20E6807A390B965`
 - **재현 한계:** 이 파일은 한 번 만들었고 다시 만들어 해시를 대조하지 않았다. `run_all.py`에 없다. 코드 제출 대상(리더보드 최고점)이 되면 `run_all.py`에 넣고 새 폴더에서 다시 실행해 해시를 대조해야 한다.
 
+### P22 경로 (2026-11-13 손 실행으로 생성, `run_all` 없음)
+
+`e4csfxgrdcmew5_mirror`는 P13(학생m·CatBoostm)에 CAMS 전 지구 예보 열 2개(`cams_kt`·`cams_tcc`, 165열)를 더해 다시 학습한 모델에 [P21] 황혼 행 채우기를 같은 규칙으로 적용한 DG 전 파일이다. `e4csfxgrdcmew5_mirror_dg`는 그 뒤 [DG]를 적용한 파일이다.
+- **판정:** 2026-11-13 판정 v2 리더보드 후보다(A −1.265M, 4칸 모두 W 감소, 가드 위반 없음, `outputs/experiment_log.csv`의 `memo:P13 CAMS P22 판정`, 로그 `cv3p22:P22:<세트>:<fold>`).
+- **생성 근거:** [P22-SUB]·[SUB-1106] 생성 조건(가드 위반 없음 + A ≤ −0.3M, 남은 제출 8회)을 충족해, 결과 전 사용자 사전 승인으로 만들었다. **이 기록을 쓴 시점에 미제출**이다. 제출 여부는 사용자가 정한다.
+- **`run_all.py`:** 없다. 리더보드 최고점이 되면 마감 뒤 최종 최고점 재현 때 `run_all.py`에 넣는다(2026-11-08·11-11 사용자 결정).
+
+**외부 데이터: CAMS 전 지구 예보 (ADS)**
+
+- **출처:** Copernicus Atmosphere Monitoring Service (CAMS), Atmosphere Data Store (ADS) 데이터셋 "CAMS global atmospheric composition forecasts" (`cams-global-atmospheric-composition-forecasts`), DOI 10.24381/04a0b097.
+- **라이선스:** CC-BY-4.0. 저작자 표시 문구: "Generated using Copernicus Atmosphere Monitoring Service information 2026". 발표 자료에도 같은 출처를 적는다.
+- **받는 방법:** ADS 무료 계정 등록 뒤 데이터셋 라이선스(CC-BY)에 동의하고, API 키를 `~/.cdsapirc`에 둔다(키는 저장소에 넣지 않는다). 등록제 자료가 공개 자료인지는 [규정 확인 필요](CLAUDE.md [P22] 허용 근거).
+- **요청 내용 (`src/cams_grib.request_for`):** `variable` = surface_solar_radiation_downwards(ssrd, 169)·surface_solar_radiation_downward_clear_sky(ssrdc, 228129)·total_cloud_cover(tcc, 164), `date` = 실행 날짜 범위, `time` = `12:00`, `leadtime_hour` = 32~47, `type` = forecast, `data_format` = grib, `area` = [39, 125, 33, 130](북·서·남·동). 실행은 2021-01-17~2026-05-29 12 UTC, 1,959회다(대상일 D의 D−2 12 UTC 실행만).
+- **받기 절차 (`src/fetch_cams.py`):**
+  ```powershell
+  & $py -I src\fetch_cams.py --all       # 순차 요청(ADS는 사용자당 동시 대기 1건), 이어진 달을 6달까지 묶음(비용 ≤ 10,000), 받은 파일을 실행 날짜의 달로 나눠 raw/YYYYMM.grib·manifest.csv 작성
+  & $py -I src\fetch_cams.py --verify    # 받기 점검 (접속 없음): 메시지 94,032개, 실행 1,959회, 사각형 195점, 값 범위, 누적 차분
+  ```
+  2026-11-11 17:05~11-13 01:43 KST에 받았다. 요청 41건(처음 35달은 달마다 1건, 남은 30달은 ADS 대기열 지연 때문에 6달 묶음 5건 + 202312 1건), 원본 46,827,936 B. 자료 내용은 묶음과 달 요청이 같다. 받은 원본은 `data/external/cams/` 아래에 두고 커밋하지 않는다.
+- **manifest:** `data/external/cams/manifest.csv` SHA256 `1A0C95C05C26284E13FF15EF4D4C6B10705D80DD92179E001DBCF39A737A314F`(달 65행, 달별 파일 SHA256·요청 해시·작업 ID·시각), 묶음 원본 `chunks.csv` SHA256 `B79169CDAF89EDFA0AFF8E0BACB69517046AABD5EC8FFD6B0E39C01A840D52BF`. 코드 상수 `cams_features.CAMS_MANIFEST_SHA256`과 같아야 학습한다.
+- **공개 시각:** 문서 원문 "12 UTC forecast data availability guaranteed by 22:00 UTC" → D−2 22:00 UTC = D−1 07:00 KST(원천 시각 −1020분, 예측 시점 D−1 17:00보다 10시간 앞). 실행별 실제 게시 시각 기록은 없다 [미확인].
+- **받기 단계 패키지 (requirements.txt 밖, 학습·추론 경로는 쓰지 않음):** cdsapi 0.7.7과 의존 패키지. 휠 해시는 PyPI JSON API의 공개 digest(2026-11-13 조회, 설치 버전과 같음, 설치 휠 태그와 같은 파일)다.
+
+| 패키지 | 버전 | 라이선스 | 휠 | SHA256 |
+|---|---|---|---|---|
+| cdsapi | 0.7.7 | Apache-2.0 | `cdsapi-0.7.7-py2.py3-none-any.whl` | `384c1658572d6dc53f4111f6dd46fcdfe6fea54a688af9756d71f6fe9118b66d` |
+| ecmwf-datastores-client | 0.6.0 | Apache-2.0 | `ecmwf_datastores_client-0.6.0-py3-none-any.whl` | `64756b13693494f0f365ac86fa4575feed09f9cd1d78ebaf278d08a0efdbcb2f` |
+| multiurl | 0.3.10 | Apache-2.0 | `multiurl-0.3.10-py3-none-any.whl` | `752f8eaeeead66443ff114069b06de2b659ac1533734c1b7f229fd3923e16c8c` |
+| requests | 2.34.2 | Apache-2.0 | `requests-2.34.2-py3-none-any.whl` | `2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0` |
+| urllib3 | 2.8.0 | MIT | `urllib3-2.8.0-py3-none-any.whl` | `0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3` |
+| charset-normalizer | 3.5.2 | MIT | `charset_normalizer-3.5.2-cp313-cp313-win_amd64.whl` | `78456a747de8dc58360ffa581f30a002baf5aa28cb262536545e91f113ed7639` |
+| idna | 3.20 | BSD-3-Clause | `idna-3.20-py3-none-any.whl` | `ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c` |
+| certifi | 2026.10.23 | MPL-2.0 | `certifi-2026.10.23-py3-none-any.whl` | `e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1` |
+| attrs | 26.1.0 | MIT | `attrs-26.1.0-py3-none-any.whl` | `c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309` |
+| pytz | 2026.6 | MIT | `pytz-2026.6-py2.py3-none-any.whl` | `7fed3fee8fd6bd4a2b7b75a8d56021d0624127bf69bd5691f115db929ac570b3` |
+| tqdm | 4.70.1 | MPL-2.0 AND MIT | `tqdm-4.70.1-py3-none-any.whl` | `c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73` |
+| colorama | 0.4.6 | BSD-3-Clause | `colorama-0.4.6-py2.py3-none-any.whl` | `4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6` |
+
+- GRIB 해독은 numpy만 쓴다(`src/cams_grib.py`). eccodes는 쓰지 않는다.
+
+**열 정의 (`src/cams_features.py`, 원천 종류 `external_cams`, 원천 시각 −1020분):**
+- ts 시 h(6~20)의 끝 예보 시간 L = 27 + h. 그 밖 시각은 NaN.
+- `cams_kt` = min(S̄(L) ÷ max(C̄(L), 50), 3.0). S̄·C̄ = 사각형 33~39°N·125~130°E 안 0.4° 격자점 195개의 ssrd·ssrdc 시간 평균 일사 F = max((A(L) − A(L−1)) ÷ 3600, 0) W/m²의 단순 평균.
+- `cams_tcc` = 사각형 격자점의 clip(0.5 × (tcc(L−1) + tcc(L)), 0, 1) 단순 평균.
+- 값은 ts로만 정해져 한 시각에 모든 발전소가 같다. 발전소 좌표·권역 열은 쓰지 않는다. 165열 이름·순서 SHA256 `7b4c46ce73ebea4d0479516af7e17755d514466eceddbcb56ea675f726975cde`.
+- 평가 구간 결측률 37.5%(= ts 6~20 밖 9시간, 빠진 날 없음). 결측 위치가 `cams_features.expected_nan`과 같아야 학습한다.
+
+**계산 순서 (`src/make_p22_submission.py`):**
+
+1. **학생e:** 학생 시드 7·42·123·2024·31337, train_final G2 경로(`config/csfxg2_cfg.json`, ts ≤ TRAIN_END) + 두 열, 1800라운드. 학습 정답 = `data/processed/p8_teacher_oof_final_e4csfxgrdc5_mirror.parquet`(SHA256 `90AA9C07C8B01807972BC56A47E46EC3389771CB0BBFBDE8A93A2E23EF34F283`, ŷ_T 바이트 해시 `990b5f00c5a7fb44e09bd48ed982700a8b70b5d1d81fff6c6966d3b2bc3b67f4`) 그대로, 교사는 다시 학습하지 않는다.
+2. **CatBooste:** 같은 시드 5개, P3 설정(`cv3_p3.CB_PARAMS`)에서 iterations 2400, 165열. 정답은 실적.
+3. **발전소 예측:** 0.5 × 학생e 시드 5개 중앙값 + 0.5 × CatBooste 시드 5개 중앙값.
+4. **[P21] 황혼 행 채우기:** 3절 "P21 경로"와 같은 정의·함수. 통계 = 원본 생성량 ts ≤ TRAIN_END(저녁+아침), 통계 표가 `outputs/p21_stats_final.csv`(SHA256 `A74900C52D67FB1DD5201E9BF2F2B1D8E5AEE09A5629A9DAE3BFC8429662F5FC`)와 바이트까지 같아야 한다. 저녁 92,345행(29,385.8 kWh), 아침 39,834행(19,819.9 kWh), 합계 132,179행·49,205.7 kWh(DG 전)를 바꿨다. 조건 중 예측이 0이 아닌 행 0개, 통계 없는 대상 행 0개(P21과 같은 행 수).
+5. **DG 전 묶음:** 학생e·CatBooste 묶음 합의 50:50(`make_p3_submission.group_forecast`·`blend_forecast`) + 바꾼 행 값의 (묶음, ts) 합. 구성은 `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE`(mirror) 그대로.
+6. **DG:** `make_dg_submission`, [DG-final] s·t̄ 그대로.
+
+손으로 실행할 때:
+
+```powershell
+# 3절 "P8 경로"의 교사 OOF 저장본과 CAMS 저장본(위 받기 절차)이 있어야 한다
+& $py src\cv3_p22.py --run --no-other-training                                # 사전 확인 → 1단계 → 2단계 → 판정 v2 (기록 없음)
+& $py src\cv3_p22.py --report-only --log                                      # cv3p22 4행 + memo:P13 CAMS P22 판정
+& $py src\make_p22_submission.py --no-other-training                          # 학생e·CatBooste 시드 5개 + 황혼 채우기 → e4csfxgrdcmew5_mirror
+& $py src\make_dg_submission.py --src e4csfxgrdcmew5_mirror --name e4csfxgrdcmew5_mirror_dg   # [DG] 후처리
+& $py src\make_p22_submission.py --check e4csfxgrdcmew5_mirror_dg             # [P22-SUB] 점검 13개 항목
+```
+
+- **사전 확인 (`make_p22_submission`):** [P22-SUB] 생성 조건 기록, P21 판정 기록(아침 포함), 교사 OOF·구성·P21 통계 표 해시, CLAUDE.md [P22]·[P21] 문구 = 코드, 원본 생성량·GFS·CAMS manifest 해시, CAMS 받기 점검, 전원, selftest, E4 시드 42 fold1 재현, G2 163열 해시, 교사 OOF 행 = 학습 프레임, CAMS 두 열 결측 위치 = 설계, 누출 검사(원천 −419분 시험 포함), 평가 구간 가용성 검사(실패·경고 없음).
+- **소요 시간:** 2026-11-13 06:36~11:01. 학습+예측 학생e 5회 89분 46초(시드당 17분 42초~18분 24초), CatBooste 5회 108분 19초(20분 00초~23분 22초), 합 198분. 09:09 충전기 분리로 감시 기능이 종료 코드 3으로 끝냈고(학습 중이던 CatBooste 시드 2024는 저장 전이라 다시 학습), 10:10 다시 연결 뒤 `--resume`으로 저장본 8개를 쓰고 2개만 학습했다(사전 확인 다시 통과). DG 후처리는 selftest를 함께 돌린다(첫 실행은 하위 프로세스 출력 인코딩으로 selftest가 멈춰 `PYTHONIOENCODING=utf-8`로 다시 돌려 283/283, submission_log에 정정 줄).
+- **예측 합계 (MWh):** DG 전 60,571.0(G1 30,154.6 / G2 30,416.5), 모델 몫(황혼 채우기 전) 60,521.8. DG 뒤 60,099.1(G1 29,919.6 / G2 30,179.5), 12회차 `e4csfxgrdcmw5_mirror_dg`(60,091.7) 대비 +0.012%.
+- **파일 해시 (원본, Windows):**
+  - `e4csfxgrdcmew5_mirror/forecast.csv` `18EE36326CFA337E68CF9BEDDF0102D884C0B1C251171F7D22E838D68072BFE8`
+  - `e4csfxgrdcmew5_mirror_dg/forecast.csv` `9202EE0210DB1AFE039AA6A8220945A9442E475A028215B3CAE9C1F7ED86C725`
+  - 두 `composition.csv` `CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE`(다른 제출 파일과 같음)
+  - 발전소별 예측 `data/processed/test_pred_sites_e4csfxgrdcmew5_mirror.parquet`(kwh_st·kwh_cb·kwh_p22·changed) `F4F477E1B62D3B420342EC63C27BAF2F2D558CDA9DEB611B4FEE6BD0386FBCFB`
+  - P21 전 발전소별 예측 `data/processed/test_pred_sites_e4csfxgrdcme5_mirror.parquet`(kwh_st·kwh_cb) `BA9965A8DBBAA1097279FD986BEDEE8D16C675ADFAA0AF5590C06DBCA6FD469A`
+  - 메타 `outputs/p22_final_meta.json` `195DFA000AF05DF7CD54A1FDA1A9C13DDCD6E54BD234B08BF0B36EA1412C8FD0`
+- **재현 한계:** 이 파일은 한 번 만들었고 다시 만들어 해시를 대조하지 않았다. `run_all.py`에 없다. CAMS 원본은 ADS에서 다시 받아야 하며(계정 필요), 같은 요청이 같은 바이트를 주는지는 확인하지 않았다(manifest의 달별 파일 해시로 대조).
+
 ## 4. 단계별 소요 시간 (2026-10-22 실측, 위 하드웨어, 전원 연결)
 
 | 단계 | 시간 | 비고 |

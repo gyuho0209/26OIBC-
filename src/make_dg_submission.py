@@ -90,7 +90,9 @@ DG_SRC_BLEND = {("cs", "F1", "G2", "P2"): {"label": "cs+F1+G2 묶음 결합", "t
                 ("cs", "F1", "G2", "P17"): {"label": "최근 연도 가중 학생r + CatBoostr 결합", "tier": "P17+DG (판정 v2, fold2·3, P13+DG 대비, 판정은 experiment_log memo:최근 연도 가중 P17 판정, [SUB-1106] 생성 조건 충족 시에만 생성)",
                                             "s_log": "cv3p17", "s_row": "cv3p17:P17:{}:fold3", "check_dg": True},
                 ("cs", "F1", "G2", "P21"): {"label": "P13 + 황혼 행 채우기(학습 구간 고정 통계)", "tier": "P21+DG (판정 v2, fold2·3, P13+DG 대비, 판정은 experiment_log memo:황혼 행 P21 판정, [P21-SUB] 생성 조건 충족 시에만 생성)",
-                                            "s_log": "cv3p21", "s_row": "cv3p21:P21:{}:fold3", "check_dg": True}}
+                                            "s_log": "cv3p21", "s_row": "cv3p21:P21:{}:fold3", "check_dg": True},
+                ("cs", "F1", "G2", "P22"): {"label": "CAMS 열 학생e + CatBooste 결합 + 황혼 행 채우기", "tier": "P22+DG (판정 v2, fold2·3, P13+DG 대비(P21 없이), 판정은 experiment_log memo:P13 CAMS P22 판정, [P22-SUB]·[SUB-1106] 생성 조건 충족 시에만 생성)",
+                                            "s_log": "cv3p22", "s_row": "cv3p22:P22:{}:fold3", "check_dg": True}}
 DG_CHECK_TOL = 1e-6                                   # kWh. 기존 cs+DG 파일을 다시 만들었을 때 허용하는 최대 절대 차이
 
 
