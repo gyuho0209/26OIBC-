@@ -323,7 +323,12 @@ S 차이는 로컬 W와 같은 단위다([LB-sub]). 판정 기준은 ±1,012,726
 - 새 폴더에서 run_all --with-cs --with-g2 --with-p3 --with-p8 --with-p13으로 P13까지 다시 만들었다. 17단계(make_p13_submission)에서 전원이 배터리로 바뀌어 감시 기능이 종료 코드 3으로 멈췄다. 저장된 시드는 읽어서 쓰고 남은 것만 학습하는 `--resume`으로 17~20단계를 이어서 실행해 종료 코드 0, run_all과 같은 12개 폴더 24개 파일의 해시가 기대값과 일치했다 [확인, outputs/repro_20261116c_*].
 - 같은 폴더에서 P21 경로(make_p21_submission → make_dg_submission → --check 9개 항목 통과)를 이어서 만들었다. P13·P21 forecast.csv 4개(e4csfxgrdcm5_mirror·_dg, e4csfxgrdcmw5_mirror·_dg)가 모두 원본과 행 수(17,520)·SHA256이 같고 차이 행 0이다 [확인].
 - 인코딩 문제: `python -I`가 `PYTHONIOENCODING`을 무시해 출력이 cp949로 나가 `t̄`·`—`에서 멈췄다(파일 쓰기 전). `-X utf8`로 다시 실행했고, `-X utf8`이 넘어가지 않는 하위 프로세스(selftest)는 `PYTHONIOENCODING=utf-8`로 따로 돌려 281/281이었다. REPRODUCE 1장에 안내를 더했다(f815ad0).
-- P22 경로 재현은 아직 하지 않았다. run_all에 P22 경로가 없고, CAMS 원본(ADS에서 받은 65달)이 필요하다.
+- 같은 폴더에서 P22 경로도 다시 만들었다(2026-11-23 02:46~06:25:59, `P22_EXIT=0`). run_all에 P22 경로가 없어, REPRODUCE 3절 "P22 경로"의 손 실행 명령(make_p22_submission → make_dg_submission → 검증기 2종 → --check)을 실행기 하나로 묶어 사용자가 PowerShell에서 돌렸다 [확인, outputs/repro_20261116c_p22_*].
+  - CAMS는 원래 저장소의 원본(65달)을 복사하고 manifest SHA256(1A0C95C0…314F)과 달별 파일 해시가 기록과 같음을 확인했다. ADS에는 접속하지 않았다.
+  - 최종 최고점 파일 e4csfxgrdcmew5_mirror_dg와 DG 전 파일 e4csfxgrdcmew5_mirror의 forecast.csv가 원본과 행 수(17,520)·SHA256이 같고, 최대 |차이| 0, 차이 행 0이다.
+  - --check는 13개 중 12개 통과다. 12번(차이 크기 점검)은 새 폴더에 실험 검증 예측이 없어 계산할 수 없는 항목이라, 실행 전에 예외로 정했다.
+  - 학습 시간은 원래 실행보다 약 7% 길었다(학생e 96분 55초, CatBooste 116분 21초).
+- 아직 하지 않은 것: CAMS를 ADS에서 다시 받아 해시를 확인하는 일. 이번 재현은 받아 둔 원본의 복사본으로 했다.
 
 **대회 뒤 운영측 공지 요약** [사용자 전달, 공지 원문 사본은 저장소에 없음]
 - 리더보드 순위는 검증 전 잠정 순위다.

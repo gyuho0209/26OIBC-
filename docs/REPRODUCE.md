@@ -744,7 +744,7 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
   - 메타 `outputs/p21_final_meta.json`(대상·바꾼 행 수, 통계 칸 수, 해시) `CB2F0C88D691FA82CD9818572F12D51F058D66B94BCAB1EBB20E6807A390B965`
 - **재현 한계:** 이 파일은 한 번 만들었고 다시 만들어 해시를 대조하지 않았다. `run_all.py`에 없다. 코드 제출 대상(리더보드 최고점)이 되면 `run_all.py`에 넣고 새 폴더에서 다시 실행해 해시를 대조해야 한다.
 
-### P22 경로 (2026-11-13 손 실행으로 생성, `run_all` 없음)
+### P22 경로 (2026-11-13 손 실행으로 생성, `run_all` 없음, 2026-11-23 새 폴더 재현 완료)
 
 `e4csfxgrdcmew5_mirror`는 P13(학생m·CatBoostm)에 CAMS 전 지구 예보 열 2개(`cams_kt`·`cams_tcc`, 165열)를 더해 다시 학습한 모델에 [P21] 황혼 행 채우기를 같은 규칙으로 적용한 DG 전 파일이다. `e4csfxgrdcmew5_mirror_dg`는 그 뒤 [DG]를 적용한 파일이다.
 - **판정:** 2026-11-13 판정 v2 리더보드 후보다(A −1.265M, 4칸 모두 W 감소, 가드 위반 없음, `outputs/experiment_log.csv`의 `memo:P13 CAMS P22 판정`, 로그 `cv3p22:P22:<세트>:<fold>`).
@@ -821,7 +821,17 @@ G2 경로 (`--with-cs --with-g2`와 같은 내용):
   - 발전소별 예측 `data/processed/test_pred_sites_e4csfxgrdcmew5_mirror.parquet`(kwh_st·kwh_cb·kwh_p22·changed) `F4F477E1B62D3B420342EC63C27BAF2F2D558CDA9DEB611B4FEE6BD0386FBCFB`
   - P21 전 발전소별 예측 `data/processed/test_pred_sites_e4csfxgrdcme5_mirror.parquet`(kwh_st·kwh_cb) `BA9965A8DBBAA1097279FD986BEDEE8D16C675ADFAA0AF5590C06DBCA6FD469A`
   - 메타 `outputs/p22_final_meta.json` `195DFA000AF05DF7CD54A1FDA1A9C13DDCD6E54BD234B08BF0B36EA1412C8FD0`
-- **재현 한계:** 이 파일은 한 번 만들었고 다시 만들어 해시를 대조하지 않았다. `run_all.py`에 없다. CAMS 원본은 ADS에서 다시 받아야 하며(계정 필요), 같은 요청이 같은 바이트를 주는지는 확인하지 않았다(manifest의 달별 파일 해시로 대조).
+- **재현 한계:** 이 파일은 한 번 만들었고 다시 만들어 해시를 대조하지 않았다. `run_all.py`에 없다. CAMS 원본은 ADS에서 다시 받아야 하며(계정 필요), 같은 요청이 같은 바이트를 주는지는 확인하지 않았다(manifest의 달별 파일 해시로 대조). (→ 2026-11-23 새 폴더에서 다시 만들어 두 forecast.csv의 SHA256이 일치했다. 아래 "재현 실행 기록". CAMS는 원본을 복사해 manifest 해시만 확인했고, ADS에서 다시 받아 해시를 대조하는 일은 아직 하지 않았다)
+- **재현 실행 기록 (2026-11-23, 손 실행 절차를 실행기로 묶음, `run_all` 없음):**
+  - **폴더·실행:** P13·P21 재현에 쓴 새 폴더 `OBIC_repro_20261116c`(커밋 `2a7a1e7` clone)를 그대로 썼다. 사용자가 PowerShell에서 실행기 `run_repro_p22.py`(새 폴더에 둠, 저장소에 넣지 않음)를 실행했다. 실행기는 위 "손으로 실행할 때"의 생성 명령 3개(`make_p22_submission --no-other-training` → `make_dg_submission` → `--check`)와 검증기 2종을 순서대로 부르고, 하위 프로세스를 `-X utf8`·`PYTHONIOENCODING=utf-8`로 돌리며(1장), 단계별 시작·끝·종료 코드·메모리를 기록하고 실패하면 멈춘다. `cv3_p22.py`(판정)는 실행하지 않았다.
+  - **시간·종료 코드:** 2026-11-23 02:46:10~06:25:59(3시간 39분 49초), `P22_EXIT=0`. 전원 AC, 다른 python 프로세스 없음.
+  - **CAMS (ADS 접속 없음):** 원래 저장소 `data/external/cams/`의 파일 72개(67,884,314 B)를 새 폴더로 복사하고, `manifest.csv` SHA256 `1A0C95C0…314F`가 기록과 같음, 달 65개의 달별 파일 해시가 manifest와 모두 같음(다른 달 0개)을 확인했다. **ADS에서 다시 받아 해시를 대조하는 일은 하지 않았다.**
+  - **생성 단계:** `make_p22_submission` 사전 확인 통과(selftest 281/281, E4 시드 42 fold1 재현 차이 0원, CAMS manifest·받기 점검, 가용성 검사 OK 165·실패 0·경고 0), 3:37:23. 학습+예측 학생e 5회 96분 55초(시드당 18분 11초~19분 56초), CatBooste 5회 116분 21초(22분 11초~23분 51초)로 2026-11-13 원래 실행(89분 46초·108분 19초)보다 약 7% 길었다. 시드 10개의 `cams_kt`·`cams_tcc` 중요도 값·순위가 원래 실행 로그(`outputs/p22_final_console_try1.log`)와 같았다. `make_dg_submission` 2:13(selftest 281/281), 검증기 2종 × 파일 2개 모두 종료 코드 0.
+  - **`--check`:** 13개 중 12개 통과. 12번(차이 크기 점검, `diag_fx_gap --preset P22`)은 새 폴더에 실험의 검증 예측 저장본이 없어 계산할 수 없는 항목이라, 실행 전에 이 항목만 실패를 허용하기로 정했다(원래 종료 코드 1, 실행기 판정 0).
+  - **원본 대조:** `e4csfxgrdcmew5_mirror/forecast.csv`·`e4csfxgrdcmew5_mirror_dg/forecast.csv` 모두 행 수 17,520(원본과 같음), 열·키 같음, SHA256 같음(`18EE3632…BFE8`, `9202EE02…C725`), 최대 |차이| 0 kWh, 차이 행 0, `composition.csv` 같음.
+  - **메모리·디스크:** 트리 Private 최대 10.95 GB, 사용 가능 메모리 최소 12.04 GB, 남은 커밋 최소 10.12 GB. 디스크 여유 797.81 → 797.58 GB.
+  - **기록:** `outputs/repro_20261116c_p22_progress.log`(단계표)·`_run.log`(전체 출력)·`_mem.csv`(5초 간격 메모리).
+  - **한계:** Windows 한 대, 같은 CPU에서 한 번 실행한 결과다. CAMS는 복사본이다. Windows 밖 실행, 다른 CPU, 배포 zip에서 새로 푼 `data/raw`로의 재현은 하지 않았다. 새 폴더의 `outputs/submission_log.csv`·`selftest_log.csv`·`p22_final_times.csv`에는 실행이 줄을 더했지만 원래 저장소의 파일은 건드리지 않았다(원래 저장소에는 위 기록 3개만 생겼다). 새 폴더는 발표 전까지 그대로 둔다.
 
 ## 4. 단계별 소요 시간 (2026-10-22 실측, 위 하드웨어, 전원 연결)
 

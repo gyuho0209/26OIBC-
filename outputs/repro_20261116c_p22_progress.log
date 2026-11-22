@@ -1,0 +1,28 @@
+start 2026-11-23 02:46:10 | 폴더 C:\Users\Administrator\Desktop\OBIC_repro_20261116c | 인자 {'resume': False, 'start': 1, 'ignore_other_python': False} | 디스크 여유 797.81 GB
+  0) 사전: 전원 AC, 다른 python 프로세스 없음, 디스크 여유 797.81 GB
+단계별: 시작 | 끝 | 걸린 시간 | 단계 | 종료 코드 | 트리 Private 최대 GB | 트리 WS 최대 GB | 단일 프로세스 Private 최대 GB | 사용 가능 메모리 최소 GB | 남은 커밋 최소 GB
+  시작 2026-11-23 02:46:10 | 1) CAMS 저장본 복사·확인 (원래 저장소 → c 폴더, ADS 접속 없음)
+    CAMS: 파일 72개 (67,884,314 B), 새로 복사 72·이미 같음 0, manifest SHA256 1A0C95C0…314F = 기록, 달 65개, 달별 파일 65개, manifest와 다른 달 0개
+  끝   2026-11-23 02:46:11 | 0:00:01 | 1) CAMS 저장본 복사·확인 (원래 저장소 → c 폴더, ADS 접속 없음) | 종료 코드 0 | 0.00 | 0.00 | 0.00 | nan | nan
+  시작 2026-11-23 02:46:11 | 2) make_p22_submission --no-other-training
+  끝   2026-11-23 06:23:35 | 3:37:23 | 2) make_p22_submission --no-other-training | 종료 코드 0 | 10.95 | 9.24 | 10.94 | 12.04 | 10.12
+  시작 2026-11-23 06:23:35 | 3) P22 [DG] 후처리 make_dg_submission
+  끝   2026-11-23 06:25:47 | 0:02:13 | 3) P22 [DG] 후처리 make_dg_submission | 종료 코드 0 | 8.52 | 6.93 | 7.40 | 14.84 | 12.75
+  시작 2026-11-23 06:25:47 | 4) 검사 check_submission (e4csfxgrdcmew5_mirror)
+  끝   2026-11-23 06:25:48 | 0:00:01 | 4) 검사 check_submission (e4csfxgrdcmew5_mirror) | 종료 코드 0 | 0.00 | 0.00 | 0.00 | nan | nan
+  시작 2026-11-23 06:25:48 | 4) 공식 검증기 official_validator (e4csfxgrdcmew5_mirror)
+  끝   2026-11-23 06:25:49 | 0:00:01 | 4) 공식 검증기 official_validator (e4csfxgrdcmew5_mirror) | 종료 코드 0 | 0.00 | 0.00 | 0.00 | nan | nan
+  시작 2026-11-23 06:25:49 | 4) 검사 check_submission (e4csfxgrdcmew5_mirror_dg)
+  끝   2026-11-23 06:25:49 | 0:00:01 | 4) 검사 check_submission (e4csfxgrdcmew5_mirror_dg) | 종료 코드 0 | 0.00 | 0.00 | 0.00 | nan | nan
+  시작 2026-11-23 06:25:49 | 4) 공식 검증기 official_validator (e4csfxgrdcmew5_mirror_dg)
+  끝   2026-11-23 06:25:50 | 0:00:01 | 4) 공식 검증기 official_validator (e4csfxgrdcmew5_mirror_dg) | 종료 코드 0 | 0.00 | 0.00 | 0.00 | nan | nan
+  시작 2026-11-23 06:25:50 | 5) [P22-SUB] 점검 make_p22_submission --check e4csfxgrdcmew5_mirror_dg (12번만 실패 허용)
+    [P22-SUB] 점검: 통과 12개, 실패 ['12)'] (12번은 실험 검증 예측이 없어 실패 예상), 원래 종료 코드 1
+  끝   2026-11-23 06:25:59 | 0:00:09 | 5) [P22-SUB] 점검 make_p22_submission --check e4csfxgrdcmew5_mirror_dg (12번만 실패 허용) | 종료 코드 0 | 2.94 | 1.48 | 1.64 | 20.29 | 18.30
+  시작 2026-11-23 06:25:59 | 6) 원본 대조 (forecast 2개: 행 수·SHA256·최대 |차이|·차이 행, composition)
+    e4csfxgrdcmew5_mirror: 행 원본 17,520 재현 17,520 | 열 같음 True | 키 불일치 0 | SHA256 같음 True (재현 18EE3632…BFE8, 기록 18EE3632…BFE8 일치) | 최대 |차이| 0.000e+00 kWh | 차이 행 0 | composition 같음 True → 일치
+    e4csfxgrdcmew5_mirror_dg: 행 원본 17,520 재현 17,520 | 열 같음 True | 키 불일치 0 | SHA256 같음 True (재현 9202EE02…C725, 기록 9202EE02…C725 일치) | 최대 |차이| 0.000e+00 kWh | 차이 행 0 | composition 같음 True → 일치
+  끝   2026-11-23 06:25:59 | 0:00:00 | 6) 원본 대조 (forecast 2개: 행 수·SHA256·최대 |차이|·차이 행, composition) | 종료 코드 0 | 0.00 | 0.00 | 0.00 | nan | nan
+디스크 여유 797.58 GB
+P22_EXIT=0
+end 2026-11-23 06:25:59 | 전체 3:39:49
