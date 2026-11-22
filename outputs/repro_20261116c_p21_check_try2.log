@@ -1,0 +1,12 @@
+===== [P21-SUB] 점검: C:\Users\Administrator\Desktop\OBIC_repro_20261116c\outputs\submissions\e4csfxgrdcmw5_mirror_dg =====
+forecast SHA256 A578EB21FFFB6DAD3C17F7EED5F693980B9765BDD222FFF8308C9B203A7188B2
+통과  1) check_submission 종료 코드 0: 종료 코드 0
+통과  2) official_validator 종료 코드 0: 종료 코드 0
+통과  3) 10회차 입력 해시 + 바뀐 행 밖 발전소 예측 = 10회차 + 바꾼 행 없는 묶음·시각 DG 전·DG 뒤 = 10회차: 발전소 True, DG 전 True, DG 뒤 True, 해시·구성 True, 바뀐 묶음·시각 1,340
+통과  4) 연간 합계 ±3% 이내: 60,091.7 MWh, e4csfxgrdcm5_mirror_dg 대비 +0.081% (+48,802.8 kWh)
+통과  5) 묶음별 최댓값 시각 ts 11~14시: {'G1': 13, 'G2': 13}
+통과  6) ts 22~5시 예측 합계 0 (ts 21 따로 보고): ts 22~5 0.000000 kWh | ts 21 합계 0.000 kWh (10회차 0.000 kWh)
+통과  7) 바뀐 행 수·합계 kWh (보고): 132,179행, 49,205.7 kWh (DG 전), 바뀐 묶음·시각 1,340 | 저녁 92,345행·29,385.8 kWh | 아침 39,834행·19,819.9 kWh
+통과  8) 평가 구간 대상 행 중 통계가 없는 비율 (보고): 저녁 0 / 92,345행 (0.000%) | 아침 0 / 39,834행 (0.000%)
+통과  9) REPRODUCE 커밋 (HEAD의 docs/REPRODUCE.md에 forecast 해시·절차·입력·통계 표 해시): 모두 있음
+→ 9개 항목 모두 통과

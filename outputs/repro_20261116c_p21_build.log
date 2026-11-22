@@ -1,0 +1,11 @@
+[단계 완료] 규칙 확인: CLAUDE.md [P21]·[P21-SUB] 문구 = 코드 (저녁·아침 정의, 값·가중치, 아침 포함 결정, Q1c 대조 값, 생성 조건, 사전 승인, 원본 생성량 해시)
+[단계 완료] 원본 생성량 SHA256 = 규칙 값 (A2C334A5D2DD0983…)
+[단계 완료] 입력 해시: 10회차 발전소별 예측 E430298622BFB5FA…, DG 전 forecast 277A03E716A3CC66…, composition CE8A2F446EFE936A…
+[단계 완료] 10회차 DG 전 묶음 예측 재현 = e4csfxgrdcm5_mirror/forecast.csv (바이트 같음)
+[단계 완료] 저녁: 통계 행 183,137·칸 31, 평가 대상 92,345행(조건 중 예측이 0이 아닌 행 0), 바꾼 행 92,345, 통계 없음 0.00%, 새 값 합 29,385.8 kWh
+[단계 완료] 아침: 통계 행 80,334·칸 43, 평가 대상 39,834행(조건 중 예측이 0이 아닌 행 0), 바꾼 행 39,834, 통계 없음 0.00%, 새 값 합 19,819.9 kWh
+[OK] 제출 검사 통과 → C:\Users\Administrator\Desktop\OBIC_repro_20261116c\outputs\submissions\e4csfxgrdcmw5_mirror 저장
+[OK] 파일 검사 C:\Users\Administrator\Desktop\OBIC_repro_20261116c\outputs\submissions\e4csfxgrdcmw5_mirror
+묶음 설비용량(kW): {'G1': 21372.5, 'G2': 21282.9} | 발전소 수: {'G1': 128, 'G2': 125}
+예측 합계(MWh): {'G1': 30150.7, 'G2': 30412.8}
+e4csfxgrdcmw5_mirror: 종료 코드 0, forecast SHA256 6D4A2E04812309E2CC24695E3A9D63D5DD1BFE4D12D9107C4371A7725082AC8F, 발전소별 D6C94DC832E0636F…, 통계 표 A74900C52D67FB1D…

@@ -1,0 +1,9 @@
+s = -0.510 %/년 (기울기 대상 208곳, 기준 b, 학습 구간 ts ≤ 2025-06-01 00:00:00+09:00)
+Traceback (most recent call last):
+  File "C:\Users\Administrator\Desktop\OBIC_repro_20261116c\src\make_dg_submission.py", line 246, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "C:\Users\Administrator\Desktop\OBIC_repro_20261116c\src\make_dg_submission.py", line 177, in main
+    print(f"t\u0304 = {tb:.3f}년 ({(EPOCH + tb * YEAR).strftime('%Y-%m-%d')})")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp949' codec can't encode character '\u0304' in position 1: illegal multibyte sequence

@@ -1,0 +1,17 @@
+start 2026-11-22 22:08:05 | 폴더 C:\Users\Administrator\Desktop\OBIC_repro_20261116c | 앞 실행 repro_20261116c 17단계 전원 끊김(종료 코드 3) 뒤 이어서
+  시작 2026-11-22 22:08:05 | 17) make_p13_submission --repro --resume
+  끝   2026-11-23 01:12:43 | 3:04:37 | 17) make_p13_submission --repro --resume | 종료 코드 0
+  시작 2026-11-23 01:12:43 | 18) P13 [DG] 후처리 make_dg_submission
+  끝   2026-11-23 01:14:53 | 0:02:10 | 18) P13 [DG] 후처리 make_dg_submission | 종료 코드 0
+  시작 2026-11-23 01:14:53 | 19) 검사 check_submission (e4csfxgrdcm5_mirror)
+  끝   2026-11-23 01:14:53 | 0:00:01 | 19) 검사 check_submission (e4csfxgrdcm5_mirror) | 종료 코드 0
+  시작 2026-11-23 01:14:53 | 19) 공식 검증기 official_validator (e4csfxgrdcm5_mirror)
+  끝   2026-11-23 01:14:54 | 0:00:01 | 19) 공식 검증기 official_validator (e4csfxgrdcm5_mirror) | 종료 코드 0
+  시작 2026-11-23 01:14:54 | 19) 검사 check_submission (e4csfxgrdcm5_mirror_dg)
+  끝   2026-11-23 01:14:55 | 0:00:01 | 19) 검사 check_submission (e4csfxgrdcm5_mirror_dg) | 종료 코드 0
+  시작 2026-11-23 01:14:55 | 19) 공식 검증기 official_validator (e4csfxgrdcm5_mirror_dg)
+  끝   2026-11-23 01:14:55 | 0:00:01 | 19) 공식 검증기 official_validator (e4csfxgrdcm5_mirror_dg) | 종료 코드 0
+  시작 2026-11-23 01:14:55 | 20) SHA256 비교 (run_all.compare, 12개 폴더 24개 파일)
+  끝   2026-11-23 01:14:55 | 0:00:00 | 20) SHA256 비교 (run_all.compare, 12개 폴더 24개 파일) | 종료 코드 0
+RESUME_EXIT=0
+end 2026-11-23 01:14:55 | 전체 3:06:50
