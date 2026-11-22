@@ -46,8 +46,13 @@ P21 (`e4csfxgrdcmw5_*`, 2026-11-11 생성, 2026-11-11 03:30 리더보드 12회�
 ```powershell
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
-$env:PYTHONIOENCODING = "utf-8"          # 한글 출력 인코딩 오류 방지
+$env:PYTHONIOENCODING = "utf-8"          # 한글 출력 인코딩 오류 방지 (하위 프로세스 포함)
 ```
+
+- Windows PowerShell에서 출력을 파일로 돌리거나(`>`, `Tee-Object`) `-I`(격리 모드)로 실행할 때는 `-X utf8`을 붙인다.
+  예: `.venv\Scripts\python.exe -X utf8 src\make_dg_submission.py --src e4csfxgrdcmw5_mirror --name e4csfxgrdcmw5_mirror_dg`
+  - `-I`는 `PYTHONIOENCODING`을 무시해, 출력이 콘솔 기본 코드 페이지(cp949)로 나가 `t̄`(U+0304)·`—`(U+2014)에서 `UnicodeEncodeError`로 멈춘다 (2026-11-23 새 폴더 P21 재현의 `make_dg_submission` 첫 실행, 파일은 쓰기 전에 멈춤).
+  - `-X utf8`은 하위 프로세스로 넘어가지 않는다. `make_dg_submission`이 띄우는 selftest를 위해 위의 `$env:PYTHONIOENCODING` 줄도 함께 둔다. 없으면 DG 파일은 저장되지만 selftest가 멈춰 종료 코드 1이 된다.
 
 - 확인한 하드웨어 (2026-10-22 실측 환경)
 
