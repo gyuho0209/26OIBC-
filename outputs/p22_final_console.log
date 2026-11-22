@@ -1,0 +1,136 @@
+시작 2026-11-13 10:10:39
+[P22-SUB] 생성 조건: 판정 리더보드 후보, 가드 위반 없음, A -1.265M (로그 4칸, P22 − P13), 남은 제출 8회 → 기준 A ≤ -0.3M
+[단계 완료] 입력 해시 확인: 교사 OOF 90AA9C07C8B01807…, 구성 CE8A2F446EFE936A…, P21 통계 표 A74900C52D67FB1D…, P21 아침 포함 예
+[단계 완료] 권역 표: 겹침 없음, 점 수 합 257, 시·도청 소재지 17곳 일치
+[단계 완료] 규칙 확인: 피처 165개(앞 163개 = G2 해시, 끝 ['cams_kt', 'cams_tcc']), 165열 해시 7b4c46ce73ebea4d…, 학습률 0.06, 학생 1800라운드, CatBoost 2400회, 비율 0.5·0.5, 원천 -1020분·external_cams, 실행 2021-01-17~2026-05-29 12 UTC, 예보 시간 32~47
+[단계 완료] 버전: requirements.txt 20개 = 설치 버전 (catboost 1.2.10, numpy 2.5.3, pandas 3.0.6, lightgbm 4.7.0)
+0:	learn: 0.7096409	total: 147ms	remaining: 147ms
+1:	learn: 0.7007641	total: 148ms	remaining: 0us
+[단계 완료] P3 CatBoost 설정 확인 (기본값 포함, 저장 예측을 만든 설정)
+[단계 완료] 규칙 확인: CLAUDE.md [P21]·[P21-SUB] 문구 = 코드 (저녁·아침 정의, 값·가중치, 아침 포함 결정, Q1c 대조 값, 생성 조건, 사전 승인, 원본 생성량 해시)
+[단계 완료] 원본 생성량 SHA256 = 규칙 값 (A2C334A5D2DD0983…)
+[단계 완료] 저장본: GFS manifest SHA256 일치
+[받기 점검] 달 65개, 메시지 94,032개, 실행 1959회, 격자 [(13, 15, 38.8, 125.2, 33.2, 130.0, 0.4, 0.4)], 사각형 점 195
+  저장 단위(값 단위) {'ssrd': [32.0, 64.0, 128.0, 256.0, 512.0, 1024.0], 'ssrdc': [16.0, 32.0, 64.0, 128.0, 256.0], 'tcc': [1.81899e-12, 5.82077e-11, 1.16415e-10, 2.32831e-10, 4.65661e-10, 9.31323e-10, 1.86265e-09, 3.72529e-09, 7.45058e-09, 1.49012e-08, 2.98023e-08, 5.96046e-08, 1.19209e-07, 2.38419e-07, 4.76837e-07, 9.53674e-07, 1.90735e-06, 3.8147e-06, 7.62939e-06, 1.52588e-05, 3.05176e-05, 1.0]}
+  차분 잡음 상한(2 × 단위 ÷ 3600, W/m²) {'ssrd': 0.5689, 'ssrdc': 0.1422}
+  누적 차분 최솟값 {'ssrd': -0.413, 'ssrdc': -0.318} W/m², 시간 평균 최댓값 {'ssrd': 1066.6, 'ssrdc': 1052.3} W/m², tcc 범위 [0.0, 1.0]
+  manifest.csv SHA256 1A0C95C05C26284E13FF15EF4D4C6B10705D80DD92179E001DBCF39A737A314F
+[받기 점검] 통과
+[단계 완료] CAMS 저장본: manifest SHA256 1A0C95C05C26284E… 일치, 받기 점검 통과, 대상일 1,959일 (2021-01-19~2026-05-31) (0분 03초)
+[단계 완료] 전원: 전원 연결
+  자체 테스트 실행 (src/selftest.py)
+[단계 완료] selftest: 일치 283/283
+[단계 완료] 학습 프레임 준비 0분 38초, 학습 2,186,599행 (2021-01-19 13:00:00+09:00 ~ 2025-06-01 00:00:00+09:00)
+[단계 완료] E4 시드 42 fold1 재현: 57.140587M, 로그와 차이 +0.000원 (0분 24초)
+[단계 완료] G2 열 생성·결측 위치 확인 0분 41초, G2 163열 해시 일치, 학습·추론 프레임에 실측 열 없음
+[단계 완료] 교사 OOF 저장본: 행 2,190,128 = 학습 프레임 행, ŷ_T 바이트 해시 990b5f00c5a7fb44… (교사 시드 7, 다시 학습하지 않음)
+[단계 완료] CAMS 두 열: 결측 위치 = 설계(학습·평가, cams_features.expected_nan), 결측률 학습 {'cams_kt': 0.0, 'cams_tcc': 0.0}·평가 {'cams_kt': 0.375, 'cams_tcc': 0.375}, 값 해시 학습 759b8e51b9d2d146…·평가 3524e8af9f22b444… (0분 00초)
+[단계 완료] 누출 검사 통과 (기준 전일 17:00, 165열, CAMS 열 원천 -1020분·external_cams), 원천 −419분 시험 cfg는 열마다 실패
+[A] 원천 종류별 피처 수 (피처 165개, 여러 종류인 피처는 종류마다 셈)
+  forecast_A          56
+  forecast_B         121
+  site_static          9
+  calendar             9
+  solar_calc          13 [규정 확인 필요]
+  train_stat           0
+  external_gfs        12
+  external_gefs        0
+  external_cams        2
+  holiday              0
+  actual_energy        0 (금지)
+  observed_weather     0 (금지)
+  smp                  0 (금지)
+  종류 조합별:
+     84  forecast_B
+     35  forecast_A+forecast_B
+     20  forecast_A
+      7  external_gfs+solar_calc
+      5  external_gfs
+      4  site_static+calendar+solar_calc
+      3  calendar
+      3  site_static
+      2  external_cams
+      1  forecast_A+forecast_B+site_static+calendar+solar_calc
+      1  forecast_B+site_static+calendar+solar_calc
+  [규정 확인 필요] solar_calc 사용 피처 13개: ['elev', 'azim', 'cosz', 'ghi_cs', 'ghi_cs_clr_a', 'ghi_cs_clr_b', 'gfs_kt', 'gfs_kt_sudo', 'gfs_kt_gangwon', 'gfs_kt_chungcheong', 'gfs_kt_honam', 'gfs_kt_yeongnam', 'gfs_kt_jeju']
+  정적 검사: 통과
+[B] 동적 검사: 학습 2,186,599행, 평가 2,216,280행 (예측값 쓰는 태양고도>0 1,112,516행)
+  외부 자료 열 14개: 같은 시각 같은 값 검사 통과
+  보고서 저장: outputs\availability_report_e4csfxgrdcme5_mirror.csv (165행)
+  상태: OK 165, 실패 0, 경고만 0 / 165개
+[OK] 평가 구간 가용성 검사 (165열)
+[단계 완료] 평가 구간 가용성 검사 통과: 실패 없음, 경고 없음 | 시드 [7, 42, 123, 2024, 31337]
+[단계 완료] 학생e 정답 교체: 학습 2,186,599행의 y ← 교사 OOF ŷ_T
+  학생e 시드 7: 저장본 사용
+  학생e 시드 42: 저장본 사용
+  학생e 시드 123: 저장본 사용
+  학생e 시드 2024: 저장본 사용
+  학생e 시드 31337: 저장본 사용
+  CatBooste 시드 7: 저장본 사용
+  CatBooste 시드 42: 저장본 사용
+  CatBooste 시드 123: 저장본 사용
+  학습 시작: CatBooste 시드 2024 (4/5) | 10:14:59 | 전원 연결
+0:	learn: 0.2640468	total: 378ms	remaining: 15m 7s
+100:	learn: 0.1403512	total: 46.8s	remaining: 17m 45s
+200:	learn: 0.1361296	total: 1m 35s	remaining: 17m 22s
+300:	learn: 0.1316234	total: 2m 29s	remaining: 17m 22s
+400:	learn: 0.1223019	total: 3m 30s	remaining: 17m 28s
+500:	learn: 0.1172615	total: 4m 29s	remaining: 17m
+600:	learn: 0.1131921	total: 5m 26s	remaining: 16m 18s
+700:	learn: 0.1099824	total: 6m 21s	remaining: 15m 23s
+800:	learn: 0.1074023	total: 7m 15s	remaining: 14m 29s
+900:	learn: 0.1049554	total: 8m 11s	remaining: 13m 37s
+1000:	learn: 0.1032169	total: 9m 3s	remaining: 12m 39s
+1100:	learn: 0.1014321	total: 9m 58s	remaining: 11m 46s
+1200:	learn: 0.0999326	total: 10m 53s	remaining: 10m 52s
+1300:	learn: 0.0986535	total: 11m 46s	remaining: 9m 56s
+1400:	learn: 0.0974098	total: 12m 40s	remaining: 9m 2s
+1500:	learn: 0.0962795	total: 13m 38s	remaining: 8m 10s
+1600:	learn: 0.0952266	total: 14m 36s	remaining: 7m 17s
+1700:	learn: 0.0942750	total: 15m 34s	remaining: 6m 24s
+1800:	learn: 0.0933285	total: 16m 34s	remaining: 5m 30s
+1900:	learn: 0.0924171	total: 17m 32s	remaining: 4m 36s
+2000:	learn: 0.0916067	total: 18m 29s	remaining: 3m 41s
+2100:	learn: 0.0908087	total: 19m 27s	remaining: 2m 46s
+2200:	learn: 0.0901176	total: 20m 25s	remaining: 1m 50s
+2300:	learn: 0.0894859	total: 21m 24s	remaining: 55.3s
+2399:	learn: 0.0887655	total: 22m 23s	remaining: 0us
+[단계 완료] CatBooste 시드 2024 저장 (4/5): 학습+예측 22분 27초 (학습 22분 24초), 모델 설정 확인 통과, 165열 해시 기록, 중요도 cams_kt 0.0221·11/165, cams_tcc 0.0076·38/165
+  학습 시작: CatBooste 시드 31337 (5/5) | 10:37:27 | 전원 연결
+0:	learn: 0.2627153	total: 530ms	remaining: 21m 10s
+100:	learn: 0.1414592	total: 55.6s	remaining: 21m 6s
+200:	learn: 0.1370096	total: 1m 50s	remaining: 20m 7s
+300:	learn: 0.1323266	total: 2m 46s	remaining: 19m 21s
+400:	learn: 0.1223468	total: 3m 48s	remaining: 19m
+500:	learn: 0.1169577	total: 4m 53s	remaining: 18m 34s
+600:	learn: 0.1129022	total: 5m 59s	remaining: 17m 54s
+700:	learn: 0.1096360	total: 7m 3s	remaining: 17m 6s
+800:	learn: 0.1069681	total: 8m 4s	remaining: 16m 7s
+900:	learn: 0.1048813	total: 9m 6s	remaining: 15m 8s
+1000:	learn: 0.1030071	total: 10m 6s	remaining: 14m 7s
+1100:	learn: 0.1013832	total: 11m 5s	remaining: 13m 4s
+1200:	learn: 0.0998883	total: 11m 59s	remaining: 11m 58s
+1300:	learn: 0.0984826	total: 12m 59s	remaining: 10m 58s
+1400:	learn: 0.0972186	total: 13m 59s	remaining: 9m 58s
+1500:	learn: 0.0960803	total: 14m 57s	remaining: 8m 57s
+1600:	learn: 0.0950604	total: 15m 49s	remaining: 7m 53s
+1700:	learn: 0.0939686	total: 16m 38s	remaining: 6m 50s
+1800:	learn: 0.0930743	total: 17m 28s	remaining: 5m 48s
+1900:	learn: 0.0922118	total: 18m 21s	remaining: 4m 49s
+2000:	learn: 0.0914118	total: 19m 17s	remaining: 3m 50s
+2100:	learn: 0.0906691	total: 20m 16s	remaining: 2m 53s
+2200:	learn: 0.0899055	total: 21m 16s	remaining: 1m 55s
+2300:	learn: 0.0892163	total: 22m 18s	remaining: 57.6s
+2399:	learn: 0.0885726	total: 23m 17s	remaining: 0us
+[단계 완료] CatBooste 시드 31337 저장 (5/5): 학습+예측 23분 22초 (학습 23분 19초), 모델 설정 확인 통과, 165열 해시 기록, 중요도 cams_kt 0.0123·22/165, cams_tcc 0.0081·42/165
+연간 합계 (MWh, P21·DG 전): 학생e 60,489.3, CatBooste 60,554.3, 결합 60,521.8
+[단계 완료] 황혼 저녁: 통계 행 183,137·칸 31, 평가 대상 92,345행(조건 중 예측이 0이 아닌 행 0), 바꾼 행 92,345, 통계 없음 0.00%, 새 값 합 29,385.8 kWh
+[단계 완료] 황혼 아침: 통계 행 80,334·칸 43, 평가 대상 39,834행(조건 중 예측이 0이 아닌 행 0), 바꾼 행 39,834, 통계 없음 0.00%, 새 값 합 19,819.9 kWh
+[단계 완료] 황혼 통계 표 = outputs/p21_stats_final.csv (SHA256 A74900C52D67FB1D…, 바이트 같음)
+[OK] 제출 검사 통과 → C:\Users\Administrator\Desktop\OBIC 경진대회\outputs\submissions\e4csfxgrdcmew5_mirror 저장
+[OK] 파일 검사 C:\Users\Administrator\Desktop\OBIC 경진대회\outputs\submissions\e4csfxgrdcmew5_mirror
+묶음 설비용량(kW): {'G1': 21372.5, 'G2': 21282.9} | 발전소 수: {'G1': 128, 'G2': 125}
+예측 합계(MWh): {'G1': 30154.6, 'G2': 30416.5}
+e4csfxgrdcmew5_mirror: 종료 코드 0, forecast SHA256 18EE36326CFA337E68CF9BEDDF0102D884C0B1C251171F7D22E838D68072BFE8, 발전소별 F4F477E1B62D3B42…, 바꾼 황혼 행 132,179
+exit 0
+끝 2026-11-13 11:01:02

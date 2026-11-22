@@ -1,0 +1,650 @@
+시작 2026-11-13 03:20:25
+
+===== cv3_p22 시작 2026-11-13 03:20:26 | 인자 {'run': True, 'screen_report': False, 'report_only': False, 'log': False, 'no_other_training': True, 'resume': False, 'check_only': False} =====
+[단계 완료] 권역 표: 겹침 없음, 점 수 합 257, 시·도청 소재지 17곳 일치
+[단계 완료] 규칙 확인: 피처 165개(앞 163개 = G2 해시, 끝 ['cams_kt', 'cams_tcc']), 165열 해시 7b4c46ce73ebea4d…, 학습률 0.06, 학생 1800라운드, CatBoost 2400회, 비율 0.5·0.5, 원천 -1020분·external_cams, 실행 2021-01-17~2026-05-29 12 UTC, 예보 시간 32~47
+[단계 완료] 버전: requirements.txt 20개 = 설치 버전 (catboost 1.2.10, numpy 2.5.3, pandas 3.0.6, lightgbm 4.7.0)
+0:	learn: 0.7096409	total: 149ms	remaining: 149ms
+1:	learn: 0.7007641	total: 151ms	remaining: 0us
+[단계 완료] P3 CatBoost 설정 확인 (기본값 포함, 저장 예측을 만든 설정)
+[단계 완료] 전원: 전원 연결 (덮개 열림은 사용자 확인)
+  자체 테스트 실행 (src/selftest.py)
+[단계 완료] selftest: 일치 283/283
+[단계 완료] 기준 P13+DG W = 로그 cv3p13 4개 (1원 이내, 세트 파일 설정 같음), 4칸 평균 128.834M | 교사 OOF 저장본 4칸 확인 (cv3_p8.set_meta_ok)
+[단계 완료] 기준 P13+DG 확인 (cv3_p14.check_p13_base와 같은 함수)
+[단계 완료] 저장본: GFS manifest SHA256 일치
+[받기 점검] 달 65개, 메시지 94,032개, 실행 1959회, 격자 [(13, 15, 38.8, 125.2, 33.2, 130.0, 0.4, 0.4)], 사각형 점 195
+  저장 단위(값 단위) {'ssrd': [32.0, 64.0, 128.0, 256.0, 512.0, 1024.0], 'ssrdc': [16.0, 32.0, 64.0, 128.0, 256.0], 'tcc': [1.81899e-12, 5.82077e-11, 1.16415e-10, 2.32831e-10, 4.65661e-10, 9.31323e-10, 1.86265e-09, 3.72529e-09, 7.45058e-09, 1.49012e-08, 2.98023e-08, 5.96046e-08, 1.19209e-07, 2.38419e-07, 4.76837e-07, 9.53674e-07, 1.90735e-06, 3.8147e-06, 7.62939e-06, 1.52588e-05, 3.05176e-05, 1.0]}
+  차분 잡음 상한(2 × 단위 ÷ 3600, W/m²) {'ssrd': 0.5689, 'ssrdc': 0.1422}
+  누적 차분 최솟값 {'ssrd': -0.413, 'ssrdc': -0.318} W/m², 시간 평균 최댓값 {'ssrd': 1066.6, 'ssrdc': 1052.3} W/m², tcc 범위 [0.0, 1.0]
+  manifest.csv SHA256 1A0C95C05C26284E13FF15EF4D4C6B10705D80DD92179E001DBCF39A737A314F
+[받기 점검] 통과
+[단계 완료] CAMS 저장본: manifest SHA256 1A0C95C05C26284E… 일치, 받기 점검 통과, 대상일 1,959일 (2021-01-19~2026-05-31) (0분 04초)
+[단계 완료] 학습 프레임 준비 0분 41초
+[단계 완료] E4 시드 42 fold1 재현: 57.140587M, 로그와 차이 +0.000원 (0분 24초)
+[단계 완료] G2 열 생성·결측 위치 확인 (학습·평가 프레임) 0분 45초, 피처 해시 = G2, 실측 열 없음
+[단계 완료] CAMS 열 생성 (0분 00초): 결측 위치 = 설계(학습·평가 프레임, cams_features.expected_nan), 결측률 학습 {'cams_kt': 0.0, 'cams_tcc': 0.0}·평가 {'cams_kt': 0.375, 'cams_tcc': 0.375}, 학습 프레임 값 해시 759b8e51b9d2d146…
+[단계 완료] (참고, 판정에 안 씀) 학습 구간 시각별 상관·판별 평균: cams_kt·gfs_kt 0.919, cams_tcc·wa_cloud_fleet 0.824, cams_tcc·wb_cloud_fleet 0.784, cams_kt·cams_tcc -0.674, 판별 cams_kt 평균 / cams_kt − gfs_kt 평균: 47r1 0.765/+0.053(1,434시각), 47r2 0.683/+0.085(2,035시각), 47r3 0.743/+0.032(7,500시각), 48r1 0.713/+0.064(6,258시각), 49r1 0.760/+0.016(2,289시각)
+[단계 완료] 누출 검사 통과: 입력 165개(CAMS 열 원천 시각 -1020분 ≤ −420·종류 external_cams), 원천 시각 −419분 시험 cfg는 열마다 실패
+[A] 원천 종류별 피처 수 (피처 165개, 여러 종류인 피처는 종류마다 셈)
+  forecast_A          56
+  forecast_B         121
+  site_static          9
+  calendar             9
+  solar_calc          13 [규정 확인 필요]
+  train_stat           0
+  external_gfs        12
+  external_gefs        0
+  external_cams        2
+  holiday              0
+  actual_energy        0 (금지)
+  observed_weather     0 (금지)
+  smp                  0 (금지)
+  종류 조합별:
+     84  forecast_B
+     35  forecast_A+forecast_B
+     20  forecast_A
+      7  external_gfs+solar_calc
+      5  external_gfs
+      4  site_static+calendar+solar_calc
+      3  calendar
+      3  site_static
+      2  external_cams
+      1  forecast_A+forecast_B+site_static+calendar+solar_calc
+      1  forecast_B+site_static+calendar+solar_calc
+  [규정 확인 필요] solar_calc 사용 피처 13개: ['elev', 'azim', 'cosz', 'ghi_cs', 'ghi_cs_clr_a', 'ghi_cs_clr_b', 'gfs_kt', 'gfs_kt_sudo', 'gfs_kt_gangwon', 'gfs_kt_chungcheong', 'gfs_kt_honam', 'gfs_kt_yeongnam', 'gfs_kt_jeju']
+  정적 검사: 통과
+[B] 동적 검사: 학습 2,186,599행, 평가 2,216,280행 (예측값 쓰는 태양고도>0 1,112,516행)
+  외부 자료 열 14개: 같은 시각 같은 값 검사 통과
+  보고서 저장: outputs\p22_availability_report.csv (165행)
+  상태: OK 165, 실패 0, 경고만 0 / 165개
+[OK] 평가 구간 동적 검사 (P22 165열)
+[단계 완료] 평가 구간 동적 검사 통과 (165열): 실패 없음, 경고 없음 | cams_kt 결측률 학습 0.0000%·평가 0.0000%, 최빈값 비율 0.02%·0.05%, OK; cams_tcc 결측률 학습 0.0000%·평가 0.0000%, 최빈값 비율 0.55%·0.11%, OK
+[단계 완료] G2 경로 확인: S1 fold2 시드 2024 G2 재학습 = cv3g2 저장본 (최대 차이 0.0e+00 kWh, 1분 30초)
+[단계 완료] 블록 확인 (S1 fold2): 경계 ['2022-04-22', '2022-10-07', '2023-03-02'], 학습 행 [119750, 120265, 118998, 119331] (평균 ±10% 이내, 날짜 연속)
+[단계 완료] 실측 확인: 13열, 최대 ts A 2023-06-01 00:00:00+09:00·B 2023-06-01 00:00:00+09:00 (< 2023-06-01 01:00:00+09:00), 중복 키 A 2·B 0 → 평균, 범위 밖 → NaN wa_wind_speed 14, wb_cloud 433, wb_uv_idx 380, wb_wind_speed 206, 2021-11 B 52,560행 NaN | 교사 프레임 실측 결측% wa_cloud 0.0, wa_temp 0.0, wa_humidity 0.0, wa_rain 0.0, wa_wind_speed 0.0, wb_cloud 1.94, wb_temp 1.94, wb_rel_hum 1.94, wb_uv_idx 1.94, wb_vis 1.94, wb_wind_speed 1.94, wb_dew_point 1.94, wb_precip_1h 1.94
+[단계 완료] 교사 누출 검사: 플래그 있으면 통과(실측 13열 제외, 163열은 평소대로), 플래그만 빼면 실패
+  교사 OOF S1 fold2: 저장본 사용 (설정 같음)
+[단계 완료] 학생e 정답 교체: S1 fold2 학습 478,344행의 y ← 저장된 교사 OOF ŷ_T (교사 시드 2024, 다시 학습하지 않음)
+  학습 시작: 학생e S1 fold2 시드 2024 | 03:26:32 | 전원 연결
+[단계 완료] 학생e S1 fold2 시드 2024 저장: 학습+예측 4분 32초 (학습 4분 14초), 학습 478,344행, 모델 설정 확인 통과, cams_kt 중요도 0.0152·9/165, cams_tcc 중요도 0.0068·29/165
+  학습 시작: 학생e S1 fold2 시드 2024 (결정성 확인 2회차) | 03:31:05 | 전원 연결
+[단계 완료] 학생e S1 fold2 시드 2024 (결정성 확인 2회차) 저장: 학습+예측 4분 39초 (학습 4분 22초), 학습 478,344행, 모델 설정 확인 통과, cams_kt 중요도 0.0152·9/165, cams_tcc 중요도 0.0068·29/165
+[단계 완료] 결정성 확인: 학생e S1 fold2 시드 2024 2회 학습 → 값 해시 946b07943b2f1312… 같음, 파일 SHA256 BFB7B4DC73E25FD5… 같음
+  학습 시작: 학생e S1 fold2 시드 31337 | 03:35:45 | 전원 연결
+[단계 완료] 학생e S1 fold2 시드 31337 저장: 학습+예측 4분 47초 (학습 4분 29초), 학습 478,344행, 모델 설정 확인 통과, cams_kt 중요도 0.0111·10/165, cams_tcc 중요도 0.0067·31/165
+  학습 시작: 학생e S1 fold2 시드 1234 | 03:40:33 | 전원 연결
+[단계 완료] 학생e S1 fold2 시드 1234 저장: 학습+예측 4분 37초 (학습 4분 21초), 학습 478,344행, 모델 설정 확인 통과, cams_kt 중요도 0.0129·9/165, cams_tcc 중요도 0.0071·29/165
+[단계 완료] 학생e S1 fold2 세트 파일 저장: 시드 [2024, 31337, 1234]
+  학습 시작: CatBooste S1 fold2 시드 2024 | 03:45:11 | 전원 연결
+0:	learn: 0.2812590	total: 117ms	remaining: 4m 41s
+100:	learn: 0.1460911	total: 12.7s	remaining: 4m 48s
+200:	learn: 0.1392042	total: 25.1s	remaining: 4m 34s
+300:	learn: 0.1280598	total: 37.8s	remaining: 4m 23s
+400:	learn: 0.1146372	total: 51.7s	remaining: 4m 17s
+500:	learn: 0.1070569	total: 1m 5s	remaining: 4m 8s
+600:	learn: 0.1016310	total: 1m 19s	remaining: 3m 57s
+700:	learn: 0.0972702	total: 1m 32s	remaining: 3m 44s
+800:	learn: 0.0937757	total: 1m 47s	remaining: 3m 34s
+900:	learn: 0.0907123	total: 2m 1s	remaining: 3m 22s
+1000:	learn: 0.0882279	total: 2m 15s	remaining: 3m 9s
+1100:	learn: 0.0861179	total: 2m 28s	remaining: 2m 55s
+1200:	learn: 0.0841535	total: 2m 42s	remaining: 2m 42s
+1300:	learn: 0.0825112	total: 2m 55s	remaining: 2m 28s
+1400:	learn: 0.0811035	total: 3m 9s	remaining: 2m 14s
+1500:	learn: 0.0797255	total: 3m 22s	remaining: 2m 1s
+1600:	learn: 0.0783907	total: 3m 36s	remaining: 1m 47s
+1700:	learn: 0.0772708	total: 3m 49s	remaining: 1m 34s
+1800:	learn: 0.0762255	total: 4m 2s	remaining: 1m 20s
+1900:	learn: 0.0752574	total: 4m 15s	remaining: 1m 7s
+2000:	learn: 0.0742883	total: 4m 29s	remaining: 53.7s
+2100:	learn: 0.0733875	total: 4m 42s	remaining: 40.3s
+2200:	learn: 0.0725206	total: 4m 56s	remaining: 26.8s
+2300:	learn: 0.0717978	total: 5m 11s	remaining: 13.4s
+2399:	learn: 0.0710317	total: 5m 25s	remaining: 0us
+[단계 완료] CatBooste S1 fold2 시드 2024 저장: 학습+예측 5분 26초 (학습 5분 25초), 학습 478,344행, 모델 설정 확인 통과, cams_kt 중요도 0.0175·13/165, cams_tcc 중요도 0.0079·32/165
+  학습 시작: CatBooste S1 fold2 시드 2024 (결정성 확인 2회차) | 03:50:38 | 전원 연결
+0:	learn: 0.2812590	total: 120ms	remaining: 4m 48s
+100:	learn: 0.1460911	total: 13.5s	remaining: 5m 6s
+200:	learn: 0.1392042	total: 26.8s	remaining: 4m 53s
+300:	learn: 0.1280598	total: 40.6s	remaining: 4m 42s
+400:	learn: 0.1146372	total: 54.5s	remaining: 4m 31s
+500:	learn: 0.1070569	total: 1m 7s	remaining: 4m 17s
+600:	learn: 0.1016310	total: 1m 21s	remaining: 4m 3s
+700:	learn: 0.0972702	total: 1m 34s	remaining: 3m 49s
+800:	learn: 0.0937757	total: 1m 47s	remaining: 3m 34s
+900:	learn: 0.0907123	total: 2m	remaining: 3m 20s
+1000:	learn: 0.0882279	total: 2m 13s	remaining: 3m 7s
+1100:	learn: 0.0861179	total: 2m 27s	remaining: 2m 53s
+1200:	learn: 0.0841535	total: 2m 40s	remaining: 2m 40s
+1300:	learn: 0.0825112	total: 2m 54s	remaining: 2m 27s
+1400:	learn: 0.0811035	total: 3m 7s	remaining: 2m 13s
+1500:	learn: 0.0797255	total: 3m 21s	remaining: 2m
+1600:	learn: 0.0783907	total: 3m 35s	remaining: 1m 47s
+1700:	learn: 0.0772708	total: 3m 48s	remaining: 1m 33s
+1800:	learn: 0.0762255	total: 4m 2s	remaining: 1m 20s
+1900:	learn: 0.0752574	total: 4m 15s	remaining: 1m 7s
+2000:	learn: 0.0742883	total: 4m 29s	remaining: 53.6s
+2100:	learn: 0.0733875	total: 4m 42s	remaining: 40.2s
+2200:	learn: 0.0725206	total: 4m 55s	remaining: 26.7s
+2300:	learn: 0.0717978	total: 5m 8s	remaining: 13.3s
+2399:	learn: 0.0710317	total: 5m 21s	remaining: 0us
+[단계 완료] CatBooste S1 fold2 시드 2024 (결정성 확인 2회차) 저장: 학습+예측 5분 23초 (학습 5분 22초), 학습 478,344행, 모델 설정 확인 통과, cams_kt 중요도 0.0175·13/165, cams_tcc 중요도 0.0079·32/165
+[단계 완료] 결정성 확인: CatBooste S1 fold2 시드 2024 2회 학습 → 값 해시 23ea82bcb9174246… 같음, 파일 SHA256 AA7283D1DFF7E1DA… 같음
+  학습 시작: CatBooste S1 fold2 시드 31337 | 03:56:03 | 전원 연결
+0:	learn: 0.2804367	total: 124ms	remaining: 4m 57s
+100:	learn: 0.1450088	total: 12.9s	remaining: 4m 53s
+200:	learn: 0.1381478	total: 25.4s	remaining: 4m 38s
+300:	learn: 0.1270033	total: 38.4s	remaining: 4m 27s
+400:	learn: 0.1142744	total: 51.7s	remaining: 4m 17s
+500:	learn: 0.1071862	total: 1m 4s	remaining: 4m 4s
+600:	learn: 0.1013143	total: 1m 18s	remaining: 3m 55s
+700:	learn: 0.0974135	total: 1m 31s	remaining: 3m 42s
+800:	learn: 0.0941839	total: 1m 45s	remaining: 3m 30s
+900:	learn: 0.0912760	total: 1m 58s	remaining: 3m 17s
+1000:	learn: 0.0886347	total: 2m 12s	remaining: 3m 4s
+1100:	learn: 0.0864604	total: 2m 25s	remaining: 2m 51s
+1200:	learn: 0.0845510	total: 2m 38s	remaining: 2m 38s
+1300:	learn: 0.0828483	total: 2m 51s	remaining: 2m 25s
+1400:	learn: 0.0813490	total: 3m 4s	remaining: 2m 11s
+1500:	learn: 0.0798866	total: 3m 18s	remaining: 1m 58s
+1600:	learn: 0.0785596	total: 3m 31s	remaining: 1m 45s
+1700:	learn: 0.0773797	total: 3m 44s	remaining: 1m 32s
+1800:	learn: 0.0762715	total: 3m 58s	remaining: 1m 19s
+1900:	learn: 0.0753071	total: 4m 11s	remaining: 1m 5s
+2000:	learn: 0.0743632	total: 4m 24s	remaining: 52.7s
+2100:	learn: 0.0734438	total: 4m 37s	remaining: 39.5s
+2200:	learn: 0.0725281	total: 4m 51s	remaining: 26.3s
+2300:	learn: 0.0717752	total: 5m 4s	remaining: 13.1s
+2399:	learn: 0.0711190	total: 5m 16s	remaining: 0us
+[단계 완료] CatBooste S1 fold2 시드 31337 저장: 학습+예측 5분 18초 (학습 5분 17초), 학습 478,344행, 모델 설정 확인 통과, cams_kt 중요도 0.0203·8/165, cams_tcc 중요도 0.0123·19/165
+  학습 시작: CatBooste S1 fold2 시드 1234 | 04:01:21 | 전원 연결
+0:	learn: 0.2819234	total: 124ms	remaining: 4m 58s
+100:	learn: 0.1459019	total: 12.7s	remaining: 4m 49s
+200:	learn: 0.1391260	total: 25s	remaining: 4m 33s
+300:	learn: 0.1276214	total: 37.6s	remaining: 4m 22s
+400:	learn: 0.1149401	total: 50.4s	remaining: 4m 11s
+500:	learn: 0.1075564	total: 1m 2s	remaining: 3m 58s
+600:	learn: 0.1024785	total: 1m 15s	remaining: 3m 45s
+700:	learn: 0.0979118	total: 1m 28s	remaining: 3m 35s
+800:	learn: 0.0945853	total: 1m 41s	remaining: 3m 23s
+900:	learn: 0.0919060	total: 1m 54s	remaining: 3m 10s
+1000:	learn: 0.0893331	total: 2m 7s	remaining: 2m 58s
+1100:	learn: 0.0871967	total: 2m 21s	remaining: 2m 46s
+1200:	learn: 0.0851666	total: 2m 34s	remaining: 2m 34s
+1300:	learn: 0.0834443	total: 2m 47s	remaining: 2m 21s
+1400:	learn: 0.0817500	total: 3m	remaining: 2m 8s
+1500:	learn: 0.0802727	total: 3m 14s	remaining: 1m 56s
+1600:	learn: 0.0789159	total: 3m 27s	remaining: 1m 43s
+1700:	learn: 0.0777354	total: 3m 40s	remaining: 1m 30s
+1800:	learn: 0.0765611	total: 3m 53s	remaining: 1m 17s
+1900:	learn: 0.0754276	total: 4m 7s	remaining: 1m 4s
+2000:	learn: 0.0744230	total: 4m 20s	remaining: 52s
+2100:	learn: 0.0734340	total: 4m 34s	remaining: 39s
+2200:	learn: 0.0725751	total: 4m 47s	remaining: 26s
+2300:	learn: 0.0717633	total: 5m	remaining: 12.9s
+2399:	learn: 0.0710187	total: 5m 13s	remaining: 0us
+[단계 완료] CatBooste S1 fold2 시드 1234 저장: 학습+예측 5분 15초 (학습 5분 14초), 학습 478,344행, 모델 설정 확인 통과, cams_kt 중요도 0.0173·12/165, cams_tcc 중요도 0.0211·4/165
+[단계 완료] CatBooste S1 fold2 세트 파일 저장: 시드 [2024, 31337, 1234]
+[단계 완료] 블록 확인 (S1 fold3): 경계 ['2022-11-22', '2023-07-17', '2024-01-28'], 학습 행 [276117, 276369, 276610, 274951] (평균 ±10% 이내, 날짜 연속)
+[단계 완료] 실측 확인: 13열, 최대 ts A 2024-06-01 00:00:00+09:00·B 2024-06-01 00:00:00+09:00 (< 2024-06-01 01:00:00+09:00), 중복 키 A 4·B 0 → 평균, 범위 밖 → NaN wa_wind_speed 14, wb_cloud 433, wb_uv_idx 380, wb_wind_speed 206, 2021-11 B 52,560행 NaN | 교사 프레임 실측 결측% wa_cloud 0.0, wa_temp 0.0, wa_humidity 0.0, wa_rain 0.0, wa_wind_speed 0.0, wb_cloud 0.84, wb_temp 0.84, wb_rel_hum 0.84, wb_uv_idx 0.84, wb_vis 0.84, wb_wind_speed 0.84, wb_dew_point 0.84, wb_precip_1h 0.84
+[단계 완료] 교사 누출 검사: 플래그 있으면 통과(실측 13열 제외, 163열은 평소대로), 플래그만 빼면 실패
+  교사 OOF S1 fold3: 저장본 사용 (설정 같음)
+[단계 완료] 학생e 정답 교체: S1 fold3 학습 1,104,047행의 y ← 저장된 교사 OOF ŷ_T (교사 시드 2024, 다시 학습하지 않음)
+  학습 시작: 학생e S1 fold3 시드 2024 | 04:06:41 | 전원 연결
+[단계 완료] 학생e S1 fold3 시드 2024 저장: 학습+예측 8분 37초 (학습 8분 07초), 학습 1,104,047행, 모델 설정 확인 통과, cams_kt 중요도 0.0118·11/165, cams_tcc 중요도 0.0064·28/165
+  학습 시작: 학생e S1 fold3 시드 31337 | 04:15:19 | 전원 연결
+[단계 완료] 학생e S1 fold3 시드 31337 저장: 학습+예측 8분 40초 (학습 8분 10초), 학습 1,104,047행, 모델 설정 확인 통과, cams_kt 중요도 0.0116·12/165, cams_tcc 중요도 0.0063·29/165
+  학습 시작: 학생e S1 fold3 시드 1234 | 04:24:01 | 전원 연결
+[단계 완료] 학생e S1 fold3 시드 1234 저장: 학습+예측 8분 41초 (학습 8분 12초), 학습 1,104,047행, 모델 설정 확인 통과, cams_kt 중요도 0.0092·16/165, cams_tcc 중요도 0.0063·29/165
+[단계 완료] 학생e S1 fold3 세트 파일 저장: 시드 [2024, 31337, 1234]
+  학습 시작: CatBooste S1 fold3 시드 2024 | 04:32:44 | 전원 연결
+0:	learn: 0.2770618	total: 252ms	remaining: 10m 5s
+100:	learn: 0.1433670	total: 26.6s	remaining: 10m 4s
+200:	learn: 0.1387118	total: 53.5s	remaining: 9m 45s
+300:	learn: 0.1311014	total: 1m 19s	remaining: 9m 15s
+400:	learn: 0.1200846	total: 1m 48s	remaining: 9m
+500:	learn: 0.1134263	total: 2m 16s	remaining: 8m 37s
+600:	learn: 0.1086636	total: 2m 44s	remaining: 8m 13s
+700:	learn: 0.1052821	total: 3m 12s	remaining: 7m 45s
+800:	learn: 0.1025719	total: 3m 38s	remaining: 7m 15s
+900:	learn: 0.0999844	total: 4m 4s	remaining: 6m 46s
+1000:	learn: 0.0976987	total: 4m 30s	remaining: 6m 18s
+1100:	learn: 0.0958055	total: 4m 56s	remaining: 5m 49s
+1200:	learn: 0.0941080	total: 5m 23s	remaining: 5m 22s
+1300:	learn: 0.0925835	total: 5m 50s	remaining: 4m 55s
+1400:	learn: 0.0913636	total: 6m 17s	remaining: 4m 29s
+1500:	learn: 0.0903127	total: 6m 44s	remaining: 4m 2s
+1600:	learn: 0.0892049	total: 7m 11s	remaining: 3m 35s
+1700:	learn: 0.0881923	total: 7m 37s	remaining: 3m 8s
+1800:	learn: 0.0871905	total: 8m 3s	remaining: 2m 40s
+1900:	learn: 0.0863501	total: 8m 28s	remaining: 2m 13s
+2000:	learn: 0.0855941	total: 8m 53s	remaining: 1m 46s
+2100:	learn: 0.0848417	total: 9m 19s	remaining: 1m 19s
+2200:	learn: 0.0840544	total: 9m 45s	remaining: 52.9s
+2300:	learn: 0.0834289	total: 10m 11s	remaining: 26.3s
+2399:	learn: 0.0828428	total: 10m 38s	remaining: 0us
+[단계 완료] CatBooste S1 fold3 시드 2024 저장: 학습+예측 10분 40초 (학습 10분 39초), 학습 1,104,047행, 모델 설정 확인 통과, cams_kt 중요도 0.0249·6/165, cams_tcc 중요도 0.0087·33/165
+  학습 시작: CatBooste S1 fold3 시드 31337 | 04:43:25 | 전원 연결
+0:	learn: 0.2766780	total: 278ms	remaining: 11m 6s
+100:	learn: 0.1424052	total: 27s	remaining: 10m 14s
+200:	learn: 0.1378960	total: 53.1s	remaining: 9m 41s
+300:	learn: 0.1313702	total: 1m 19s	remaining: 9m 11s
+400:	learn: 0.1200566	total: 1m 46s	remaining: 8m 49s
+500:	learn: 0.1137416	total: 2m 13s	remaining: 8m 24s
+600:	learn: 0.1089476	total: 2m 40s	remaining: 8m
+700:	learn: 0.1054570	total: 3m 8s	remaining: 7m 37s
+800:	learn: 0.1024779	total: 3m 37s	remaining: 7m 13s
+900:	learn: 0.1000548	total: 4m 3s	remaining: 6m 45s
+1000:	learn: 0.0979008	total: 4m 28s	remaining: 6m 15s
+1100:	learn: 0.0960574	total: 4m 54s	remaining: 5m 47s
+1200:	learn: 0.0944101	total: 5m 20s	remaining: 5m 19s
+1300:	learn: 0.0929437	total: 5m 46s	remaining: 4m 52s
+1400:	learn: 0.0914940	total: 6m 11s	remaining: 4m 24s
+1500:	learn: 0.0902608	total: 6m 36s	remaining: 3m 57s
+1600:	learn: 0.0891220	total: 7m 2s	remaining: 3m 30s
+1700:	learn: 0.0881014	total: 7m 28s	remaining: 3m 4s
+1800:	learn: 0.0873139	total: 7m 53s	remaining: 2m 37s
+1900:	learn: 0.0865124	total: 8m 18s	remaining: 2m 10s
+2000:	learn: 0.0857410	total: 8m 43s	remaining: 1m 44s
+2100:	learn: 0.0849934	total: 9m 8s	remaining: 1m 18s
+2200:	learn: 0.0842855	total: 9m 34s	remaining: 51.9s
+2300:	learn: 0.0836403	total: 9m 58s	remaining: 25.8s
+2399:	learn: 0.0830884	total: 10m 23s	remaining: 0us
+[단계 완료] CatBooste S1 fold3 시드 31337 저장: 학습+예측 10분 25초 (학습 10분 24초), 학습 1,104,047행, 모델 설정 확인 통과, cams_kt 중요도 0.0171·12/165, cams_tcc 중요도 0.0086·31/165
+  학습 시작: CatBooste S1 fold3 시드 1234 | 04:53:52 | 전원 연결
+0:	learn: 0.2777869	total: 248ms	remaining: 9m 54s
+100:	learn: 0.1428376	total: 25.6s	remaining: 9m 42s
+200:	learn: 0.1381518	total: 51.2s	remaining: 9m 20s
+300:	learn: 0.1314872	total: 1m 17s	remaining: 8m 57s
+400:	learn: 0.1197667	total: 1m 44s	remaining: 8m 40s
+500:	learn: 0.1133548	total: 2m 12s	remaining: 8m 21s
+600:	learn: 0.1086912	total: 2m 40s	remaining: 8m
+700:	learn: 0.1051191	total: 3m 8s	remaining: 7m 36s
+800:	learn: 0.1022641	total: 3m 35s	remaining: 7m 9s
+900:	learn: 0.0997397	total: 4m 1s	remaining: 6m 41s
+1000:	learn: 0.0975770	total: 4m 27s	remaining: 6m 14s
+1100:	learn: 0.0957883	total: 4m 54s	remaining: 5m 47s
+1200:	learn: 0.0940743	total: 5m 22s	remaining: 5m 21s
+1300:	learn: 0.0926129	total: 5m 49s	remaining: 4m 55s
+1400:	learn: 0.0913045	total: 6m 15s	remaining: 4m 27s
+1500:	learn: 0.0902172	total: 6m 40s	remaining: 4m
+1600:	learn: 0.0891375	total: 7m 6s	remaining: 3m 32s
+1700:	learn: 0.0881864	total: 7m 32s	remaining: 3m 5s
+1800:	learn: 0.0872961	total: 7m 59s	remaining: 2m 39s
+1900:	learn: 0.0865398	total: 8m 25s	remaining: 2m 12s
+2000:	learn: 0.0858314	total: 8m 50s	remaining: 1m 45s
+2100:	learn: 0.0851267	total: 9m 15s	remaining: 1m 19s
+2200:	learn: 0.0845244	total: 9m 39s	remaining: 52.4s
+2300:	learn: 0.0838454	total: 10m 4s	remaining: 26s
+2399:	learn: 0.0833479	total: 10m 28s	remaining: 0us
+[단계 완료] CatBooste S1 fold3 시드 1234 저장: 학습+예측 10분 31초 (학습 10분 30초), 학습 1,104,047행, 모델 설정 확인 통과, cams_kt 중요도 0.0265·5/165, cams_tcc 중요도 0.0097·32/165
+[단계 완료] CatBooste S1 fold3 세트 파일 저장: 시드 [2024, 31337, 1234]
+[단계 완료] 1단계 학습 (학생e 6회, CatBooste 6회, 결정성 확인 2회)
+===== [P22] 1단계 선별 (S1·fold2, S1·fold3) 2026-11-13 05:04:29 =====
+S1 fold2: P13+DG W 92,635,637원 (로그 cv3p13 1원 이내) → P22+DG W 90,691,287원, ΔW -1,944,350원 (-1.944M)
+S1 fold3: P13+DG W 164,752,528원 (로그 cv3p13 1원 이내) → P22+DG W 164,375,338원, ΔW -377,190원 (-0.377M)
+두 칸 평균 ΔW -1,160,770원 (-1.161M) (문턱 < -0.3M, 경계 불통과) | fold2·S1 ΔW -1.944M (문턱 ≤ +0.3M, 경계 통과)
+→ 통과
+
+=== (참고, 선별에 안 씀) 세트 파일 CAMS 열 값 해시 759b8e51b9d2d146… (4개 같음) ===
+[S1 fold2] 단독+DG W: 학생e 93,562,015 | CatBooste 92,590,550 | 학생m 94,898,705 | CatBoostm 94,937,434 (원)
+  학생e − 학생m -1.337M, CatBooste − CatBoostm -2.347M
+  한낮(ts 11~15) 오차 상관(DG 뒤): 학생e·CatBooste 0.9236, 학생m·CatBoostm(P13) 0.9338, 학생e·학생m 0.9945, CatBooste·CatBoostm 0.9805
+  분산 효과 0.5 × (W_Se + W_Ce) − W_P22 = +2.385M
+  시간대별 ΔW (백만 원): 밤(20~6) +0.001, 아침(7~10) -0.165, 한낮(11~15) -1.614, 오후(16~19) -0.166
+  판별 ΔW (대상일 기준, PLAN 5장): 47r3 -0.110M, 48r1 -1.835M
+[S1 fold3] 단독+DG W: 학생e 170,668,490 | CatBooste 166,024,697 | 학생m 171,462,586 | CatBoostm 165,986,841 (원)
+  학생e − 학생m -0.794M, CatBooste − CatBoostm +0.038M
+  한낮(ts 11~15) 오차 상관(DG 뒤): 학생e·CatBooste 0.9375, 학생m·CatBoostm(P13) 0.9428, 학생e·학생m 0.9940, CatBooste·CatBoostm 0.9760
+  분산 효과 0.5 × (W_Se + W_Ce) − W_P22 = +3.971M
+  시간대별 ΔW (백만 원): 밤(20~6) +0.001, 아침(7~10) +0.180, 한낮(11~15) -0.295, 오후(16~19) -0.263 | fold3 대상일 2025-01-01~2025-05-31 ΔW -0.248M
+  판별 ΔW (대상일 기준, PLAN 5장): 48r1 -0.091M, 49r1 -0.286M
+
+=== (참고) CAMS 열 중요도 (학생e LightGBM gain 비중, CatBooste 기본 중요도 비중, 165열 중 순위) ===
+       모델        열 세트  fold    시드       비중  순위  열 수
+      학생e  cams_kt S1 fold2  2024 0.015152   9  165
+      학생e cams_tcc S1 fold2  2024 0.006847  29  165
+      학생e  cams_kt S1 fold2 31337 0.011115  10  165
+      학생e cams_tcc S1 fold2 31337 0.006718  31  165
+      학생e  cams_kt S1 fold2  1234 0.012892   9  165
+      학생e cams_tcc S1 fold2  1234 0.007081  29  165
+      학생e  cams_kt S1 fold3  2024 0.011777  11  165
+      학생e cams_tcc S1 fold3  2024 0.006353  28  165
+      학생e  cams_kt S1 fold3 31337 0.011557  12  165
+      학생e cams_tcc S1 fold3 31337 0.006344  29  165
+      학생e  cams_kt S1 fold3  1234 0.009172  16  165
+      학생e cams_tcc S1 fold3  1234 0.006346  29  165
+CatBooste  cams_kt S1 fold2  2024 0.017456  13  165
+CatBooste cams_tcc S1 fold2  2024 0.007903  32  165
+CatBooste  cams_kt S1 fold2 31337 0.020302   8  165
+CatBooste cams_tcc S1 fold2 31337 0.012296  19  165
+CatBooste  cams_kt S1 fold2  1234 0.017333  12  165
+CatBooste cams_tcc S1 fold2  1234 0.021085   4  165
+CatBooste  cams_kt S1 fold3  2024 0.024914   6  165
+CatBooste cams_tcc S1 fold3  2024 0.008739  33  165
+CatBooste  cams_kt S1 fold3 31337 0.017145  12  165
+CatBooste cams_tcc S1 fold3 31337 0.008647  31  165
+CatBooste  cams_kt S1 fold3  1234 0.026543   5  165
+CatBooste cams_tcc S1 fold3  1234 0.009666  32  165
+학생e cams_kt 비중 중앙값 0.0117(범위 0.0092~0.0152), 순위 중앙값 10/165; 학생e cams_tcc 비중 중앙값 0.0065(범위 0.0063~0.0071), 순위 중앙값 29/165; CatBooste cams_kt 비중 중앙값 0.0189(범위 0.0171~0.0265), 순위 중앙값 10/165; CatBooste cams_tcc 비중 중앙값 0.0092(범위 0.0079~0.0211), 순위 중앙값 32/165
+결정성 확인(fold2·S1 시드 2024 2회) 학생e 값·파일 같음, CatBooste 값·파일 같음
+
+=== (참고) 학습 시간 ===
+    model set  fold  seed   rep  fit_sec  t_sec  kt_share  kt_rank  tcc_share  tcc_rank
+      학생e  S1 fold2  2024 False    254.8  272.6  0.015152        9   0.006847        29
+      학생e  S1 fold2  2024  True    262.7  279.7  0.015152        9   0.006847        29
+      학생e  S1 fold2 31337 False    269.7  287.3  0.011115       10   0.006718        31
+      학생e  S1 fold2  1234 False    261.4  277.1  0.012892        9   0.007081        29
+CatBooste  S1 fold2  2024 False    325.9  326.8  0.017456       13   0.007903        32
+CatBooste  S1 fold2  2024  True    322.6  323.5  0.017456       13   0.007903        32
+CatBooste  S1 fold2 31337 False    317.5  318.3  0.020302        8   0.012296        19
+CatBooste  S1 fold2  1234 False    314.2  315.1  0.017333       12   0.021085         4
+      학생e  S1 fold3  2024 False    487.5  517.5  0.011777       11   0.006353        28
+      학생e  S1 fold3 31337 False    490.5  520.4  0.011557       12   0.006344        29
+      학생e  S1 fold3  1234 False    492.2  521.6  0.009172       16   0.006346        29
+CatBooste  S1 fold3  2024 False    639.5  641.0  0.024914        6   0.008739        33
+CatBooste  S1 fold3 31337 False    624.5  626.0  0.017145       12   0.008647        31
+CatBooste  S1 fold3  1234 False    630.1  631.7  0.026543        5   0.009666        32
+학습+예측 합 97분 38초 (14회, 결정성 2회차 포함)
+
+기록: C:\Users\Administrator\Desktop\OBIC 경진대회\outputs/p22_screen.txt
+[단계 완료] 1단계 선별 보고
+[단계 완료] 2단계 시작 조건: 1단계 통과, 사용자 사전 승인 표시 있음
+[단계 완료] 블록 확인 (S2 fold2): 경계 ['2022-04-22', '2022-10-07', '2023-03-02'], 학습 행 [119750, 120265, 118998, 119331] (평균 ±10% 이내, 날짜 연속)
+[단계 완료] 실측 확인: 13열, 최대 ts A 2023-06-01 00:00:00+09:00·B 2023-06-01 00:00:00+09:00 (< 2023-06-01 01:00:00+09:00), 중복 키 A 2·B 0 → 평균, 범위 밖 → NaN wa_wind_speed 14, wb_cloud 433, wb_uv_idx 380, wb_wind_speed 206, 2021-11 B 52,560행 NaN | 교사 프레임 실측 결측% wa_cloud 0.0, wa_temp 0.0, wa_humidity 0.0, wa_rain 0.0, wa_wind_speed 0.0, wb_cloud 1.94, wb_temp 1.94, wb_rel_hum 1.94, wb_uv_idx 1.94, wb_vis 1.94, wb_wind_speed 1.94, wb_dew_point 1.94, wb_precip_1h 1.94
+[단계 완료] 교사 누출 검사: 플래그 있으면 통과(실측 13열 제외, 163열은 평소대로), 플래그만 빼면 실패
+  교사 OOF S2 fold2: 저장본 사용 (설정 같음)
+[단계 완료] 학생e 정답 교체: S2 fold2 학습 478,344행의 y ← 저장된 교사 OOF ŷ_T (교사 시드 11, 다시 학습하지 않음)
+  학습 시작: 학생e S2 fold2 시드 11 | 05:04:32 | 전원 연결
+[단계 완료] 학생e S2 fold2 시드 11 저장: 학습+예측 4분 28초 (학습 4분 12초), 학습 478,344행, 모델 설정 확인 통과, cams_kt 중요도 0.0134·10/165, cams_tcc 중요도 0.0064·32/165
+  학습 시작: 학생e S2 fold2 시드 99 | 05:09:00 | 전원 연결
+[단계 완료] 학생e S2 fold2 시드 99 저장: 학습+예측 4분 28초 (학습 4분 12초), 학습 478,344행, 모델 설정 확인 통과, cams_kt 중요도 0.0115·11/165, cams_tcc 중요도 0.0065·32/165
+  학습 시작: 학생e S2 fold2 시드 777 | 05:13:29 | 전원 연결
+[단계 완료] 학생e S2 fold2 시드 777 저장: 학습+예측 4분 28초 (학습 4분 12초), 학습 478,344행, 모델 설정 확인 통과, cams_kt 중요도 0.0132·11/165, cams_tcc 중요도 0.0064·33/165
+[단계 완료] 학생e S2 fold2 세트 파일 저장: 시드 [11, 99, 777]
+  학습 시작: CatBooste S2 fold2 시드 11 | 05:17:59 | 전원 연결
+0:	learn: 0.2800339	total: 122ms	remaining: 4m 51s
+100:	learn: 0.1468468	total: 13.1s	remaining: 4m 58s
+200:	learn: 0.1387822	total: 26.3s	remaining: 4m 48s
+300:	learn: 0.1272997	total: 40s	remaining: 4m 39s
+400:	learn: 0.1140098	total: 53.9s	remaining: 4m 28s
+500:	learn: 0.1070176	total: 1m 7s	remaining: 4m 17s
+600:	learn: 0.1022061	total: 1m 21s	remaining: 4m 4s
+700:	learn: 0.0976185	total: 1m 35s	remaining: 3m 52s
+800:	learn: 0.0942360	total: 1m 49s	remaining: 3m 38s
+900:	learn: 0.0914222	total: 2m 2s	remaining: 3m 23s
+1000:	learn: 0.0890806	total: 2m 15s	remaining: 3m 9s
+1100:	learn: 0.0866891	total: 2m 28s	remaining: 2m 55s
+1200:	learn: 0.0848033	total: 2m 41s	remaining: 2m 41s
+1300:	learn: 0.0831083	total: 2m 54s	remaining: 2m 27s
+1400:	learn: 0.0815875	total: 3m 7s	remaining: 2m 13s
+1500:	learn: 0.0802401	total: 3m 19s	remaining: 1m 59s
+1600:	learn: 0.0789732	total: 3m 32s	remaining: 1m 46s
+1700:	learn: 0.0777498	total: 3m 45s	remaining: 1m 32s
+1800:	learn: 0.0766560	total: 3m 58s	remaining: 1m 19s
+1900:	learn: 0.0756335	total: 4m 11s	remaining: 1m 5s
+2000:	learn: 0.0746635	total: 4m 24s	remaining: 52.7s
+2100:	learn: 0.0737250	total: 4m 37s	remaining: 39.5s
+2200:	learn: 0.0728556	total: 4m 49s	remaining: 26.2s
+2300:	learn: 0.0720153	total: 5m 2s	remaining: 13s
+2399:	learn: 0.0712176	total: 5m 15s	remaining: 0us
+[단계 완료] CatBooste S2 fold2 시드 11 저장: 학습+예측 5분 16초 (학습 5분 16초), 학습 478,344행, 모델 설정 확인 통과, cams_kt 중요도 0.0259·5/165, cams_tcc 중요도 0.0098·25/165
+  학습 시작: CatBooste S2 fold2 시드 99 | 05:23:16 | 전원 연결
+0:	learn: 0.2820075	total: 116ms	remaining: 4m 38s
+100:	learn: 0.1463872	total: 12.7s	remaining: 4m 49s
+200:	learn: 0.1389099	total: 25.5s	remaining: 4m 39s
+300:	learn: 0.1278223	total: 39.2s	remaining: 4m 33s
+400:	learn: 0.1146930	total: 53.2s	remaining: 4m 25s
+500:	learn: 0.1072240	total: 1m 6s	remaining: 4m 13s
+600:	learn: 0.1015233	total: 1m 20s	remaining: 4m 2s
+700:	learn: 0.0972845	total: 1m 34s	remaining: 3m 49s
+800:	learn: 0.0938029	total: 1m 48s	remaining: 3m 36s
+900:	learn: 0.0911511	total: 2m 1s	remaining: 3m 22s
+1000:	learn: 0.0887128	total: 2m 15s	remaining: 3m 8s
+1100:	learn: 0.0866624	total: 2m 28s	remaining: 2m 55s
+1200:	learn: 0.0846928	total: 2m 41s	remaining: 2m 41s
+1300:	learn: 0.0831470	total: 2m 55s	remaining: 2m 27s
+1400:	learn: 0.0815219	total: 3m 8s	remaining: 2m 14s
+1500:	learn: 0.0800377	total: 3m 21s	remaining: 2m
+1600:	learn: 0.0787743	total: 3m 35s	remaining: 1m 47s
+1700:	learn: 0.0775264	total: 3m 49s	remaining: 1m 34s
+1800:	learn: 0.0764575	total: 4m 2s	remaining: 1m 20s
+1900:	learn: 0.0753969	total: 4m 16s	remaining: 1m 7s
+2000:	learn: 0.0744080	total: 4m 31s	remaining: 54.1s
+2100:	learn: 0.0735481	total: 4m 44s	remaining: 40.5s
+2200:	learn: 0.0726765	total: 4m 58s	remaining: 26.9s
+2300:	learn: 0.0717724	total: 5m 11s	remaining: 13.4s
+2399:	learn: 0.0709757	total: 5m 24s	remaining: 0us
+[단계 완료] CatBooste S2 fold2 시드 99 저장: 학습+예측 5분 26초 (학습 5분 25초), 학습 478,344행, 모델 설정 확인 통과, cams_kt 중요도 0.0156·15/165, cams_tcc 중요도 0.0173·12/165
+  학습 시작: CatBooste S2 fold2 시드 777 | 05:28:43 | 전원 연결
+0:	learn: 0.2827041	total: 109ms	remaining: 4m 22s
+100:	learn: 0.1463475	total: 13s	remaining: 4m 55s
+200:	learn: 0.1394592	total: 25.3s	remaining: 4m 37s
+300:	learn: 0.1277962	total: 38.4s	remaining: 4m 27s
+400:	learn: 0.1142540	total: 51.8s	remaining: 4m 18s
+500:	learn: 0.1073183	total: 1m 4s	remaining: 4m 5s
+600:	learn: 0.1017955	total: 1m 17s	remaining: 3m 52s
+700:	learn: 0.0975461	total: 1m 30s	remaining: 3m 40s
+800:	learn: 0.0940032	total: 1m 43s	remaining: 3m 26s
+900:	learn: 0.0911886	total: 1m 56s	remaining: 3m 13s
+1000:	learn: 0.0887880	total: 2m 9s	remaining: 3m 1s
+1100:	learn: 0.0866713	total: 2m 22s	remaining: 2m 48s
+1200:	learn: 0.0848315	total: 2m 35s	remaining: 2m 35s
+1300:	learn: 0.0831113	total: 2m 48s	remaining: 2m 22s
+1400:	learn: 0.0816288	total: 3m 1s	remaining: 2m 9s
+1500:	learn: 0.0801548	total: 3m 14s	remaining: 1m 56s
+1600:	learn: 0.0787893	total: 3m 28s	remaining: 1m 43s
+1700:	learn: 0.0776079	total: 3m 41s	remaining: 1m 30s
+1800:	learn: 0.0765314	total: 3m 54s	remaining: 1m 17s
+1900:	learn: 0.0755498	total: 4m 7s	remaining: 1m 5s
+2000:	learn: 0.0745920	total: 4m 20s	remaining: 52s
+2100:	learn: 0.0736715	total: 4m 33s	remaining: 38.9s
+2200:	learn: 0.0728595	total: 4m 46s	remaining: 25.9s
+2300:	learn: 0.0719485	total: 4m 59s	remaining: 12.9s
+2399:	learn: 0.0712182	total: 5m 12s	remaining: 0us
+[단계 완료] CatBooste S2 fold2 시드 777 저장: 학습+예측 5분 14초 (학습 5분 13초), 학습 478,344행, 모델 설정 확인 통과, cams_kt 중요도 0.0150·16/165, cams_tcc 중요도 0.0128·20/165
+[단계 완료] CatBooste S2 fold2 세트 파일 저장: 시드 [11, 99, 777]
+[단계 완료] 블록 확인 (S2 fold3): 경계 ['2022-11-22', '2023-07-17', '2024-01-28'], 학습 행 [276117, 276369, 276610, 274951] (평균 ±10% 이내, 날짜 연속)
+[단계 완료] 실측 확인: 13열, 최대 ts A 2024-06-01 00:00:00+09:00·B 2024-06-01 00:00:00+09:00 (< 2024-06-01 01:00:00+09:00), 중복 키 A 4·B 0 → 평균, 범위 밖 → NaN wa_wind_speed 14, wb_cloud 433, wb_uv_idx 380, wb_wind_speed 206, 2021-11 B 52,560행 NaN | 교사 프레임 실측 결측% wa_cloud 0.0, wa_temp 0.0, wa_humidity 0.0, wa_rain 0.0, wa_wind_speed 0.0, wb_cloud 0.84, wb_temp 0.84, wb_rel_hum 0.84, wb_uv_idx 0.84, wb_vis 0.84, wb_wind_speed 0.84, wb_dew_point 0.84, wb_precip_1h 0.84
+[단계 완료] 교사 누출 검사: 플래그 있으면 통과(실측 13열 제외, 163열은 평소대로), 플래그만 빼면 실패
+  교사 OOF S2 fold3: 저장본 사용 (설정 같음)
+[단계 완료] 학생e 정답 교체: S2 fold3 학습 1,104,047행의 y ← 저장된 교사 OOF ŷ_T (교사 시드 11, 다시 학습하지 않음)
+  학습 시작: 학생e S2 fold3 시드 11 | 05:34:02 | 전원 연결
+[단계 완료] 학생e S2 fold3 시드 11 저장: 학습+예측 8분 46초 (학습 8분 16초), 학습 1,104,047행, 모델 설정 확인 통과, cams_kt 중요도 0.0124·12/165, cams_tcc 중요도 0.0060·31/165
+  학습 시작: 학생e S2 fold3 시드 99 | 05:42:49 | 전원 연결
+[단계 완료] 학생e S2 fold3 시드 99 저장: 학습+예측 8분 38초 (학습 8분 09초), 학습 1,104,047행, 모델 설정 확인 통과, cams_kt 중요도 0.0117·12/165, cams_tcc 중요도 0.0060·32/165
+  학습 시작: 학생e S2 fold3 시드 777 | 05:51:28 | 전원 연결
+[단계 완료] 학생e S2 fold3 시드 777 저장: 학습+예측 8분 39초 (학습 8분 09초), 학습 1,104,047행, 모델 설정 확인 통과, cams_kt 중요도 0.0129·12/165, cams_tcc 중요도 0.0058·33/165
+[단계 완료] 학생e S2 fold3 세트 파일 저장: 시드 [11, 99, 777]
+  학습 시작: CatBooste S2 fold3 시드 11 | 06:00:08 | 전원 연결
+0:	learn: 0.2786255	total: 234ms	remaining: 9m 21s
+100:	learn: 0.1413951	total: 27s	remaining: 10m 14s
+200:	learn: 0.1373453	total: 53.5s	remaining: 9m 45s
+300:	learn: 0.1313813	total: 1m 19s	remaining: 9m 17s
+400:	learn: 0.1207954	total: 1m 46s	remaining: 8m 52s
+500:	learn: 0.1139250	total: 2m 15s	remaining: 8m 31s
+600:	learn: 0.1091093	total: 2m 42s	remaining: 8m 5s
+700:	learn: 0.1053521	total: 3m 8s	remaining: 7m 37s
+800:	learn: 0.1023244	total: 3m 34s	remaining: 7m 9s
+900:	learn: 0.0998506	total: 4m	remaining: 6m 40s
+1000:	learn: 0.0974719	total: 4m 26s	remaining: 6m 12s
+1100:	learn: 0.0957138	total: 4m 52s	remaining: 5m 44s
+1200:	learn: 0.0941184	total: 5m 17s	remaining: 5m 17s
+1300:	learn: 0.0927485	total: 5m 43s	remaining: 4m 50s
+1400:	learn: 0.0913823	total: 6m 9s	remaining: 4m 23s
+1500:	learn: 0.0900422	total: 6m 34s	remaining: 3m 56s
+1600:	learn: 0.0889873	total: 7m	remaining: 3m 29s
+1700:	learn: 0.0879957	total: 7m 25s	remaining: 3m 3s
+1800:	learn: 0.0869759	total: 7m 50s	remaining: 2m 36s
+1900:	learn: 0.0861067	total: 8m 16s	remaining: 2m 10s
+2000:	learn: 0.0853699	total: 8m 41s	remaining: 1m 43s
+2100:	learn: 0.0847116	total: 9m 6s	remaining: 1m 17s
+2200:	learn: 0.0839796	total: 9m 31s	remaining: 51.6s
+2300:	learn: 0.0833757	total: 9m 55s	remaining: 25.6s
+2399:	learn: 0.0828357	total: 10m 20s	remaining: 0us
+[단계 완료] CatBooste S2 fold3 시드 11 저장: 학습+예측 10분 23초 (학습 10분 21초), 학습 1,104,047행, 모델 설정 확인 통과, cams_kt 중요도 0.0338·4/165, cams_tcc 중요도 0.0101·31/165
+  학습 시작: CatBooste S2 fold3 시드 99 | 06:10:32 | 전원 연결
+0:	learn: 0.2790668	total: 239ms	remaining: 9m 34s
+100:	learn: 0.1429468	total: 25.5s	remaining: 9m 40s
+200:	learn: 0.1377745	total: 51s	remaining: 9m 18s
+300:	learn: 0.1314833	total: 1m 16s	remaining: 8m 55s
+400:	learn: 0.1198696	total: 1m 43s	remaining: 8m 38s
+500:	learn: 0.1133119	total: 2m 10s	remaining: 8m 14s
+600:	learn: 0.1089376	total: 2m 36s	remaining: 7m 48s
+700:	learn: 0.1054547	total: 3m 2s	remaining: 7m 21s
+800:	learn: 0.1025661	total: 3m 28s	remaining: 6m 55s
+900:	learn: 0.0999178	total: 3m 53s	remaining: 6m 29s
+1000:	learn: 0.0978706	total: 4m 19s	remaining: 6m 2s
+1100:	learn: 0.0958268	total: 4m 45s	remaining: 5m 36s
+1200:	learn: 0.0942420	total: 5m 11s	remaining: 5m 10s
+1300:	learn: 0.0927447	total: 5m 37s	remaining: 4m 45s
+1400:	learn: 0.0914357	total: 6m 2s	remaining: 4m 18s
+1500:	learn: 0.0903080	total: 6m 28s	remaining: 3m 52s
+1600:	learn: 0.0893400	total: 6m 53s	remaining: 3m 26s
+1700:	learn: 0.0884046	total: 7m 18s	remaining: 3m
+1800:	learn: 0.0875570	total: 7m 43s	remaining: 2m 34s
+1900:	learn: 0.0867297	total: 8m 8s	remaining: 2m 8s
+2000:	learn: 0.0859661	total: 8m 33s	remaining: 1m 42s
+2100:	learn: 0.0851738	total: 8m 58s	remaining: 1m 16s
+2200:	learn: 0.0845677	total: 9m 23s	remaining: 51s
+2300:	learn: 0.0838864	total: 9m 48s	remaining: 25.3s
+2399:	learn: 0.0833893	total: 10m 12s	remaining: 0us
+[단계 완료] CatBooste S2 fold3 시드 99 저장: 학습+예측 10분 15초 (학습 10분 14초), 학습 1,104,047행, 모델 설정 확인 통과, cams_kt 중요도 0.0333·5/165, cams_tcc 중요도 0.0099·30/165
+  학습 시작: CatBooste S2 fold3 시드 777 | 06:20:49 | 전원 연결
+0:	learn: 0.2766128	total: 292ms	remaining: 11m 41s
+100:	learn: 0.1427443	total: 26.5s	remaining: 10m 2s
+200:	learn: 0.1376547	total: 52.4s	remaining: 9m 33s
+300:	learn: 0.1311180	total: 1m 18s	remaining: 9m 10s
+400:	learn: 0.1199196	total: 1m 47s	remaining: 8m 53s
+500:	learn: 0.1131001	total: 2m 15s	remaining: 8m 33s
+600:	learn: 0.1086650	total: 2m 43s	remaining: 8m 8s
+700:	learn: 0.1050721	total: 3m 11s	remaining: 7m 43s
+800:	learn: 0.1023326	total: 3m 38s	remaining: 7m 16s
+900:	learn: 0.0998699	total: 4m 4s	remaining: 6m 47s
+1000:	learn: 0.0979072	total: 4m 31s	remaining: 6m 19s
+1100:	learn: 0.0960349	total: 4m 56s	remaining: 5m 50s
+1200:	learn: 0.0942887	total: 5m 22s	remaining: 5m 21s
+1300:	learn: 0.0927321	total: 5m 47s	remaining: 4m 53s
+1400:	learn: 0.0914692	total: 6m 12s	remaining: 4m 25s
+1500:	learn: 0.0903578	total: 6m 37s	remaining: 3m 58s
+1600:	learn: 0.0892269	total: 7m 2s	remaining: 3m 30s
+1700:	learn: 0.0881859	total: 7m 27s	remaining: 3m 3s
+1800:	learn: 0.0871643	total: 7m 53s	remaining: 2m 37s
+1900:	learn: 0.0862819	total: 8m 18s	remaining: 2m 10s
+2000:	learn: 0.0854673	total: 8m 43s	remaining: 1m 44s
+2100:	learn: 0.0847565	total: 9m 8s	remaining: 1m 18s
+2200:	learn: 0.0840830	total: 9m 33s	remaining: 51.8s
+2300:	learn: 0.0835513	total: 9m 57s	remaining: 25.7s
+2399:	learn: 0.0829997	total: 10m 22s	remaining: 0us
+[단계 완료] CatBooste S2 fold3 시드 777 저장: 학습+예측 10분 25초 (학습 10분 23초), 학습 1,104,047행, 모델 설정 확인 통과, cams_kt 중요도 0.0254·7/165, cams_tcc 중요도 0.0113·23/165
+[단계 완료] CatBooste S2 fold3 세트 파일 저장: 시드 [11, 99, 777]
+[단계 완료] 2단계 학습 (학생e 6회, CatBooste 6회)
+===== [P22] 판정 v2 2026-11-13 06:31:24 =====
+후보: 0.5 × 학생e E4csF1G2dse(1800라운드, 165열) + 0.5 × CatBooste E4csF1G2cbe(2400회, 165열), 그 뒤 DG (P21 없음) | 기준 P13+DG W = 로그 cv3p13 (1원 이내) | 세트 파일 CAMS 열 값 해시 759b8e51b9d2d146… (8개 같음)
+s·t̄: fold2 -0.554%/년, 2.718년 (47곳), fold3 -1.019%/년, 3.619년 (106곳)
+
+=== 세트·fold별 W와 ΔW (후보 − 기준) ===
+세트  fold 기준 P13+DG W (원) P22+DG W (원)     ΔW (원) ΔW ÷ 기준 %
+S1 fold2      92,635,637   90,691,287 -1,944,350    -2.099
+S2 fold2      92,157,392   90,877,309 -1,280,083    -1.389
+S1 fold3     164,752,528  164,375,338   -377,190    -0.229
+S2 fold3     165,790,458  164,330,652 -1,459,806    -0.881
+  S1: -1.944 / -0.377 | 2 fold 평균 -1.161 백만 원
+  S2: -1.280 / -1.460 | 2 fold 평균 -1.370 백만 원
+  두 세트 평균: -1.612 / -0.918 | A -1.265 백만 원
+
+=== 판정 v2 (fold2·3, 시드 세트 S1·S2, 기준 P13+DG) ===
+A = -1.265 백만 원
+R = -1.150% (fold별 r: fold2 -1.745%, fold3 -0.556%)
+R_S1 = -1.164%, R_S2 = -1.135%
+R 80번째 백분위 = -0.816%, R 95번째 백분위 = -0.451%
+fold 가드 하한 (두 세트 평균 ΔW 부트스트랩 5번째 백분위, 백만 원): fold2 -2.491, fold3 -2.595 → 위반 없음
+[J1 채택] A ≤ −2M: False | R 95번째 < 0: True | R_S1·R_S2 < 0: True | 가드 위반 없음: True
+[J2 리더보드 후보] R 80번째 < 0: True | R_S1·R_S2 < 0: True | 가드 위반 없음: True
+[J3/J4] |A| < 2M: True
+판정 v2: 리더보드 후보 → 최종 (CAP 적용): 리더보드 후보. 운영 모델은 바꾸지 않음 ([P22-LB]를 따름)
+[P22-SUB]·[SUB-1106] (A는 로컬 기준 P13+DG, P21 없이) 판정 시점 남은 제출 8회 → A 기준 ≤ -0.3M | 가드 위반 없음 True, 기각 아님 True, A -1.265M → 생성 조건 충족 → 사용자 사전 승인으로 제출 파일 생성·[P22-SUB] 점검 (제출은 하지 않음)
+
+=== (참고) fold3 대상일 2025-01-01~2025-05-31 ΔW ===
+S1 -0.248, S2 -1.221, 두 세트 평균 -0.734 백만 원
+
+=== (참고) 시간대별 ΔW (백만 원) ===
+시간대(ts 시) fold2 S1 fold2 S2 fold3 S1 fold3 S2  4개 평균
+  밤(20~6)   +0.001   +0.002   +0.001   +0.005 +0.002
+ 아침(7~10)   -0.165   -0.043   +0.180   +0.071 +0.011
+한낮(11~15)   -1.614   -1.212   -0.295   -1.285 -1.102
+오후(16~19)   -0.166   -0.027   -0.263   -0.250 -0.177
+
+=== (참고) 단독 + DG의 P13 쪽 단독 대비 ΔW, 한낮 오차 상관, 분산 효과, 판별 ΔW (4칸) ===
+세트  fold 학생e − 학생m (M) CatBooste − CatBoostm (M) 한낮 상관 학생e·CatBooste 한낮 상관 학생m·CatBoostm(P13) 한낮 상관 학생e·학생m 한낮 상관 CatBooste·CatBoostm 분산 효과 (M) 판 47r3 ΔW (M) 판 48r1 ΔW (M) P22 ΔW (M) 판 49r1 ΔW (M)
+S1 fold2        -1.337                    -2.347              0.9236                   0.9338        0.9945                    0.9805    +2.385        -0.110        -1.835     -1.944           NaN
+S2 fold2        -1.151                    -1.320              0.9158                   0.9192        0.9944                    0.9749    +2.583        -0.061        -1.219     -1.280           NaN
+S1 fold3        -0.794                    +0.038              0.9375                   0.9428        0.9940                    0.9760    +3.971           NaN        -0.091     -0.377        -0.286
+S2 fold3        -1.057                    -1.256              0.9408                   0.9420        0.9933                    0.9736    +4.019           NaN        -0.080     -1.460        -1.380
+단독+DG ΔW 4칸 평균: 학생e − 학생m -1.085M, CatBooste − CatBoostm -1.221M
+한낮 오차 상관 평균: 학생e·CatBooste 0.929, 학생m·CatBoostm(P13) 0.934, 학생e·학생m 0.994, CatBooste·CatBoostm 0.976
+분산 효과 0.5 × (W_Se + W_Ce) − W_P22 평균 +3.240M (P13 +3.127M)
+판별 ΔW 두 세트 평균: fold2 47r3 -0.085M, 48r1 -1.527M; fold3 48r1 -0.086M, 49r1 -0.833M
+1단계 두 칸(S1 fold2·fold3) 평균 -1.161M, 4칸 A -1.265M
+
+=== (참고) CAMS 열 중요도 (학생e LightGBM gain 비중, CatBooste 기본 중요도 비중, 165열 중 순위) ===
+       모델        열 세트  fold    시드       비중  순위  열 수
+      학생e  cams_kt S1 fold2  2024 0.015152   9  165
+      학생e cams_tcc S1 fold2  2024 0.006847  29  165
+      학생e  cams_kt S1 fold2 31337 0.011115  10  165
+      학생e cams_tcc S1 fold2 31337 0.006718  31  165
+      학생e  cams_kt S1 fold2  1234 0.012892   9  165
+      학생e cams_tcc S1 fold2  1234 0.007081  29  165
+      학생e  cams_kt S2 fold2    11 0.013381  10  165
+      학생e cams_tcc S2 fold2    11 0.006384  32  165
+      학생e  cams_kt S2 fold2    99 0.011489  11  165
+      학생e cams_tcc S2 fold2    99 0.006527  32  165
+      학생e  cams_kt S2 fold2   777 0.013243  11  165
+      학생e cams_tcc S2 fold2   777 0.006440  33  165
+      학생e  cams_kt S1 fold3  2024 0.011777  11  165
+      학생e cams_tcc S1 fold3  2024 0.006353  28  165
+      학생e  cams_kt S1 fold3 31337 0.011557  12  165
+      학생e cams_tcc S1 fold3 31337 0.006344  29  165
+      학생e  cams_kt S1 fold3  1234 0.009172  16  165
+      학생e cams_tcc S1 fold3  1234 0.006346  29  165
+      학생e  cams_kt S2 fold3    11 0.012352  12  165
+      학생e cams_tcc S2 fold3    11 0.005975  31  165
+      학생e  cams_kt S2 fold3    99 0.011738  12  165
+      학생e cams_tcc S2 fold3    99 0.005952  32  165
+      학생e  cams_kt S2 fold3   777 0.012859  12  165
+      학생e cams_tcc S2 fold3   777 0.005779  33  165
+CatBooste  cams_kt S1 fold2  2024 0.017456  13  165
+CatBooste cams_tcc S1 fold2  2024 0.007903  32  165
+CatBooste  cams_kt S1 fold2 31337 0.020302   8  165
+CatBooste cams_tcc S1 fold2 31337 0.012296  19  165
+CatBooste  cams_kt S1 fold2  1234 0.017333  12  165
+CatBooste cams_tcc S1 fold2  1234 0.021085   4  165
+CatBooste  cams_kt S2 fold2    11 0.025859   5  165
+CatBooste cams_tcc S2 fold2    11 0.009837  25  165
+CatBooste  cams_kt S2 fold2    99 0.015618  15  165
+CatBooste cams_tcc S2 fold2    99 0.017314  12  165
+CatBooste  cams_kt S2 fold2   777 0.015046  16  165
+CatBooste cams_tcc S2 fold2   777 0.012793  20  165
+CatBooste  cams_kt S1 fold3  2024 0.024914   6  165
+CatBooste cams_tcc S1 fold3  2024 0.008739  33  165
+CatBooste  cams_kt S1 fold3 31337 0.017145  12  165
+CatBooste cams_tcc S1 fold3 31337 0.008647  31  165
+CatBooste  cams_kt S1 fold3  1234 0.026543   5  165
+CatBooste cams_tcc S1 fold3  1234 0.009666  32  165
+CatBooste  cams_kt S2 fold3    11 0.033776   4  165
+CatBooste cams_tcc S2 fold3    11 0.010079  31  165
+CatBooste  cams_kt S2 fold3    99 0.033312   5  165
+CatBooste cams_tcc S2 fold3    99 0.009856  30  165
+CatBooste  cams_kt S2 fold3   777 0.025357   7  165
+CatBooste cams_tcc S2 fold3   777 0.011305  23  165
+학생e cams_kt 비중 중앙값 0.0121(범위 0.0092~0.0152), 순위 중앙값 11/165; 학생e cams_tcc 비중 중앙값 0.0064(범위 0.0058~0.0071), 순위 중앙값 31/165; CatBooste cams_kt 비중 중앙값 0.0226(범위 0.0150~0.0338), 순위 중앙값 8/165; CatBooste cams_tcc 비중 중앙값 0.0100(범위 0.0079~0.0211), 순위 중앙값 28/165
+
+학습+예측 합(결정성 2회차 제외) 학생e 79분 25초, CatBooste 94분 40초, 전체 합 184분 08초 (26회)
+결정성 확인(fold2·S1 시드 2024 2회) 학생e 값·파일 같음, CatBooste 값·파일 같음
+
+보고: C:\Users\Administrator\Desktop\OBIC 경진대회\outputs/p22_report.txt
+(experiment_log 기록 안 함)
+[단계 완료] 판정 v2 보고
+exit 0
+끝 2026-11-13 06:31:24

@@ -1,0 +1,204 @@
+[P15-SUB] 생성 조건: 판정 리더보드 후보, 가드 위반 없음, A -0.504M (로그 4칸, P15 − P13), 남은 제출 10회 → 기준 A ≤ -0.3M
+[단계 완료] 입력 해시 확인: 교사 OOF 90AA9C07C8B01807…, 구성 CE8A2F446EFE936A…
+[단계 완료] 권역 표: 겹침 없음, 점 수 합 257, 시·도청 소재지 17곳 일치
+[단계 완료] 규칙 확인: 피처 164개(앞 163개 = G2 해시, 끝 site_ratio), 164열 해시 b657efa22d56c0ce…, 학습률 0.06, 학생 1800라운드, CatBoost 2400회, 비율 0.5·0.5, site_ratio 최소 10행·0.0~3.0·채움 1.0·원천 PAST·train_stat, 블록 4개
+[단계 완료] 버전: requirements.txt 20개 = 설치 버전 (catboost 1.2.10, numpy 2.5.3, pandas 3.0.6, lightgbm 4.7.0)
+0:	learn: 0.7096409	total: 135ms	remaining: 135ms
+1:	learn: 0.7007641	total: 136ms	remaining: 0us
+[단계 완료] P3 CatBoost 설정 확인 (기본값 포함, 저장 예측을 만든 설정)
+[단계 완료] 저장본: GFS manifest SHA256 일치
+[단계 완료] 전원: 전원 연결
+  자체 테스트 실행 (src/selftest.py)
+[단계 완료] selftest: 일치 245/245
+[단계 완료] 학습 프레임 준비 0분 38초, 학습 2,186,599행 (2021-01-19 13:00:00+09:00 ~ 2025-06-01 00:00:00+09:00)
+[단계 완료] E4 시드 42 fold1 재현: 57.140587M, 로그와 차이 +0.000원 (0분 23초)
+[단계 완료] G2 열 생성·결측 위치 확인 0분 30초, G2 163열 해시 일치, 학습·추론 프레임에 실측 열 없음
+[단계 완료] 교사 OOF 저장본: 행 2,190,128 = 학습 프레임 행, ŷ_T 바이트 해시 990b5f00c5a7fb44… (교사 시드 7, 다시 학습하지 않음)
+  제출 학습 프레임: 경계 ['2023-07-14', '2024-05-29', '2024-11-22'], 학습 구간 통계 전체 칸 72,864 중 빈 35,446·미달 718·자름 2·행 있는 (시,월) 중 결측 0, 그 밖 행 1.0 0/0 | 블록1 빈 35447·미달 752·(시,월) 결측 0·채운 행 281/548,767, 블록2 빈 35453·미달 866·(시,월) 결측 0·채운 행 1,322/549,119, 블록3 빈 44206·미달 1591·(시,월) 결측 0·채운 행 274,021/546,474, 블록4 빈 41017·미달 975·(시,월) 결측 0·채운 행 171,111/545,768 | 칸값 평균 1.014·표준편차 0.192, (시,월)별 발전소 간 표준편차 중앙값 0.145(범위 0.066~0.451, 151개), 블록 간 표준편차 중앙값 0.0306(21,213칸), 1.0인 칸 비율 전체 0.496·행 있는 칸 0.019, 학습 행 1.0 비율 0.2042, 상관(학습 행) lat -0.126·lon +0.068·cap -0.064
+[단계 완료] site_ratio: 블록 경계 = 교사 메타 ['2023-07-14', '2024-05-29', '2024-11-22'], 학습 2,190,128행·평가 2,216,280행 결측 0·값 0~3, 값 해시 학습 fd8e0ba0b01f6eda…·평가 dbd5634fb897b6ba… (0분 01초)
+[단계 완료] 누출 검사 통과 (기준 전일 17:00, 164열, site_ratio 원천 과거 확정값·train_stat), actual_energy로 등록한 시험 cfg는 실패
+[A] 원천 종류별 피처 수 (피처 164개, 여러 종류인 피처는 종류마다 셈)
+  forecast_A          56
+  forecast_B         121
+  site_static          9
+  calendar             9
+  solar_calc          13 [규정 확인 필요]
+  train_stat           1
+  external_gfs        12
+  external_gefs        0
+  holiday              0
+  actual_energy        0 (금지)
+  observed_weather     0 (금지)
+  smp                  0 (금지)
+  종류 조합별:
+     84  forecast_B
+     35  forecast_A+forecast_B
+     20  forecast_A
+      7  external_gfs+solar_calc
+      5  external_gfs
+      4  site_static+calendar+solar_calc
+      3  calendar
+      3  site_static
+      1  forecast_A+forecast_B+site_static+calendar+solar_calc
+      1  forecast_B+site_static+calendar+solar_calc
+      1  train_stat
+  [규정 확인 필요] solar_calc 사용 피처 13개: ['elev', 'azim', 'cosz', 'ghi_cs', 'ghi_cs_clr_a', 'ghi_cs_clr_b', 'gfs_kt', 'gfs_kt_sudo', 'gfs_kt_gangwon', 'gfs_kt_chungcheong', 'gfs_kt_honam', 'gfs_kt_yeongnam', 'gfs_kt_jeju']
+  정적 검사: 통과
+[B] 동적 검사: 학습 2,186,599행, 평가 2,216,280행 (예측값 쓰는 태양고도>0 1,112,516행)
+  외부 자료 열 12개: 같은 시각 같은 값 검사 통과
+  보고서 저장: outputs\availability_report_e4csfxgrdcmt5_mirror.csv (164행)
+  상태: OK 164, 실패 0, 경고만 0 / 164개
+[OK] 평가 구간 가용성 검사 (164열)
+[단계 완료] 평가 구간 가용성 검사 통과: 실패 없음, 경고 없음, site_ratio 결측 0건 | 시드 [7, 42, 123, 2024, 31337]
+[단계 완료] 학생t 정답 교체: 학습 2,186,599행의 y ← 교사 OOF ŷ_T (site_ratio는 교체 전 실적으로 이미 계산)
+  학습 시작: 학생t 시드 7 (1/5) | 16:06:37 | 전원 연결
+[단계 완료] 학생t 시드 7 저장 (1/5): 학습+예측 18분 23초 (학습 17분 36초), 모델 설정 확인 통과, 164열 해시 기록, site_ratio 중요도 비중 0.0254·순위 7/164
+  학습 시작: 학생t 시드 42 (2/5) | 16:25:00 | 전원 연결
+[단계 완료] 학생t 시드 42 저장 (2/5): 학습+예측 18분 33초 (학습 17분 45초), 모델 설정 확인 통과, 164열 해시 기록, site_ratio 중요도 비중 0.0249·순위 7/164
+  학습 시작: 학생t 시드 123 (3/5) | 16:43:34 | 전원 연결
+[단계 완료] 학생t 시드 123 저장 (3/5): 학습+예측 18분 40초 (학습 17분 52초), 모델 설정 확인 통과, 164열 해시 기록, site_ratio 중요도 비중 0.0246·순위 7/164
+  학습 시작: 학생t 시드 2024 (4/5) | 17:02:14 | 전원 연결
+[단계 완료] 학생t 시드 2024 저장 (4/5): 학습+예측 18분 31초 (학습 17분 43초), 모델 설정 확인 통과, 164열 해시 기록, site_ratio 중요도 비중 0.0260·순위 6/164
+  학습 시작: 학생t 시드 31337 (5/5) | 17:20:46 | 전원 연결
+[단계 완료] 학생t 시드 31337 저장 (5/5): 학습+예측 18분 23초 (학습 17분 35초), 모델 설정 확인 통과, 164열 해시 기록, site_ratio 중요도 비중 0.0250·순위 6/164
+  학습 시작: CatBoostt 시드 7 (1/5) | 17:39:09 | 전원 연결
+0:	learn: 0.2618631	total: 462ms	remaining: 18m 28s
+100:	learn: 0.1400156	total: 41.5s	remaining: 15m 44s
+200:	learn: 0.1344259	total: 1m 22s	remaining: 15m 5s
+300:	learn: 0.1295434	total: 2m 4s	remaining: 14m 27s
+400:	learn: 0.1205043	total: 2m 47s	remaining: 13m 56s
+500:	learn: 0.1155255	total: 3m 31s	remaining: 13m 22s
+600:	learn: 0.1118142	total: 4m 16s	remaining: 12m 48s
+700:	learn: 0.1087772	total: 5m 1s	remaining: 12m 11s
+800:	learn: 0.1062745	total: 5m 45s	remaining: 11m 28s
+900:	learn: 0.1041687	total: 6m 27s	remaining: 10m 44s
+1000:	learn: 0.1022775	total: 7m 10s	remaining: 10m 2s
+1100:	learn: 0.1005923	total: 7m 54s	remaining: 9m 20s
+1200:	learn: 0.0991303	total: 8m 38s	remaining: 8m 38s
+1300:	learn: 0.0978151	total: 9m 23s	remaining: 7m 55s
+1400:	learn: 0.0966200	total: 10m 6s	remaining: 7m 12s
+1500:	learn: 0.0955073	total: 10m 48s	remaining: 6m 28s
+1600:	learn: 0.0945278	total: 11m 31s	remaining: 5m 45s
+1700:	learn: 0.0935858	total: 12m 15s	remaining: 5m 2s
+1800:	learn: 0.0927970	total: 12m 57s	remaining: 4m 18s
+1900:	learn: 0.0919703	total: 13m 39s	remaining: 3m 35s
+2000:	learn: 0.0912160	total: 14m 21s	remaining: 2m 51s
+2100:	learn: 0.0905097	total: 15m 3s	remaining: 2m 8s
+2200:	learn: 0.0897500	total: 15m 47s	remaining: 1m 25s
+2300:	learn: 0.0891208	total: 16m 30s	remaining: 42.6s
+2399:	learn: 0.0884975	total: 17m 11s	remaining: 0us
+[단계 완료] CatBoostt 시드 7 저장 (1/5): 학습+예측 17분 15초 (학습 17분 13초), 모델 설정 확인 통과, 164열 해시 기록, site_ratio 중요도 비중 0.0456·순위 1/164
+  학습 시작: CatBoostt 시드 42 (2/5) | 17:56:25 | 전원 연결
+0:	learn: 0.2628005	total: 374ms	remaining: 14m 56s
+100:	learn: 0.1400023	total: 42.1s	remaining: 15m 58s
+200:	learn: 0.1344247	total: 1m 23s	remaining: 15m 18s
+300:	learn: 0.1296683	total: 2m 7s	remaining: 14m 45s
+400:	learn: 0.1203732	total: 2m 52s	remaining: 14m 21s
+500:	learn: 0.1154877	total: 3m 36s	remaining: 13m 42s
+600:	learn: 0.1117851	total: 4m 21s	remaining: 13m 2s
+700:	learn: 0.1087764	total: 5m 6s	remaining: 12m 23s
+800:	learn: 0.1061386	total: 5m 50s	remaining: 11m 40s
+900:	learn: 0.1040855	total: 6m 34s	remaining: 10m 56s
+1000:	learn: 0.1023887	total: 7m 18s	remaining: 10m 12s
+1100:	learn: 0.1006669	total: 8m 2s	remaining: 9m 29s
+1200:	learn: 0.0990286	total: 8m 48s	remaining: 8m 47s
+1300:	learn: 0.0976947	total: 9m 30s	remaining: 8m 1s
+1400:	learn: 0.0965532	total: 10m 13s	remaining: 7m 17s
+1500:	learn: 0.0954688	total: 10m 57s	remaining: 6m 33s
+1600:	learn: 0.0945768	total: 11m 41s	remaining: 5m 50s
+1700:	learn: 0.0936282	total: 12m 24s	remaining: 5m 5s
+1800:	learn: 0.0927595	total: 13m 7s	remaining: 4m 21s
+1900:	learn: 0.0919321	total: 13m 50s	remaining: 3m 38s
+2000:	learn: 0.0911444	total: 14m 33s	remaining: 2m 54s
+2100:	learn: 0.0904233	total: 15m 15s	remaining: 2m 10s
+2200:	learn: 0.0897025	total: 15m 59s	remaining: 1m 26s
+2300:	learn: 0.0890126	total: 16m 42s	remaining: 43.1s
+2399:	learn: 0.0883558	total: 17m 25s	remaining: 0us
+[단계 완료] CatBoostt 시드 42 저장 (2/5): 학습+예측 17분 29초 (학습 17분 27초), 모델 설정 확인 통과, 164열 해시 기록, site_ratio 중요도 비중 0.0473·순위 1/164
+  학습 시작: CatBoostt 시드 123 (3/5) | 18:13:55 | 전원 연결
+0:	learn: 0.2612613	total: 450ms	remaining: 17m 59s
+100:	learn: 0.1388809	total: 43.1s	remaining: 16m 21s
+200:	learn: 0.1341508	total: 1m 25s	remaining: 15m 30s
+300:	learn: 0.1295941	total: 2m 7s	remaining: 14m 51s
+400:	learn: 0.1203111	total: 2m 51s	remaining: 14m 14s
+500:	learn: 0.1152962	total: 3m 34s	remaining: 13m 34s
+600:	learn: 0.1116328	total: 4m 18s	remaining: 12m 54s
+700:	learn: 0.1083969	total: 5m 4s	remaining: 12m 18s
+800:	learn: 0.1060862	total: 5m 46s	remaining: 11m 32s
+900:	learn: 0.1040873	total: 6m 29s	remaining: 10m 47s
+1000:	learn: 0.1022140	total: 7m 13s	remaining: 10m 5s
+1100:	learn: 0.1006282	total: 7m 57s	remaining: 9m 22s
+1200:	learn: 0.0991936	total: 8m 41s	remaining: 8m 40s
+1300:	learn: 0.0979972	total: 9m 23s	remaining: 7m 55s
+1400:	learn: 0.0968311	total: 10m 6s	remaining: 7m 12s
+1500:	learn: 0.0957379	total: 10m 49s	remaining: 6m 28s
+1600:	learn: 0.0946679	total: 11m 33s	remaining: 5m 46s
+1700:	learn: 0.0937686	total: 12m 17s	remaining: 5m 3s
+1800:	learn: 0.0928860	total: 13m	remaining: 4m 19s
+1900:	learn: 0.0920259	total: 13m 42s	remaining: 3m 35s
+2000:	learn: 0.0911890	total: 14m 26s	remaining: 2m 52s
+2100:	learn: 0.0904303	total: 15m 9s	remaining: 2m 9s
+2200:	learn: 0.0897365	total: 15m 53s	remaining: 1m 26s
+2300:	learn: 0.0890570	total: 16m 36s	remaining: 42.9s
+2399:	learn: 0.0884386	total: 17m 18s	remaining: 0us
+[단계 완료] CatBoostt 시드 123 저장 (3/5): 학습+예측 17분 23초 (학습 17분 20초), 모델 설정 확인 통과, 164열 해시 기록, site_ratio 중요도 비중 0.0440·순위 2/164
+  학습 시작: CatBoostt 시드 2024 (4/5) | 18:31:18 | 전원 연결
+0:	learn: 0.2614731	total: 449ms	remaining: 17m 58s
+100:	learn: 0.1388860	total: 43.5s	remaining: 16m 30s
+200:	learn: 0.1342516	total: 1m 25s	remaining: 15m 31s
+300:	learn: 0.1293570	total: 2m 8s	remaining: 14m 54s
+400:	learn: 0.1198841	total: 2m 53s	remaining: 14m 22s
+500:	learn: 0.1148503	total: 3m 36s	remaining: 13m 40s
+600:	learn: 0.1112782	total: 4m 21s	remaining: 13m 1s
+700:	learn: 0.1083979	total: 5m 6s	remaining: 12m 22s
+800:	learn: 0.1062346	total: 5m 49s	remaining: 11m 37s
+900:	learn: 0.1042451	total: 6m 31s	remaining: 10m 51s
+1000:	learn: 0.1025716	total: 7m 14s	remaining: 10m 7s
+1100:	learn: 0.1009672	total: 7m 58s	remaining: 9m 24s
+1200:	learn: 0.0994720	total: 8m 43s	remaining: 8m 42s
+1300:	learn: 0.0982046	total: 9m 25s	remaining: 7m 57s
+1400:	learn: 0.0970094	total: 10m 8s	remaining: 7m 13s
+1500:	learn: 0.0959524	total: 10m 51s	remaining: 6m 30s
+1600:	learn: 0.0949341	total: 11m 36s	remaining: 5m 47s
+1700:	learn: 0.0938921	total: 12m 20s	remaining: 5m 4s
+1800:	learn: 0.0930029	total: 13m 3s	remaining: 4m 20s
+1900:	learn: 0.0922307	total: 13m 45s	remaining: 3m 36s
+2000:	learn: 0.0914131	total: 14m 29s	remaining: 2m 53s
+2100:	learn: 0.0906542	total: 15m 13s	remaining: 2m 10s
+2200:	learn: 0.0899769	total: 15m 56s	remaining: 1m 26s
+2300:	learn: 0.0893526	total: 16m 37s	remaining: 42.9s
+2399:	learn: 0.0886965	total: 17m 20s	remaining: 0us
+[단계 완료] CatBoostt 시드 2024 저장 (4/5): 학습+예측 17분 24초 (학습 17분 22초), 모델 설정 확인 통과, 164열 해시 기록, site_ratio 중요도 비중 0.0472·순위 1/164
+  학습 시작: CatBoostt 시드 31337 (5/5) | 18:48:42 | 전원 연결
+0:	learn: 0.2622244	total: 388ms	remaining: 15m 31s
+100:	learn: 0.1391139	total: 44.3s	remaining: 16m 47s
+200:	learn: 0.1337660	total: 1m 28s	remaining: 16m 9s
+300:	learn: 0.1290456	total: 2m 11s	remaining: 15m 14s
+400:	learn: 0.1199438	total: 2m 54s	remaining: 14m 29s
+500:	learn: 0.1150745	total: 3m 38s	remaining: 13m 49s
+600:	learn: 0.1113609	total: 4m 23s	remaining: 13m 8s
+700:	learn: 0.1085619	total: 5m 8s	remaining: 12m 27s
+800:	learn: 0.1059890	total: 5m 52s	remaining: 11m 43s
+900:	learn: 0.1038716	total: 6m 36s	remaining: 10m 59s
+1000:	learn: 0.1021183	total: 7m 20s	remaining: 10m 15s
+1100:	learn: 0.1004087	total: 8m 5s	remaining: 9m 32s
+1200:	learn: 0.0988753	total: 8m 49s	remaining: 8m 48s
+1300:	learn: 0.0975491	total: 9m 33s	remaining: 8m 4s
+1400:	learn: 0.0963610	total: 10m 18s	remaining: 7m 20s
+1500:	learn: 0.0952286	total: 11m 3s	remaining: 6m 37s
+1600:	learn: 0.0941276	total: 11m 46s	remaining: 5m 52s
+1700:	learn: 0.0931442	total: 12m 30s	remaining: 5m 8s
+1800:	learn: 0.0921833	total: 13m 14s	remaining: 4m 24s
+1900:	learn: 0.0913631	total: 13m 59s	remaining: 3m 40s
+2000:	learn: 0.0905723	total: 14m 42s	remaining: 2m 56s
+2100:	learn: 0.0898879	total: 15m 25s	remaining: 2m 11s
+2200:	learn: 0.0892519	total: 16m 6s	remaining: 1m 27s
+2300:	learn: 0.0886106	total: 16m 49s	remaining: 43.4s
+2399:	learn: 0.0880369	total: 17m 32s	remaining: 0us
+[단계 완료] CatBoostt 시드 31337 저장 (5/5): 학습+예측 17분 36초 (학습 17분 34초), 모델 설정 확인 통과, 164열 해시 기록, site_ratio 중요도 비중 0.0461·순위 2/164
+연간 합계 (MWh): 학생t 60,496.0, CatBoostt 60,665.8, 결합 60,580.9 (모두 DG 전)
+[OK] 제출 검사 통과 → C:\Users\Administrator\Desktop\OBIC 경진대회\outputs\submissions\e4csfxgrdcmt5_mirror 저장
+[OK] 파일 검사 C:\Users\Administrator\Desktop\OBIC 경진대회\outputs\submissions\e4csfxgrdcmt5_mirror
+묶음 설비용량(kW): {'G1': 21372.5, 'G2': 21282.9} | 발전소 수: {'G1': 128, 'G2': 125}
+예측 합계(MWh): {'G1': 30147.5, 'G2': 30433.4}
+e4csfxgrdcmt5_mirror: 종료 코드 0, forecast SHA256 E759B729F0335EC399756C76C6A40524A8A244342E1EE57B6540E53A9CAE19DE

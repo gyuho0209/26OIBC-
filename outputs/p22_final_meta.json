@@ -1,0 +1,66 @@
+{
+ "kinds": [
+  "eve",
+  "morn"
+ ],
+ "train_end": "2025-06-01 00:00:00+09:00",
+ "kind": {
+  "eve": {
+   "stat_rows": 183137,
+   "cells": 31,
+   "cond_rows": 92345,
+   "cond_nonzero_pred": 0,
+   "target_rows": 92345,
+   "changed_rows": 92345,
+   "no_stat_rows": 0,
+   "no_stat_share": 0.0,
+   "kwh_added": 29385.77424791031
+  },
+  "morn": {
+   "stat_rows": 80334,
+   "cells": 43,
+   "cond_rows": 39834,
+   "cond_nonzero_pred": 0,
+   "target_rows": 39834,
+   "changed_rows": 39834,
+   "no_stat_rows": 0,
+   "no_stat_share": 0.0,
+   "kwh_added": 19819.937921063283
+  }
+ },
+ "stats_csv_sha": "A74900C52D67FB1DD5201E9BF2F2B1D8E5AEE09A5629A9DAE3BFC8429662F5FC",
+ "rule_commit": "9422267",
+ "p21_rule_commit": "402795d",
+ "changed_rows": 132179,
+ "kwh_added": 49205.712168973594,
+ "bundle_rows_changed": 1340,
+ "max_abs_diff_site_sum_kwh": 3.637978807091713e-12,
+ "teacher_sha": "90AA9C07C8B01807972BC56A47E46EC3389771CB0BBFBDE8A93A2E23EF34F283",
+ "teacher_y_sha": "990b5f00c5a7fb44e09bd48ed982700a8b70b5d1d81fff6c6966d3b2bc3b67f4",
+ "comp_sha": "CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE",
+ "cams_manifest": "1A0C95C05C26284E13FF15EF4D4C6B10705D80DD92179E001DBCF39A737A314F",
+ "gen_sha": "A2C334A5D2DD0983BE78C7AC138E25A013CF70FD9D027515953129EA79964E95",
+ "feats_sha": "7b4c46ce73ebea4d0479516af7e17755d514466eceddbcb56ea675f726975cde",
+ "cams_sha": "759b8e51b9d2d14694e88b8129ea496aa1f36cbe63ef3baffbf9c8c6ec5529c5",
+ "cams_eval_sha": "3524e8af9f22b444439a5bd5e5e5d792c06d9d6b12748937774a51bfebcf66ea",
+ "cams_nan_train": {
+  "cams_kt": 0.0,
+  "cams_tcc": 0.0
+ },
+ "cams_nan_eval": {
+  "cams_kt": 0.375,
+  "cams_tcc": 0.375
+ },
+ "ce_nan_ok": true,
+ "availability_ok": true,
+ "seeds": [
+  7,
+  42,
+  123,
+  2024,
+  31337
+ ],
+ "sites_pre_sha": "BA9965A8DBBAA1097279FD986BEDEE8D16C675ADFAA0AF5590C06DBCA6FD469A",
+ "sites_out_sha": "F4F477E1B62D3B420342EC63C27BAF2F2D558CDA9DEB611B4FEE6BD0386FBCFB",
+ "forecast_sha": "18EE36326CFA337E68CF9BEDDF0102D884C0B1C251171F7D22E838D68072BFE8"
+}

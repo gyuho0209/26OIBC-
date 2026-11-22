@@ -1,0 +1,37 @@
+s = -0.510 %/ë…„ (ê¸°ìš¸ê¸° ëŒ€ìƒ 208ê³³, ê¸°ì¤€ b, í•™ìŠµ êµ¬ê°„ ts â‰¤ 2025-06-01 00:00:00+09:00)
+tÌ„ = 4.392ë…„ (2024-05-23)
+í‰ê°€ êµ¬ê°„ ë³´ì •ë¥ : í‰ê·  -0.777%, ì‹œì‘ -0.522% (2025-06-01 01:00:00+09:00), ë -1.031% (2026-06-01 00:00:00+09:00)
+[DG-final] í™•ì¸: e4cs5_mirror Ã— ìƒˆ sÂ·tÌ„ ì™€ e4cs5_mirror_dg ì˜ ìµœëŒ€ ì ˆëŒ€ ì°¨ì´ 3.638e-12 kWh (í—ˆìš© 1e-06)
+[OK] ì œì¶œ ê²€ì‚¬ í†µê³¼ â†’ C:\Users\Administrator\Desktop\OBIC ê²½ì§„ëŒ€íšŒ\outputs\submissions\e4csfxgrdcmew5_mirror_dg ì €ì¥
+[OK] ÆÄÀÏ °Ë»ç C:\Users\Administrator\Desktop\OBIC °æÁø´ëÈ¸\outputs\submissions\e4csfxgrdcmew5_mirror_dg
+¹­À½ ¼³ºñ¿ë·®(kW): {'G1': 21372.5, 'G2': 21282.9} | ¹ßÀü¼Ò ¼ö: {'G1': 128, 'G2': 125}
+¿¹Ãø ÇÕ°è(MWh): {'G1': 29919.6, 'G2': 30179.5}
+[OK] °Ë»ç Åë°ú
+check_submission.py ì¢…ë£Œ ì½”ë“œ 0
+== ¸ğµâ ºÒ·¯¿À±â ==
+Traceback (most recent call last):
+  File "C:\Users\Administrator\Desktop\OBIC °æÁø´ëÈ¸\src\selftest.py", line 5066, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "C:\Users\Administrator\Desktop\OBIC °æÁø´ëÈ¸\src\selftest.py", line 4993, in main
+    record("ºÒ·¯¿À±â: src ¸ğµâ ÀüÃ¼", "Åë°ú", import_test)
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\Desktop\OBIC °æÁø´ëÈ¸\src\selftest.py", line 36, in record
+    print(f"  [{'O' if actual == expected else 'X'}] {name}: ±â´ë {expected} / ½ÇÁ¦ {actual} \u2014 {detail}", flush=True)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'cp949' codec can't encode character '\u2014' in position 37: illegal multibyte sequence
+selftest.py ì¢…ë£Œ ì½”ë“œ 1
+
+=== ë‚˜ë€íˆ ë¹„êµ ===
+SHA256 forecast      e4csfxgrdcmew5_mirror 18EE36326CFA337E68CF9BEDDF0102D884C0B1C251171F7D22E838D68072BFE8
+SHA256 forecast      e4csfxgrdcmew5_mirror_dg 9202EE0210DB1AFE039AA6A8220945A9442E475A028215B3CAE9C1F7ED86C725
+SHA256 composition   e4csfxgrdcmew5_mirror CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE
+SHA256 composition   e4csfxgrdcmew5_mirror_dg CE8A2F446EFE936ADD72A3896F4F3EC41831BDFBD667830641DFB552EBBC90EE
+í´ë”            e4csfxgrdcmew5_mirror e4csfxgrdcmew5_mirror_dg     ì°¨ì´%
+ì„¤ë¹„ìš©ëŸ‰ G1(kW)                21,372.5                 21,372.5   0.000
+ì„¤ë¹„ìš©ëŸ‰ G2(kW)                21,282.9                 21,282.9   0.000
+ì˜ˆì¸¡ í•©ê³„ G1(MWh)              30,154.6                 29,919.6  -0.779
+ì˜ˆì¸¡ í•©ê³„ G2(MWh)              30,416.5                 30,179.5  -0.779
+ì˜ˆì¸¡ í•©ê³„(MWh)                 60,571.0                 60,099.1  -0.779
+composition í•´ì‹œ ê°™ìŒ: True
+submission_log.csvì— í•œ ì¤„ ì¶”ê°€ (ì‹¤íŒ¨)

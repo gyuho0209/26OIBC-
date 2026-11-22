@@ -1,0 +1,8 @@
+시작 2026-11-13 03:14:36
+
+===== cv3_p22 시작 2026-11-13 03:14:37 | 인자 {'run': True, 'screen_report': False, 'report_only': False, 'log': False, 'no_other_training': True, 'resume': False, 'check_only': False} =====
+
+종료: [사전 확인 실패] CAMS manifest 해시가 코드(cams_features)와 CLAUDE.md [P22] 정정 표시에 같이 있어야 함
+[사전 확인 실패] CAMS manifest 해시가 코드(cams_features)와 CLAUDE.md [P22] 정정 표시에 같이 있어야 함
+exit 1
+끝 2026-11-13 03:14:43

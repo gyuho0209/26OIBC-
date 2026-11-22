@@ -1,0 +1,108 @@
+
+===== cv3_p22 시작 2026-11-13 06:31:40 | 인자 {'run': False, 'screen_report': False, 'report_only': True, 'log': True, 'no_other_training': False, 'resume': False, 'check_only': False} =====
+===== [P22] 판정 v2 2026-11-13 06:31:54 =====
+후보: 0.5 × 학생e E4csF1G2dse(1800라운드, 165열) + 0.5 × CatBooste E4csF1G2cbe(2400회, 165열), 그 뒤 DG (P21 없음) | 기준 P13+DG W = 로그 cv3p13 (1원 이내) | 세트 파일 CAMS 열 값 해시 759b8e51b9d2d146… (8개 같음)
+s·t̄: fold2 -0.554%/년, 2.718년 (47곳), fold3 -1.019%/년, 3.619년 (106곳)
+
+=== 세트·fold별 W와 ΔW (후보 − 기준) ===
+세트  fold 기준 P13+DG W (원) P22+DG W (원)     ΔW (원) ΔW ÷ 기준 %
+S1 fold2      92,635,637   90,691,287 -1,944,350    -2.099
+S2 fold2      92,157,392   90,877,309 -1,280,083    -1.389
+S1 fold3     164,752,528  164,375,338   -377,190    -0.229
+S2 fold3     165,790,458  164,330,652 -1,459,806    -0.881
+  S1: -1.944 / -0.377 | 2 fold 평균 -1.161 백만 원
+  S2: -1.280 / -1.460 | 2 fold 평균 -1.370 백만 원
+  두 세트 평균: -1.612 / -0.918 | A -1.265 백만 원
+
+=== 판정 v2 (fold2·3, 시드 세트 S1·S2, 기준 P13+DG) ===
+A = -1.265 백만 원
+R = -1.150% (fold별 r: fold2 -1.745%, fold3 -0.556%)
+R_S1 = -1.164%, R_S2 = -1.135%
+R 80번째 백분위 = -0.816%, R 95번째 백분위 = -0.451%
+fold 가드 하한 (두 세트 평균 ΔW 부트스트랩 5번째 백분위, 백만 원): fold2 -2.491, fold3 -2.595 → 위반 없음
+[J1 채택] A ≤ −2M: False | R 95번째 < 0: True | R_S1·R_S2 < 0: True | 가드 위반 없음: True
+[J2 리더보드 후보] R 80번째 < 0: True | R_S1·R_S2 < 0: True | 가드 위반 없음: True
+[J3/J4] |A| < 2M: True
+판정 v2: 리더보드 후보 → 최종 (CAP 적용): 리더보드 후보. 운영 모델은 바꾸지 않음 ([P22-LB]를 따름)
+[P22-SUB]·[SUB-1106] (A는 로컬 기준 P13+DG, P21 없이) 판정 시점 남은 제출 8회 → A 기준 ≤ -0.3M | 가드 위반 없음 True, 기각 아님 True, A -1.265M → 생성 조건 충족 → 사용자 사전 승인으로 제출 파일 생성·[P22-SUB] 점검 (제출은 하지 않음)
+
+=== (참고) fold3 대상일 2025-01-01~2025-05-31 ΔW ===
+S1 -0.248, S2 -1.221, 두 세트 평균 -0.734 백만 원
+
+=== (참고) 시간대별 ΔW (백만 원) ===
+시간대(ts 시) fold2 S1 fold2 S2 fold3 S1 fold3 S2  4개 평균
+  밤(20~6)   +0.001   +0.002   +0.001   +0.005 +0.002
+ 아침(7~10)   -0.165   -0.043   +0.180   +0.071 +0.011
+한낮(11~15)   -1.614   -1.212   -0.295   -1.285 -1.102
+오후(16~19)   -0.166   -0.027   -0.263   -0.250 -0.177
+
+=== (참고) 단독 + DG의 P13 쪽 단독 대비 ΔW, 한낮 오차 상관, 분산 효과, 판별 ΔW (4칸) ===
+세트  fold 학생e − 학생m (M) CatBooste − CatBoostm (M) 한낮 상관 학생e·CatBooste 한낮 상관 학생m·CatBoostm(P13) 한낮 상관 학생e·학생m 한낮 상관 CatBooste·CatBoostm 분산 효과 (M) 판 47r3 ΔW (M) 판 48r1 ΔW (M) P22 ΔW (M) 판 49r1 ΔW (M)
+S1 fold2        -1.337                    -2.347              0.9236                   0.9338        0.9945                    0.9805    +2.385        -0.110        -1.835     -1.944           NaN
+S2 fold2        -1.151                    -1.320              0.9158                   0.9192        0.9944                    0.9749    +2.583        -0.061        -1.219     -1.280           NaN
+S1 fold3        -0.794                    +0.038              0.9375                   0.9428        0.9940                    0.9760    +3.971           NaN        -0.091     -0.377        -0.286
+S2 fold3        -1.057                    -1.256              0.9408                   0.9420        0.9933                    0.9736    +4.019           NaN        -0.080     -1.460        -1.380
+단독+DG ΔW 4칸 평균: 학생e − 학생m -1.085M, CatBooste − CatBoostm -1.221M
+한낮 오차 상관 평균: 학생e·CatBooste 0.929, 학생m·CatBoostm(P13) 0.934, 학생e·학생m 0.994, CatBooste·CatBoostm 0.976
+분산 효과 0.5 × (W_Se + W_Ce) − W_P22 평균 +3.240M (P13 +3.127M)
+판별 ΔW 두 세트 평균: fold2 47r3 -0.085M, 48r1 -1.527M; fold3 48r1 -0.086M, 49r1 -0.833M
+1단계 두 칸(S1 fold2·fold3) 평균 -1.161M, 4칸 A -1.265M
+
+=== (참고) CAMS 열 중요도 (학생e LightGBM gain 비중, CatBooste 기본 중요도 비중, 165열 중 순위) ===
+       모델        열 세트  fold    시드       비중  순위  열 수
+      학생e  cams_kt S1 fold2  2024 0.015152   9  165
+      학생e cams_tcc S1 fold2  2024 0.006847  29  165
+      학생e  cams_kt S1 fold2 31337 0.011115  10  165
+      학생e cams_tcc S1 fold2 31337 0.006718  31  165
+      학생e  cams_kt S1 fold2  1234 0.012892   9  165
+      학생e cams_tcc S1 fold2  1234 0.007081  29  165
+      학생e  cams_kt S2 fold2    11 0.013381  10  165
+      학생e cams_tcc S2 fold2    11 0.006384  32  165
+      학생e  cams_kt S2 fold2    99 0.011489  11  165
+      학생e cams_tcc S2 fold2    99 0.006527  32  165
+      학생e  cams_kt S2 fold2   777 0.013243  11  165
+      학생e cams_tcc S2 fold2   777 0.006440  33  165
+      학생e  cams_kt S1 fold3  2024 0.011777  11  165
+      학생e cams_tcc S1 fold3  2024 0.006353  28  165
+      학생e  cams_kt S1 fold3 31337 0.011557  12  165
+      학생e cams_tcc S1 fold3 31337 0.006344  29  165
+      학생e  cams_kt S1 fold3  1234 0.009172  16  165
+      학생e cams_tcc S1 fold3  1234 0.006346  29  165
+      학생e  cams_kt S2 fold3    11 0.012352  12  165
+      학생e cams_tcc S2 fold3    11 0.005975  31  165
+      학생e  cams_kt S2 fold3    99 0.011738  12  165
+      학생e cams_tcc S2 fold3    99 0.005952  32  165
+      학생e  cams_kt S2 fold3   777 0.012859  12  165
+      학생e cams_tcc S2 fold3   777 0.005779  33  165
+CatBooste  cams_kt S1 fold2  2024 0.017456  13  165
+CatBooste cams_tcc S1 fold2  2024 0.007903  32  165
+CatBooste  cams_kt S1 fold2 31337 0.020302   8  165
+CatBooste cams_tcc S1 fold2 31337 0.012296  19  165
+CatBooste  cams_kt S1 fold2  1234 0.017333  12  165
+CatBooste cams_tcc S1 fold2  1234 0.021085   4  165
+CatBooste  cams_kt S2 fold2    11 0.025859   5  165
+CatBooste cams_tcc S2 fold2    11 0.009837  25  165
+CatBooste  cams_kt S2 fold2    99 0.015618  15  165
+CatBooste cams_tcc S2 fold2    99 0.017314  12  165
+CatBooste  cams_kt S2 fold2   777 0.015046  16  165
+CatBooste cams_tcc S2 fold2   777 0.012793  20  165
+CatBooste  cams_kt S1 fold3  2024 0.024914   6  165
+CatBooste cams_tcc S1 fold3  2024 0.008739  33  165
+CatBooste  cams_kt S1 fold3 31337 0.017145  12  165
+CatBooste cams_tcc S1 fold3 31337 0.008647  31  165
+CatBooste  cams_kt S1 fold3  1234 0.026543   5  165
+CatBooste cams_tcc S1 fold3  1234 0.009666  32  165
+CatBooste  cams_kt S2 fold3    11 0.033776   4  165
+CatBooste cams_tcc S2 fold3    11 0.010079  31  165
+CatBooste  cams_kt S2 fold3    99 0.033312   5  165
+CatBooste cams_tcc S2 fold3    99 0.009856  30  165
+CatBooste  cams_kt S2 fold3   777 0.025357   7  165
+CatBooste cams_tcc S2 fold3   777 0.011305  23  165
+학생e cams_kt 비중 중앙값 0.0121(범위 0.0092~0.0152), 순위 중앙값 11/165; 학생e cams_tcc 비중 중앙값 0.0064(범위 0.0058~0.0071), 순위 중앙값 31/165; CatBooste cams_kt 비중 중앙값 0.0226(범위 0.0150~0.0338), 순위 중앙값 8/165; CatBooste cams_tcc 비중 중앙값 0.0100(범위 0.0079~0.0211), 순위 중앙값 28/165
+
+학습+예측 합(결정성 2회차 제외) 학생e 79분 25초, CatBooste 94분 40초, 전체 합 184분 08초 (26회)
+결정성 확인(fold2·S1 시드 2024 2회) 학생e 값·파일 같음, CatBooste 값·파일 같음
+
+보고: C:\Users\Administrator\Desktop\OBIC 경진대회\outputs/p22_report.txt
+
+experiment_log에 cv3p22 행 4개와 memo:P13 CAMS P22 판정 추가

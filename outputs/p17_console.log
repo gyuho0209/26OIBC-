@@ -1,0 +1,628 @@
+
+===== cv3_p17 시작 2026-11-09 00:36:07 | 인자 {'run': True, 'report_only': False, 'log': False, 'no_other_training': True, 'resume': False, 'check_only': False} =====
+[단계 완료] 권역 표: 겹침 없음, 점 수 합 257, 시·도청 소재지 17곳 일치
+[단계 완료] 규칙 확인: 피처 163개(G2 해시), 목표 cs, 가중치 smpkcap·recency_hl 없음, 연도 계수 0.8^n(n = floor(일 ÷ 365.25)), 학습률 0.06, 학생 1800라운드, CatBoost 2400회, 비율 0.5·0.5
+[단계 완료] 버전: requirements.txt 20개 = 설치 버전 (catboost 1.2.10, numpy 2.5.3, pandas 3.0.6, lightgbm 4.7.0)
+0:	learn: 0.7096409	total: 143ms	remaining: 143ms
+1:	learn: 0.7007641	total: 144ms	remaining: 0us
+[단계 완료] P3 CatBoost 설정 확인 (기본값 포함, 저장 예측을 만든 설정)
+[단계 완료] 전원: 전원 연결
+  자체 테스트 실행 (src/selftest.py)
+[단계 완료] selftest: 일치 256/256
+[단계 완료] 기준 P13+DG W = 로그 cv3p13 4개 (1원 이내, 세트 파일 설정 같음), 4칸 평균 128.834M | 교사 OOF 저장본 4칸 확인 (cv3_p8.set_meta_ok)
+[단계 완료] 기준 P13+DG 확인 (cv3_p14.check_p13_base와 같은 함수)
+[단계 완료] 저장본: GFS manifest SHA256 일치
+[단계 완료] 학습 프레임 준비 0분 38초
+[단계 완료] E4 시드 42 fold1 재현: 57.140587M, 로그와 차이 +0.000원 (0분 22초)
+[단계 완료] G2 열 생성·결측 위치 확인 (학습·평가 프레임) 0분 31초, 피처 해시 = G2, 목표 cs, 가중치 smpkcap, recency_hl 없음, 실측 열 없음
+[단계 완료] 누출 검사 통과: 입력 163개
+[A] 원천 종류별 피처 수 (피처 163개, 여러 종류인 피처는 종류마다 셈)
+  forecast_A          56
+  forecast_B         121
+  site_static          9
+  calendar             9
+  solar_calc          13 [규정 확인 필요]
+  train_stat           0
+  external_gfs        12
+  external_gefs        0
+  holiday              0
+  actual_energy        0 (금지)
+  observed_weather     0 (금지)
+  smp                  0 (금지)
+  종류 조합별:
+     84  forecast_B
+     35  forecast_A+forecast_B
+     20  forecast_A
+      7  external_gfs+solar_calc
+      5  external_gfs
+      4  site_static+calendar+solar_calc
+      3  calendar
+      3  site_static
+      1  forecast_A+forecast_B+site_static+calendar+solar_calc
+      1  forecast_B+site_static+calendar+solar_calc
+  [규정 확인 필요] solar_calc 사용 피처 13개: ['elev', 'azim', 'cosz', 'ghi_cs', 'ghi_cs_clr_a', 'ghi_cs_clr_b', 'gfs_kt', 'gfs_kt_sudo', 'gfs_kt_gangwon', 'gfs_kt_chungcheong', 'gfs_kt_honam', 'gfs_kt_yeongnam', 'gfs_kt_jeju']
+  정적 검사: 통과
+[B] 동적 검사: 학습 2,186,599행, 평가 2,216,280행 (예측값 쓰는 태양고도>0 1,112,516행)
+  외부 자료 열 12개: 같은 시각 같은 값 검사 통과
+  보고서 저장: outputs\p17_availability_report.csv (163행)
+  상태: OK 163, 실패 0, 경고만 0 / 163개
+[OK] 평가 구간 동적 검사 (G2 설정)
+[단계 완료] 평가 구간 동적 검사 통과 (G2 163열): 실패 없음, 경고 없음
+[단계 완료] 연도 계수 fold2: D_end 2023-05-31, 학습 행 n별 n0 335,733행(계수 1.0000), n1 140,534행(계수 0.8000), n2 2,077행(계수 0.6400)
+[단계 완료] 연도 계수 fold3: D_end 2024-05-31, 학습 행 n별 n0 625,703행(계수 1.0000), n1 335,088행(계수 0.8000), n2 141,079행(계수 0.6400), n3 2,177행(계수 0.5120)
+[단계 완료] 연도 계수 final: D_end 2025-05-31, 학습 행 n별 n0 1,085,559행(계수 1.0000), n1 622,696행(계수 0.8000), n2 335,088행(계수 0.6400), n3 141,079행(계수 0.5120), n4 2,177행(계수 0.4096)
+[단계 완료] G2 경로 확인: S1 fold2 시드 2024 G2 재학습 = cv3g2 저장본 (최대 차이 0.0e+00 kWh, 1분 27초)
+[단계 완료] 블록 확인 (S1 fold2): 경계 ['2022-04-22', '2022-10-07', '2023-03-02'], 학습 행 [119750, 120265, 118998, 119331] (평균 ±10% 이내, 날짜 연속)
+[단계 완료] 실측 확인: 13열, 최대 ts A 2023-06-01 00:00:00+09:00·B 2023-06-01 00:00:00+09:00 (< 2023-06-01 01:00:00+09:00), 중복 키 A 2·B 0 → 평균, 범위 밖 → NaN wa_wind_speed 14, wb_cloud 433, wb_uv_idx 380, wb_wind_speed 206, 2021-11 B 52,560행 NaN | 교사 프레임 실측 결측% wa_cloud 0.0, wa_temp 0.0, wa_humidity 0.0, wa_rain 0.0, wa_wind_speed 0.0, wb_cloud 1.94, wb_temp 1.94, wb_rel_hum 1.94, wb_uv_idx 1.94, wb_vis 1.94, wb_wind_speed 1.94, wb_dew_point 1.94, wb_precip_1h 1.94
+[단계 완료] 교사 누출 검사: 플래그 있으면 통과(실측 13열 제외, 163열은 평소대로), 플래그만 빼면 실패
+  교사 OOF S1 fold2: 저장본 사용 (설정 같음)
+[단계 완료] 학생r 정답 교체: S1 fold2 학습 478,344행의 y ← 저장된 교사 OOF ŷ_T (교사 시드 2024, 다시 학습하지 않음)
+  학습 시작: 학생r S1 fold2 시드 2024 | 00:41:32 | 전원 연결
+[단계 완료] 학생r S1 fold2 시드 2024 저장: 학습+예측 4분 25초 (학습 4분 09초), 학습 478,344행, 가중치·모델 설정 확인 통과 | n0 335,733행·몫 0.799→0.833, n1 140,534행·몫 0.200→0.167, n2 2,077행·몫 0.001→0.001
+  학습 시작: 학생r S1 fold2 시드 2024 (결정성 확인 2회차) | 00:45:58 | 전원 연결
+[단계 완료] 학생r S1 fold2 시드 2024 (결정성 확인 2회차) 저장: 학습+예측 4분 28초 (학습 4분 12초), 학습 478,344행, 가중치·모델 설정 확인 통과 | n0 335,733행·몫 0.799→0.833, n1 140,534행·몫 0.200→0.167, n2 2,077행·몫 0.001→0.001
+[단계 완료] 결정성 확인: 학생r S1 fold2 시드 2024 2회 학습 → 값 해시 0cd32342829844a8… 같음, 파일 SHA256 E9A8667E17EA514E… 같음
+  학습 시작: 학생r S1 fold2 시드 31337 | 00:50:27 | 전원 연결
+[단계 완료] 학생r S1 fold2 시드 31337 저장: 학습+예측 4분 29초 (학습 4분 13초), 학습 478,344행, 가중치·모델 설정 확인 통과 | n0 335,733행·몫 0.799→0.833, n1 140,534행·몫 0.200→0.167, n2 2,077행·몫 0.001→0.001
+  학습 시작: 학생r S1 fold2 시드 1234 | 00:54:57 | 전원 연결
+
+[중단] 학습 중 전원 끊김 (배터리) → 종료. 끝난 시드 저장본은 남음, --resume으로 이어서 가능
+exit 3
+
+===== 이어서 2026-11-09 03:14:04 =====
+
+===== cv3_p17 시작 2026-11-09 03:14:06 | 인자 {'run': True, 'report_only': False, 'log': False, 'no_other_training': True, 'resume': True, 'check_only': False} =====
+[단계 완료] 권역 표: 겹침 없음, 점 수 합 257, 시·도청 소재지 17곳 일치
+[단계 완료] 규칙 확인: 피처 163개(G2 해시), 목표 cs, 가중치 smpkcap·recency_hl 없음, 연도 계수 0.8^n(n = floor(일 ÷ 365.25)), 학습률 0.06, 학생 1800라운드, CatBoost 2400회, 비율 0.5·0.5
+[단계 완료] 버전: requirements.txt 20개 = 설치 버전 (catboost 1.2.10, numpy 2.5.3, pandas 3.0.6, lightgbm 4.7.0)
+0:	learn: 0.7096409	total: 142ms	remaining: 142ms
+1:	learn: 0.7007641	total: 144ms	remaining: 0us
+[단계 완료] P3 CatBoost 설정 확인 (기본값 포함, 저장 예측을 만든 설정)
+[단계 완료] 전원: 전원 연결
+  자체 테스트 실행 (src/selftest.py)
+[단계 완료] selftest: 일치 256/256
+[단계 완료] 기준 P13+DG W = 로그 cv3p13 4개 (1원 이내, 세트 파일 설정 같음), 4칸 평균 128.834M | 교사 OOF 저장본 4칸 확인 (cv3_p8.set_meta_ok)
+[단계 완료] 기준 P13+DG 확인 (cv3_p14.check_p13_base와 같은 함수)
+[단계 완료] 저장본: GFS manifest SHA256 일치
+[단계 완료] 학습 프레임 준비 0분 38초
+[단계 완료] E4 시드 42 fold1 재현: 57.140587M, 로그와 차이 +0.000원 (0분 23초)
+[단계 완료] G2 열 생성·결측 위치 확인 (학습·평가 프레임) 0분 39초, 피처 해시 = G2, 목표 cs, 가중치 smpkcap, recency_hl 없음, 실측 열 없음
+[단계 완료] 누출 검사 통과: 입력 163개
+[A] 원천 종류별 피처 수 (피처 163개, 여러 종류인 피처는 종류마다 셈)
+  forecast_A          56
+  forecast_B         121
+  site_static          9
+  calendar             9
+  solar_calc          13 [규정 확인 필요]
+  train_stat           0
+  external_gfs        12
+  external_gefs        0
+  holiday              0
+  actual_energy        0 (금지)
+  observed_weather     0 (금지)
+  smp                  0 (금지)
+  종류 조합별:
+     84  forecast_B
+     35  forecast_A+forecast_B
+     20  forecast_A
+      7  external_gfs+solar_calc
+      5  external_gfs
+      4  site_static+calendar+solar_calc
+      3  calendar
+      3  site_static
+      1  forecast_A+forecast_B+site_static+calendar+solar_calc
+      1  forecast_B+site_static+calendar+solar_calc
+  [규정 확인 필요] solar_calc 사용 피처 13개: ['elev', 'azim', 'cosz', 'ghi_cs', 'ghi_cs_clr_a', 'ghi_cs_clr_b', 'gfs_kt', 'gfs_kt_sudo', 'gfs_kt_gangwon', 'gfs_kt_chungcheong', 'gfs_kt_honam', 'gfs_kt_yeongnam', 'gfs_kt_jeju']
+  정적 검사: 통과
+[B] 동적 검사: 학습 2,186,599행, 평가 2,216,280행 (예측값 쓰는 태양고도>0 1,112,516행)
+  외부 자료 열 12개: 같은 시각 같은 값 검사 통과
+  보고서 저장: outputs\p17_availability_report.csv (163행)
+  상태: OK 163, 실패 0, 경고만 0 / 163개
+[OK] 평가 구간 동적 검사 (G2 설정)
+[단계 완료] 평가 구간 동적 검사 통과 (G2 163열): 실패 없음, 경고 없음
+[단계 완료] 연도 계수 fold2: D_end 2023-05-31, 학습 행 n별 n0 335,733행(계수 1.0000), n1 140,534행(계수 0.8000), n2 2,077행(계수 0.6400)
+[단계 완료] 연도 계수 fold3: D_end 2024-05-31, 학습 행 n별 n0 625,703행(계수 1.0000), n1 335,088행(계수 0.8000), n2 141,079행(계수 0.6400), n3 2,177행(계수 0.5120)
+[단계 완료] 연도 계수 final: D_end 2025-05-31, 학습 행 n별 n0 1,085,559행(계수 1.0000), n1 622,696행(계수 0.8000), n2 335,088행(계수 0.6400), n3 141,079행(계수 0.5120), n4 2,177행(계수 0.4096)
+[단계 완료] G2 경로 확인: S1 fold2 시드 2024 G2 재학습 = cv3g2 저장본 (최대 차이 0.0e+00 kWh, 1분 28초)
+[단계 완료] 블록 확인 (S1 fold2): 경계 ['2022-04-22', '2022-10-07', '2023-03-02'], 학습 행 [119750, 120265, 118998, 119331] (평균 ±10% 이내, 날짜 연속)
+[단계 완료] 실측 확인: 13열, 최대 ts A 2023-06-01 00:00:00+09:00·B 2023-06-01 00:00:00+09:00 (< 2023-06-01 01:00:00+09:00), 중복 키 A 2·B 0 → 평균, 범위 밖 → NaN wa_wind_speed 14, wb_cloud 433, wb_uv_idx 380, wb_wind_speed 206, 2021-11 B 52,560행 NaN | 교사 프레임 실측 결측% wa_cloud 0.0, wa_temp 0.0, wa_humidity 0.0, wa_rain 0.0, wa_wind_speed 0.0, wb_cloud 1.94, wb_temp 1.94, wb_rel_hum 1.94, wb_uv_idx 1.94, wb_vis 1.94, wb_wind_speed 1.94, wb_dew_point 1.94, wb_precip_1h 1.94
+[단계 완료] 교사 누출 검사: 플래그 있으면 통과(실측 13열 제외, 163열은 평소대로), 플래그만 빼면 실패
+  교사 OOF S1 fold2: 저장본 사용 (설정 같음)
+[단계 완료] 학생r 정답 교체: S1 fold2 학습 478,344행의 y ← 저장된 교사 OOF ŷ_T (교사 시드 2024, 다시 학습하지 않음)
+  학생r S1 fold2 시드 2024: 저장본 사용
+  학생r S1 fold2 시드 2024 결정성 확인 2회차: 저장본 사용
+[단계 완료] 결정성 확인: 학생r S1 fold2 시드 2024 2회 학습 → 값 해시 0cd32342829844a8… 같음, 파일 SHA256 E9A8667E17EA514E… 같음
+  학생r S1 fold2 시드 31337: 저장본 사용
+  학습 시작: 학생r S1 fold2 시드 1234 | 03:19:43 | 전원 연결
+[단계 완료] 학생r S1 fold2 시드 1234 저장: 학습+예측 4분 33초 (학습 4분 16초), 학습 478,344행, 가중치·모델 설정 확인 통과 | n0 335,733행·몫 0.799→0.833, n1 140,534행·몫 0.200→0.167, n2 2,077행·몫 0.001→0.001
+[단계 완료] 학생r S1 fold2 세트 파일 저장: 시드 [2024, 31337, 1234]
+  학습 시작: CatBoostr S1 fold2 시드 2024 | 03:24:16 | 전원 연결
+0:	learn: 0.2813851	total: 111ms	remaining: 4m 27s
+100:	learn: 0.1476555	total: 11.1s	remaining: 4m 12s
+200:	learn: 0.1401699	total: 22.1s	remaining: 4m 1s
+300:	learn: 0.1290209	total: 33.4s	remaining: 3m 52s
+400:	learn: 0.1148902	total: 45.1s	remaining: 3m 44s
+500:	learn: 0.1071980	total: 56.5s	remaining: 3m 33s
+600:	learn: 0.1019936	total: 1m 7s	remaining: 3m 23s
+700:	learn: 0.0975542	total: 1m 19s	remaining: 3m 12s
+800:	learn: 0.0941218	total: 1m 30s	remaining: 3m 1s
+900:	learn: 0.0911330	total: 1m 42s	remaining: 2m 50s
+1000:	learn: 0.0887374	total: 1m 54s	remaining: 2m 39s
+1100:	learn: 0.0866527	total: 2m 5s	remaining: 2m 28s
+1200:	learn: 0.0847799	total: 2m 17s	remaining: 2m 17s
+1300:	learn: 0.0830710	total: 2m 29s	remaining: 2m 6s
+1400:	learn: 0.0815376	total: 2m 41s	remaining: 1m 55s
+1500:	learn: 0.0802880	total: 2m 53s	remaining: 1m 43s
+1600:	learn: 0.0789370	total: 3m 5s	remaining: 1m 32s
+1700:	learn: 0.0776986	total: 3m 17s	remaining: 1m 21s
+1800:	learn: 0.0765712	total: 3m 29s	remaining: 1m 9s
+1900:	learn: 0.0754827	total: 3m 41s	remaining: 58.1s
+2000:	learn: 0.0744341	total: 3m 53s	remaining: 46.5s
+2100:	learn: 0.0734390	total: 4m 5s	remaining: 34.9s
+2200:	learn: 0.0725427	total: 4m 17s	remaining: 23.2s
+2300:	learn: 0.0717424	total: 4m 28s	remaining: 11.6s
+2399:	learn: 0.0709369	total: 4m 39s	remaining: 0us
+[단계 완료] CatBoostr S1 fold2 시드 2024 저장: 학습+예측 4분 41초 (학습 4분 40초), 학습 478,344행, 가중치·모델 설정 확인 통과 | n0 335,733행·몫 0.799→0.833, n1 140,534행·몫 0.200→0.167, n2 2,077행·몫 0.001→0.001
+  학습 시작: CatBoostr S1 fold2 시드 2024 (결정성 확인 2회차) | 03:28:59 | 전원 연결
+0:	learn: 0.2813851	total: 110ms	remaining: 4m 24s
+100:	learn: 0.1476555	total: 11.2s	remaining: 4m 15s
+200:	learn: 0.1401699	total: 22.3s	remaining: 4m 3s
+300:	learn: 0.1290209	total: 33.8s	remaining: 3m 55s
+400:	learn: 0.1148902	total: 45.9s	remaining: 3m 48s
+500:	learn: 0.1071980	total: 57.5s	remaining: 3m 38s
+600:	learn: 0.1019936	total: 1m 9s	remaining: 3m 27s
+700:	learn: 0.0975542	total: 1m 21s	remaining: 3m 17s
+800:	learn: 0.0941218	total: 1m 33s	remaining: 3m 5s
+900:	learn: 0.0911330	total: 1m 45s	remaining: 2m 54s
+1000:	learn: 0.0887374	total: 1m 57s	remaining: 2m 43s
+1100:	learn: 0.0866527	total: 2m 9s	remaining: 2m 32s
+1200:	learn: 0.0847799	total: 2m 21s	remaining: 2m 21s
+1300:	learn: 0.0830710	total: 2m 33s	remaining: 2m 9s
+1400:	learn: 0.0815376	total: 2m 45s	remaining: 1m 58s
+1500:	learn: 0.0802880	total: 2m 57s	remaining: 1m 46s
+1600:	learn: 0.0789370	total: 3m 8s	remaining: 1m 34s
+1700:	learn: 0.0776986	total: 3m 20s	remaining: 1m 22s
+1800:	learn: 0.0765712	total: 3m 32s	remaining: 1m 10s
+1900:	learn: 0.0754827	total: 3m 43s	remaining: 58.7s
+2000:	learn: 0.0744341	total: 3m 55s	remaining: 46.9s
+2100:	learn: 0.0734390	total: 4m 6s	remaining: 35.1s
+2200:	learn: 0.0725427	total: 4m 18s	remaining: 23.3s
+2300:	learn: 0.0717424	total: 4m 29s	remaining: 11.6s
+2399:	learn: 0.0709369	total: 4m 40s	remaining: 0us
+[단계 완료] CatBoostr S1 fold2 시드 2024 (결정성 확인 2회차) 저장: 학습+예측 4분 42초 (학습 4분 41초), 학습 478,344행, 가중치·모델 설정 확인 통과 | n0 335,733행·몫 0.799→0.833, n1 140,534행·몫 0.200→0.167, n2 2,077행·몫 0.001→0.001
+[단계 완료] 결정성 확인: CatBoostr S1 fold2 시드 2024 2회 학습 → 값 해시 fe74e5652ee96a2a… 같음, 파일 SHA256 23E7978AA5ECC11C… 같음
+  학습 시작: CatBoostr S1 fold2 시드 31337 | 03:33:42 | 전원 연결
+0:	learn: 0.2812530	total: 102ms	remaining: 4m 3s
+100:	learn: 0.1466571	total: 11.4s	remaining: 4m 18s
+200:	learn: 0.1395089	total: 22.6s	remaining: 4m 7s
+300:	learn: 0.1286060	total: 34.2s	remaining: 3m 58s
+400:	learn: 0.1159135	total: 46.1s	remaining: 3m 49s
+500:	learn: 0.1084832	total: 57.9s	remaining: 3m 39s
+600:	learn: 0.1025457	total: 1m 9s	remaining: 3m 28s
+700:	learn: 0.0978838	total: 1m 21s	remaining: 3m 18s
+800:	learn: 0.0943872	total: 1m 33s	remaining: 3m 7s
+900:	learn: 0.0918062	total: 1m 45s	remaining: 2m 56s
+1000:	learn: 0.0893843	total: 1m 57s	remaining: 2m 44s
+1100:	learn: 0.0873591	total: 2m 9s	remaining: 2m 32s
+1200:	learn: 0.0854978	total: 2m 21s	remaining: 2m 21s
+1300:	learn: 0.0838255	total: 2m 32s	remaining: 2m 9s
+1400:	learn: 0.0821936	total: 2m 44s	remaining: 1m 57s
+1500:	learn: 0.0806844	total: 2m 56s	remaining: 1m 45s
+1600:	learn: 0.0793584	total: 3m 7s	remaining: 1m 33s
+1700:	learn: 0.0781187	total: 3m 19s	remaining: 1m 22s
+1800:	learn: 0.0770130	total: 3m 31s	remaining: 1m 10s
+1900:	learn: 0.0759887	total: 3m 42s	remaining: 58.5s
+2000:	learn: 0.0750646	total: 3m 54s	remaining: 46.8s
+2100:	learn: 0.0741293	total: 4m 6s	remaining: 35.1s
+2200:	learn: 0.0732984	total: 4m 18s	remaining: 23.3s
+2300:	learn: 0.0724624	total: 4m 30s	remaining: 11.6s
+2399:	learn: 0.0716808	total: 4m 41s	remaining: 0us
+[단계 완료] CatBoostr S1 fold2 시드 31337 저장: 학습+예측 4분 43초 (학습 4분 42초), 학습 478,344행, 가중치·모델 설정 확인 통과 | n0 335,733행·몫 0.799→0.833, n1 140,534행·몫 0.200→0.167, n2 2,077행·몫 0.001→0.001
+  학습 시작: CatBoostr S1 fold2 시드 1234 | 03:38:26 | 전원 연결
+0:	learn: 0.2816265	total: 124ms	remaining: 4m 57s
+100:	learn: 0.1467766	total: 11.8s	remaining: 4m 27s
+200:	learn: 0.1404565	total: 23.1s	remaining: 4m 13s
+300:	learn: 0.1287486	total: 35.1s	remaining: 4m 4s
+400:	learn: 0.1155058	total: 47.1s	remaining: 3m 54s
+500:	learn: 0.1083123	total: 58.8s	remaining: 3m 42s
+600:	learn: 0.1022744	total: 1m 10s	remaining: 3m 31s
+700:	learn: 0.0981471	total: 1m 22s	remaining: 3m 19s
+800:	learn: 0.0943712	total: 1m 33s	remaining: 3m 7s
+900:	learn: 0.0916833	total: 1m 45s	remaining: 2m 55s
+1000:	learn: 0.0891505	total: 1m 57s	remaining: 2m 44s
+1100:	learn: 0.0870571	total: 2m 9s	remaining: 2m 32s
+1200:	learn: 0.0848415	total: 2m 21s	remaining: 2m 21s
+1300:	learn: 0.0829582	total: 2m 33s	remaining: 2m 10s
+1400:	learn: 0.0813355	total: 2m 45s	remaining: 1m 58s
+1500:	learn: 0.0799098	total: 2m 57s	remaining: 1m 46s
+1600:	learn: 0.0786109	total: 3m 9s	remaining: 1m 34s
+1700:	learn: 0.0774961	total: 3m 21s	remaining: 1m 22s
+1800:	learn: 0.0763676	total: 3m 33s	remaining: 1m 10s
+1900:	learn: 0.0754578	total: 3m 44s	remaining: 59s
+2000:	learn: 0.0745010	total: 3m 56s	remaining: 47.1s
+2100:	learn: 0.0735765	total: 4m 8s	remaining: 35.3s
+2200:	learn: 0.0727278	total: 4m 19s	remaining: 23.5s
+2300:	learn: 0.0719316	total: 4m 31s	remaining: 11.7s
+2399:	learn: 0.0711530	total: 4m 43s	remaining: 0us
+[단계 완료] CatBoostr S1 fold2 시드 1234 저장: 학습+예측 4분 45초 (학습 4분 44초), 학습 478,344행, 가중치·모델 설정 확인 통과 | n0 335,733행·몫 0.799→0.833, n1 140,534행·몫 0.200→0.167, n2 2,077행·몫 0.001→0.001
+[단계 완료] CatBoostr S1 fold2 세트 파일 저장: 시드 [2024, 31337, 1234]
+[단계 완료] 블록 확인 (S2 fold2): 경계 ['2022-04-22', '2022-10-07', '2023-03-02'], 학습 행 [119750, 120265, 118998, 119331] (평균 ±10% 이내, 날짜 연속)
+[단계 완료] 실측 확인: 13열, 최대 ts A 2023-06-01 00:00:00+09:00·B 2023-06-01 00:00:00+09:00 (< 2023-06-01 01:00:00+09:00), 중복 키 A 2·B 0 → 평균, 범위 밖 → NaN wa_wind_speed 14, wb_cloud 433, wb_uv_idx 380, wb_wind_speed 206, 2021-11 B 52,560행 NaN | 교사 프레임 실측 결측% wa_cloud 0.0, wa_temp 0.0, wa_humidity 0.0, wa_rain 0.0, wa_wind_speed 0.0, wb_cloud 1.94, wb_temp 1.94, wb_rel_hum 1.94, wb_uv_idx 1.94, wb_vis 1.94, wb_wind_speed 1.94, wb_dew_point 1.94, wb_precip_1h 1.94
+[단계 완료] 교사 누출 검사: 플래그 있으면 통과(실측 13열 제외, 163열은 평소대로), 플래그만 빼면 실패
+  교사 OOF S2 fold2: 저장본 사용 (설정 같음)
+[단계 완료] 학생r 정답 교체: S2 fold2 학습 478,344행의 y ← 저장된 교사 OOF ŷ_T (교사 시드 11, 다시 학습하지 않음)
+  학습 시작: 학생r S2 fold2 시드 11 | 03:43:14 | 전원 연결
+[단계 완료] 학생r S2 fold2 시드 11 저장: 학습+예측 4분 40초 (학습 4분 23초), 학습 478,344행, 가중치·모델 설정 확인 통과 | n0 335,733행·몫 0.799→0.833, n1 140,534행·몫 0.200→0.167, n2 2,077행·몫 0.001→0.001
+  학습 시작: 학생r S2 fold2 시드 99 | 03:47:55 | 전원 연결
+[단계 완료] 학생r S2 fold2 시드 99 저장: 학습+예측 4분 35초 (학습 4분 19초), 학습 478,344행, 가중치·모델 설정 확인 통과 | n0 335,733행·몫 0.799→0.833, n1 140,534행·몫 0.200→0.167, n2 2,077행·몫 0.001→0.001
+  학습 시작: 학생r S2 fold2 시드 777 | 03:52:31 | 전원 연결
+[단계 완료] 학생r S2 fold2 시드 777 저장: 학습+예측 4분 43초 (학습 4분 26초), 학습 478,344행, 가중치·모델 설정 확인 통과 | n0 335,733행·몫 0.799→0.833, n1 140,534행·몫 0.200→0.167, n2 2,077행·몫 0.001→0.001
+[단계 완료] 학생r S2 fold2 세트 파일 저장: 시드 [11, 99, 777]
+  학습 시작: CatBoostr S2 fold2 시드 11 | 03:57:15 | 전원 연결
+0:	learn: 0.2830048	total: 114ms	remaining: 4m 34s
+100:	learn: 0.1477941	total: 11.2s	remaining: 4m 14s
+200:	learn: 0.1402922	total: 22.3s	remaining: 4m 3s
+300:	learn: 0.1288407	total: 33.7s	remaining: 3m 55s
+400:	learn: 0.1153799	total: 45.4s	remaining: 3m 46s
+500:	learn: 0.1080783	total: 57s	remaining: 3m 35s
+600:	learn: 0.1029496	total: 1m 8s	remaining: 3m 24s
+700:	learn: 0.0984702	total: 1m 20s	remaining: 3m 14s
+800:	learn: 0.0950887	total: 1m 31s	remaining: 3m 3s
+900:	learn: 0.0920012	total: 1m 43s	remaining: 2m 52s
+1000:	learn: 0.0892664	total: 1m 55s	remaining: 2m 41s
+1100:	learn: 0.0868275	total: 2m 7s	remaining: 2m 30s
+1200:	learn: 0.0847680	total: 2m 19s	remaining: 2m 19s
+1300:	learn: 0.0829946	total: 2m 31s	remaining: 2m 8s
+1400:	learn: 0.0814589	total: 2m 43s	remaining: 1m 56s
+1500:	learn: 0.0799761	total: 2m 55s	remaining: 1m 45s
+1600:	learn: 0.0786792	total: 3m 8s	remaining: 1m 33s
+1700:	learn: 0.0774522	total: 3m 20s	remaining: 1m 22s
+1800:	learn: 0.0763264	total: 3m 32s	remaining: 1m 10s
+1900:	learn: 0.0753669	total: 3m 45s	remaining: 59.1s
+2000:	learn: 0.0745020	total: 3m 57s	remaining: 47.4s
+2100:	learn: 0.0735554	total: 4m 9s	remaining: 35.6s
+2200:	learn: 0.0726945	total: 4m 22s	remaining: 23.7s
+2300:	learn: 0.0718377	total: 4m 34s	remaining: 11.8s
+2399:	learn: 0.0709537	total: 4m 46s	remaining: 0us
+[단계 완료] CatBoostr S2 fold2 시드 11 저장: 학습+예측 4분 47초 (학습 4분 46초), 학습 478,344행, 가중치·모델 설정 확인 통과 | n0 335,733행·몫 0.799→0.833, n1 140,534행·몫 0.200→0.167, n2 2,077행·몫 0.001→0.001
+  학습 시작: CatBoostr S2 fold2 시드 99 | 04:02:04 | 전원 연결
+0:	learn: 0.2835780	total: 96.8ms	remaining: 3m 52s
+100:	learn: 0.1478367	total: 11.6s	remaining: 4m 23s
+200:	learn: 0.1400852	total: 23s	remaining: 4m 11s
+300:	learn: 0.1292663	total: 34.5s	remaining: 4m
+400:	learn: 0.1161810	total: 46.4s	remaining: 3m 51s
+500:	learn: 0.1082425	total: 58.1s	remaining: 3m 40s
+600:	learn: 0.1026578	total: 1m 9s	remaining: 3m 29s
+700:	learn: 0.0985187	total: 1m 21s	remaining: 3m 17s
+800:	learn: 0.0947134	total: 1m 33s	remaining: 3m 6s
+900:	learn: 0.0916593	total: 1m 45s	remaining: 2m 55s
+1000:	learn: 0.0891635	total: 1m 57s	remaining: 2m 43s
+1100:	learn: 0.0868946	total: 2m 9s	remaining: 2m 32s
+1200:	learn: 0.0849490	total: 2m 21s	remaining: 2m 20s
+1300:	learn: 0.0832346	total: 2m 33s	remaining: 2m 9s
+1400:	learn: 0.0815578	total: 2m 45s	remaining: 1m 58s
+1500:	learn: 0.0801677	total: 2m 57s	remaining: 1m 46s
+1600:	learn: 0.0789121	total: 3m 10s	remaining: 1m 34s
+1700:	learn: 0.0776729	total: 3m 22s	remaining: 1m 23s
+1800:	learn: 0.0766129	total: 3m 34s	remaining: 1m 11s
+1900:	learn: 0.0754943	total: 3m 46s	remaining: 59.4s
+2000:	learn: 0.0745663	total: 3m 58s	remaining: 47.5s
+2100:	learn: 0.0735897	total: 4m 9s	remaining: 35.6s
+2200:	learn: 0.0727302	total: 4m 21s	remaining: 23.6s
+2300:	learn: 0.0718828	total: 4m 33s	remaining: 11.8s
+2399:	learn: 0.0711207	total: 4m 45s	remaining: 0us
+[단계 완료] CatBoostr S2 fold2 시드 99 저장: 학습+예측 4분 46초 (학습 4분 45초), 학습 478,344행, 가중치·모델 설정 확인 통과 | n0 335,733행·몫 0.799→0.833, n1 140,534행·몫 0.200→0.167, n2 2,077행·몫 0.001→0.001
+  학습 시작: CatBoostr S2 fold2 시드 777 | 04:06:51 | 전원 연결
+0:	learn: 0.2831749	total: 103ms	remaining: 4m 6s
+100:	learn: 0.1469479	total: 11.6s	remaining: 4m 24s
+200:	learn: 0.1405168	total: 23.2s	remaining: 4m 13s
+300:	learn: 0.1293624	total: 35.1s	remaining: 4m 4s
+400:	learn: 0.1156287	total: 47.5s	remaining: 3m 56s
+500:	learn: 0.1083392	total: 59.5s	remaining: 3m 45s
+600:	learn: 0.1027341	total: 1m 11s	remaining: 3m 34s
+700:	learn: 0.0983809	total: 1m 23s	remaining: 3m 23s
+800:	learn: 0.0945214	total: 1m 35s	remaining: 3m 11s
+900:	learn: 0.0917886	total: 1m 47s	remaining: 2m 59s
+1000:	learn: 0.0891779	total: 1m 59s	remaining: 2m 47s
+1100:	learn: 0.0870502	total: 2m 11s	remaining: 2m 34s
+1200:	learn: 0.0849930	total: 2m 22s	remaining: 2m 22s
+1300:	learn: 0.0832135	total: 2m 34s	remaining: 2m 10s
+1400:	learn: 0.0816400	total: 2m 46s	remaining: 1m 58s
+1500:	learn: 0.0801229	total: 2m 58s	remaining: 1m 46s
+1600:	learn: 0.0787843	total: 3m 10s	remaining: 1m 34s
+1700:	learn: 0.0775734	total: 3m 21s	remaining: 1m 22s
+1800:	learn: 0.0763523	total: 3m 33s	remaining: 1m 11s
+1900:	learn: 0.0753279	total: 3m 46s	remaining: 59.3s
+2000:	learn: 0.0743711	total: 3m 58s	remaining: 47.5s
+2100:	learn: 0.0735216	total: 4m 10s	remaining: 35.6s
+2200:	learn: 0.0726848	total: 4m 22s	remaining: 23.7s
+2300:	learn: 0.0718863	total: 4m 34s	remaining: 11.8s
+2399:	learn: 0.0711101	total: 4m 46s	remaining: 0us
+[단계 완료] CatBoostr S2 fold2 시드 777 저장: 학습+예측 4분 48초 (학습 4분 47초), 학습 478,344행, 가중치·모델 설정 확인 통과 | n0 335,733행·몫 0.799→0.833, n1 140,534행·몫 0.200→0.167, n2 2,077행·몫 0.001→0.001
+[단계 완료] CatBoostr S2 fold2 세트 파일 저장: 시드 [11, 99, 777]
+[단계 완료] 블록 확인 (S1 fold3): 경계 ['2022-11-22', '2023-07-17', '2024-01-28'], 학습 행 [276117, 276369, 276610, 274951] (평균 ±10% 이내, 날짜 연속)
+[단계 완료] 실측 확인: 13열, 최대 ts A 2024-06-01 00:00:00+09:00·B 2024-06-01 00:00:00+09:00 (< 2024-06-01 01:00:00+09:00), 중복 키 A 4·B 0 → 평균, 범위 밖 → NaN wa_wind_speed 14, wb_cloud 433, wb_uv_idx 380, wb_wind_speed 206, 2021-11 B 52,560행 NaN | 교사 프레임 실측 결측% wa_cloud 0.0, wa_temp 0.0, wa_humidity 0.0, wa_rain 0.0, wa_wind_speed 0.0, wb_cloud 0.84, wb_temp 0.84, wb_rel_hum 0.84, wb_uv_idx 0.84, wb_vis 0.84, wb_wind_speed 0.84, wb_dew_point 0.84, wb_precip_1h 0.84
+[단계 완료] 교사 누출 검사: 플래그 있으면 통과(실측 13열 제외, 163열은 평소대로), 플래그만 빼면 실패
+  교사 OOF S1 fold3: 저장본 사용 (설정 같음)
+[단계 완료] 학생r 정답 교체: S1 fold3 학습 1,104,047행의 y ← 저장된 교사 OOF ŷ_T (교사 시드 2024, 다시 학습하지 않음)
+  학습 시작: 학생r S1 fold3 시드 2024 | 04:11:44 | 전원 연결
+[단계 완료] 학생r S1 fold3 시드 2024 저장: 학습+예측 8분 40초 (학습 8분 09초), 학습 1,104,047행, 가중치·모델 설정 확인 통과 | n0 625,703행·몫 0.630→0.689, n1 335,088행·몫 0.295→0.259, n2 141,079행·몫 0.074→0.052, n3 2,177행·몫 0.000→0.000
+  학습 시작: 학생r S1 fold3 시드 31337 | 04:20:25 | 전원 연결
+[단계 완료] 학생r S1 fold3 시드 31337 저장: 학습+예측 8분 39초 (학습 8분 08초), 학습 1,104,047행, 가중치·모델 설정 확인 통과 | n0 625,703행·몫 0.630→0.689, n1 335,088행·몫 0.295→0.259, n2 141,079행·몫 0.074→0.052, n3 2,177행·몫 0.000→0.000
+  학습 시작: 학생r S1 fold3 시드 1234 | 04:29:05 | 전원 연결
+[단계 완료] 학생r S1 fold3 시드 1234 저장: 학습+예측 8분 40초 (학습 8분 09초), 학습 1,104,047행, 가중치·모델 설정 확인 통과 | n0 625,703행·몫 0.630→0.689, n1 335,088행·몫 0.295→0.259, n2 141,079행·몫 0.074→0.052, n3 2,177행·몫 0.000→0.000
+[단계 완료] 학생r S1 fold3 세트 파일 저장: 시드 [2024, 31337, 1234]
+  학습 시작: CatBoostr S1 fold3 시드 2024 | 04:37:47 | 전원 연결
+0:	learn: 0.2780719	total: 185ms	remaining: 7m 23s
+100:	learn: 0.1434686	total: 22.7s	remaining: 8m 35s
+200:	learn: 0.1385027	total: 44.6s	remaining: 8m 8s
+300:	learn: 0.1321342	total: 1m 7s	remaining: 7m 47s
+400:	learn: 0.1204430	total: 1m 30s	remaining: 7m 31s
+500:	learn: 0.1136796	total: 1m 54s	remaining: 7m 12s
+600:	learn: 0.1088067	total: 2m 18s	remaining: 6m 53s
+700:	learn: 0.1054005	total: 2m 41s	remaining: 6m 32s
+800:	learn: 0.1019937	total: 3m 5s	remaining: 6m 11s
+900:	learn: 0.0994772	total: 3m 29s	remaining: 5m 49s
+1000:	learn: 0.0974272	total: 3m 53s	remaining: 5m 25s
+1100:	learn: 0.0955436	total: 4m 15s	remaining: 5m 1s
+1200:	learn: 0.0938133	total: 4m 38s	remaining: 4m 38s
+1300:	learn: 0.0924803	total: 5m	remaining: 4m 14s
+1400:	learn: 0.0911758	total: 5m 23s	remaining: 3m 50s
+1500:	learn: 0.0900186	total: 5m 46s	remaining: 3m 27s
+1600:	learn: 0.0889277	total: 6m 9s	remaining: 3m 4s
+1700:	learn: 0.0880118	total: 6m 32s	remaining: 2m 41s
+1800:	learn: 0.0870703	total: 6m 55s	remaining: 2m 18s
+1900:	learn: 0.0862766	total: 7m 18s	remaining: 1m 55s
+2000:	learn: 0.0855485	total: 7m 41s	remaining: 1m 31s
+2100:	learn: 0.0849146	total: 8m 3s	remaining: 1m 8s
+2200:	learn: 0.0843389	total: 8m 24s	remaining: 45.6s
+2300:	learn: 0.0837702	total: 8m 46s	remaining: 22.7s
+2399:	learn: 0.0832196	total: 9m 8s	remaining: 0us
+[단계 완료] CatBoostr S1 fold3 시드 2024 저장: 학습+예측 9분 11초 (학습 9분 10초), 학습 1,104,047행, 가중치·모델 설정 확인 통과 | n0 625,703행·몫 0.630→0.689, n1 335,088행·몫 0.295→0.259, n2 141,079행·몫 0.074→0.052, n3 2,177행·몫 0.000→0.000
+  학습 시작: CatBoostr S1 fold3 시드 31337 | 04:47:00 | 전원 연결
+0:	learn: 0.2761378	total: 213ms	remaining: 8m 32s
+100:	learn: 0.1423915	total: 23s	remaining: 8m 44s
+200:	learn: 0.1374932	total: 46s	remaining: 8m 23s
+300:	learn: 0.1312136	total: 1m 9s	remaining: 8m 3s
+400:	learn: 0.1202107	total: 1m 33s	remaining: 7m 45s
+500:	learn: 0.1137975	total: 1m 56s	remaining: 7m 23s
+600:	learn: 0.1089298	total: 2m 19s	remaining: 6m 58s
+700:	learn: 0.1051744	total: 2m 43s	remaining: 6m 35s
+800:	learn: 0.1023759	total: 3m 6s	remaining: 6m 12s
+900:	learn: 0.1001997	total: 3m 29s	remaining: 5m 48s
+1000:	learn: 0.0980365	total: 3m 53s	remaining: 5m 25s
+1100:	learn: 0.0962081	total: 4m 16s	remaining: 5m 2s
+1200:	learn: 0.0947631	total: 4m 39s	remaining: 4m 38s
+1300:	learn: 0.0933726	total: 5m 1s	remaining: 4m 14s
+1400:	learn: 0.0921529	total: 5m 23s	remaining: 3m 50s
+1500:	learn: 0.0908695	total: 5m 46s	remaining: 3m 27s
+1600:	learn: 0.0897742	total: 6m 9s	remaining: 3m 4s
+1700:	learn: 0.0888499	total: 6m 32s	remaining: 2m 41s
+1800:	learn: 0.0879742	total: 6m 55s	remaining: 2m 18s
+1900:	learn: 0.0872823	total: 7m 17s	remaining: 1m 54s
+2000:	learn: 0.0864966	total: 7m 39s	remaining: 1m 31s
+2100:	learn: 0.0858791	total: 8m 1s	remaining: 1m 8s
+2200:	learn: 0.0852775	total: 8m 24s	remaining: 45.6s
+2300:	learn: 0.0846530	total: 8m 46s	remaining: 22.7s
+2399:	learn: 0.0841890	total: 9m 8s	remaining: 0us
+[단계 완료] CatBoostr S1 fold3 시드 31337 저장: 학습+예측 9분 11초 (학습 9분 10초), 학습 1,104,047행, 가중치·모델 설정 확인 통과 | n0 625,703행·몫 0.630→0.689, n1 335,088행·몫 0.295→0.259, n2 141,079행·몫 0.074→0.052, n3 2,177행·몫 0.000→0.000
+  학습 시작: CatBoostr S1 fold3 시드 1234 | 04:56:12 | 전원 연결
+0:	learn: 0.2775859	total: 199ms	remaining: 7m 56s
+100:	learn: 0.1433883	total: 22.6s	remaining: 8m 33s
+200:	learn: 0.1382323	total: 44.8s	remaining: 8m 9s
+300:	learn: 0.1312941	total: 1m 7s	remaining: 7m 50s
+400:	learn: 0.1201078	total: 1m 31s	remaining: 7m 34s
+500:	learn: 0.1134993	total: 1m 54s	remaining: 7m 14s
+600:	learn: 0.1088618	total: 2m 17s	remaining: 6m 53s
+700:	learn: 0.1055126	total: 2m 40s	remaining: 6m 29s
+800:	learn: 0.1027979	total: 3m 3s	remaining: 6m 5s
+900:	learn: 0.1000501	total: 3m 26s	remaining: 5m 42s
+1000:	learn: 0.0977666	total: 3m 49s	remaining: 5m 20s
+1100:	learn: 0.0958261	total: 4m 12s	remaining: 4m 57s
+1200:	learn: 0.0942529	total: 4m 35s	remaining: 4m 34s
+1300:	learn: 0.0929045	total: 4m 57s	remaining: 4m 11s
+1400:	learn: 0.0915778	total: 5m 20s	remaining: 3m 48s
+1500:	learn: 0.0904037	total: 5m 43s	remaining: 3m 25s
+1600:	learn: 0.0892998	total: 6m 5s	remaining: 3m 2s
+1700:	learn: 0.0884500	total: 6m 27s	remaining: 2m 39s
+1800:	learn: 0.0876640	total: 6m 49s	remaining: 2m 16s
+1900:	learn: 0.0869291	total: 7m 11s	remaining: 1m 53s
+2000:	learn: 0.0862745	total: 7m 34s	remaining: 1m 30s
+2100:	learn: 0.0856549	total: 7m 56s	remaining: 1m 7s
+2200:	learn: 0.0850502	total: 8m 19s	remaining: 45.1s
+2300:	learn: 0.0844634	total: 8m 41s	remaining: 22.4s
+2399:	learn: 0.0839379	total: 9m 3s	remaining: 0us
+[단계 완료] CatBoostr S1 fold3 시드 1234 저장: 학습+예측 9분 06초 (학습 9분 04초), 학습 1,104,047행, 가중치·모델 설정 확인 통과 | n0 625,703행·몫 0.630→0.689, n1 335,088행·몫 0.295→0.259, n2 141,079행·몫 0.074→0.052, n3 2,177행·몫 0.000→0.000
+[단계 완료] CatBoostr S1 fold3 세트 파일 저장: 시드 [2024, 31337, 1234]
+[단계 완료] 블록 확인 (S2 fold3): 경계 ['2022-11-22', '2023-07-17', '2024-01-28'], 학습 행 [276117, 276369, 276610, 274951] (평균 ±10% 이내, 날짜 연속)
+[단계 완료] 실측 확인: 13열, 최대 ts A 2024-06-01 00:00:00+09:00·B 2024-06-01 00:00:00+09:00 (< 2024-06-01 01:00:00+09:00), 중복 키 A 4·B 0 → 평균, 범위 밖 → NaN wa_wind_speed 14, wb_cloud 433, wb_uv_idx 380, wb_wind_speed 206, 2021-11 B 52,560행 NaN | 교사 프레임 실측 결측% wa_cloud 0.0, wa_temp 0.0, wa_humidity 0.0, wa_rain 0.0, wa_wind_speed 0.0, wb_cloud 0.84, wb_temp 0.84, wb_rel_hum 0.84, wb_uv_idx 0.84, wb_vis 0.84, wb_wind_speed 0.84, wb_dew_point 0.84, wb_precip_1h 0.84
+[단계 완료] 교사 누출 검사: 플래그 있으면 통과(실측 13열 제외, 163열은 평소대로), 플래그만 빼면 실패
+  교사 OOF S2 fold3: 저장본 사용 (설정 같음)
+[단계 완료] 학생r 정답 교체: S2 fold3 학습 1,104,047행의 y ← 저장된 교사 OOF ŷ_T (교사 시드 11, 다시 학습하지 않음)
+  학습 시작: 학생r S2 fold3 시드 11 | 05:05:24 | 전원 연결
+[단계 완료] 학생r S2 fold3 시드 11 저장: 학습+예측 8분 48초 (학습 8분 19초), 학습 1,104,047행, 가중치·모델 설정 확인 통과 | n0 625,703행·몫 0.630→0.689, n1 335,088행·몫 0.295→0.259, n2 141,079행·몫 0.074→0.052, n3 2,177행·몫 0.000→0.000
+  학습 시작: 학생r S2 fold3 시드 99 | 05:14:13 | 전원 연결
+[단계 완료] 학생r S2 fold3 시드 99 저장: 학습+예측 8분 44초 (학습 8분 12초), 학습 1,104,047행, 가중치·모델 설정 확인 통과 | n0 625,703행·몫 0.630→0.689, n1 335,088행·몫 0.295→0.259, n2 141,079행·몫 0.074→0.052, n3 2,177행·몫 0.000→0.000
+  학습 시작: 학생r S2 fold3 시드 777 | 05:22:58 | 전원 연결
+[단계 완료] 학생r S2 fold3 시드 777 저장: 학습+예측 8분 42초 (학습 8분 12초), 학습 1,104,047행, 가중치·모델 설정 확인 통과 | n0 625,703행·몫 0.630→0.689, n1 335,088행·몫 0.295→0.259, n2 141,079행·몫 0.074→0.052, n3 2,177행·몫 0.000→0.000
+[단계 완료] 학생r S2 fold3 세트 파일 저장: 시드 [11, 99, 777]
+  학습 시작: CatBoostr S2 fold3 시드 11 | 05:31:41 | 전원 연결
+0:	learn: 0.2768744	total: 205ms	remaining: 8m 12s
+100:	learn: 0.1430833	total: 22s	remaining: 8m 21s
+200:	learn: 0.1380445	total: 43.7s	remaining: 7m 57s
+300:	learn: 0.1312510	total: 1m 5s	remaining: 7m 39s
+400:	learn: 0.1198891	total: 1m 29s	remaining: 7m 23s
+500:	learn: 0.1131526	total: 1m 52s	remaining: 7m 5s
+600:	learn: 0.1086404	total: 2m 15s	remaining: 6m 45s
+700:	learn: 0.1050431	total: 2m 38s	remaining: 6m 25s
+800:	learn: 0.1021980	total: 3m 2s	remaining: 6m 4s
+900:	learn: 0.0996963	total: 3m 26s	remaining: 5m 42s
+1000:	learn: 0.0977063	total: 3m 49s	remaining: 5m 20s
+1100:	learn: 0.0957541	total: 4m 13s	remaining: 4m 58s
+1200:	learn: 0.0943768	total: 4m 36s	remaining: 4m 35s
+1300:	learn: 0.0928242	total: 4m 59s	remaining: 4m 12s
+1400:	learn: 0.0915704	total: 5m 21s	remaining: 3m 49s
+1500:	learn: 0.0903322	total: 5m 43s	remaining: 3m 25s
+1600:	learn: 0.0893501	total: 6m 5s	remaining: 3m 2s
+1700:	learn: 0.0883898	total: 6m 27s	remaining: 2m 39s
+1800:	learn: 0.0876282	total: 6m 49s	remaining: 2m 16s
+1900:	learn: 0.0868178	total: 7m 12s	remaining: 1m 53s
+2000:	learn: 0.0862357	total: 7m 34s	remaining: 1m 30s
+2100:	learn: 0.0855273	total: 7m 57s	remaining: 1m 7s
+2200:	learn: 0.0849114	total: 8m 19s	remaining: 45.2s
+2300:	learn: 0.0842272	total: 8m 42s	remaining: 22.5s
+2399:	learn: 0.0836837	total: 9m 3s	remaining: 0us
+[단계 완료] CatBoostr S2 fold3 시드 11 저장: 학습+예측 9분 06초 (학습 9분 04초), 학습 1,104,047행, 가중치·모델 설정 확인 통과 | n0 625,703행·몫 0.630→0.689, n1 335,088행·몫 0.295→0.259, n2 141,079행·몫 0.074→0.052, n3 2,177행·몫 0.000→0.000
+  학습 시작: CatBoostr S2 fold3 시드 99 | 05:40:49 | 전원 연결
+0:	learn: 0.2800499	total: 184ms	remaining: 7m 20s
+100:	learn: 0.1438686	total: 22.5s	remaining: 8m 32s
+200:	learn: 0.1388560	total: 44.9s	remaining: 8m 11s
+300:	learn: 0.1320204	total: 1m 7s	remaining: 7m 52s
+400:	learn: 0.1201761	total: 1m 31s	remaining: 7m 38s
+500:	learn: 0.1133184	total: 1m 56s	remaining: 7m 19s
+600:	learn: 0.1083387	total: 2m 19s	remaining: 6m 58s
+700:	learn: 0.1049620	total: 2m 42s	remaining: 6m 34s
+800:	learn: 0.1019839	total: 3m 6s	remaining: 6m 11s
+900:	learn: 0.0994690	total: 3m 29s	remaining: 5m 48s
+1000:	learn: 0.0972340	total: 3m 52s	remaining: 5m 25s
+1100:	learn: 0.0952636	total: 4m 16s	remaining: 5m 2s
+1200:	learn: 0.0938397	total: 4m 39s	remaining: 4m 38s
+1300:	learn: 0.0924553	total: 5m 2s	remaining: 4m 15s
+1400:	learn: 0.0912610	total: 5m 24s	remaining: 3m 51s
+1500:	learn: 0.0901920	total: 5m 46s	remaining: 3m 27s
+1600:	learn: 0.0892058	total: 6m 9s	remaining: 3m 4s
+1700:	learn: 0.0883666	total: 6m 32s	remaining: 2m 41s
+1800:	learn: 0.0874748	total: 6m 55s	remaining: 2m 18s
+1900:	learn: 0.0866526	total: 7m 18s	remaining: 1m 54s
+2000:	learn: 0.0858993	total: 7m 40s	remaining: 1m 31s
+2100:	learn: 0.0851221	total: 8m 2s	remaining: 1m 8s
+2200:	learn: 0.0844866	total: 8m 24s	remaining: 45.6s
+2300:	learn: 0.0839490	total: 8m 46s	remaining: 22.6s
+2399:	learn: 0.0833799	total: 9m 8s	remaining: 0us
+[단계 완료] CatBoostr S2 fold3 시드 99 저장: 학습+예측 9분 11초 (학습 9분 09초), 학습 1,104,047행, 가중치·모델 설정 확인 통과 | n0 625,703행·몫 0.630→0.689, n1 335,088행·몫 0.295→0.259, n2 141,079행·몫 0.074→0.052, n3 2,177행·몫 0.000→0.000
+  학습 시작: CatBoostr S2 fold3 시드 777 | 05:50:01 | 전원 연결
+0:	learn: 0.2772914	total: 181ms	remaining: 7m 14s
+100:	learn: 0.1426337	total: 23.6s	remaining: 8m 56s
+200:	learn: 0.1380222	total: 46.8s	remaining: 8m 31s
+300:	learn: 0.1311653	total: 1m 9s	remaining: 8m 5s
+400:	learn: 0.1199410	total: 1m 33s	remaining: 7m 43s
+500:	learn: 0.1134747	total: 1m 56s	remaining: 7m 20s
+600:	learn: 0.1084009	total: 2m 19s	remaining: 6m 58s
+700:	learn: 0.1048534	total: 2m 43s	remaining: 6m 35s
+800:	learn: 0.1018545	total: 3m 6s	remaining: 6m 12s
+900:	learn: 0.0993744	total: 3m 30s	remaining: 5m 49s
+1000:	learn: 0.0974592	total: 3m 53s	remaining: 5m 26s
+1100:	learn: 0.0957858	total: 4m 17s	remaining: 5m 3s
+1200:	learn: 0.0942504	total: 4m 40s	remaining: 4m 39s
+1300:	learn: 0.0927956	total: 5m 2s	remaining: 4m 15s
+1400:	learn: 0.0915428	total: 5m 24s	remaining: 3m 51s
+1500:	learn: 0.0903724	total: 5m 47s	remaining: 3m 28s
+1600:	learn: 0.0892306	total: 6m 10s	remaining: 3m 4s
+1700:	learn: 0.0882780	total: 6m 33s	remaining: 2m 41s
+1800:	learn: 0.0873411	total: 6m 56s	remaining: 2m 18s
+1900:	learn: 0.0865878	total: 7m 19s	remaining: 1m 55s
+2000:	learn: 0.0858894	total: 7m 42s	remaining: 1m 32s
+2100:	learn: 0.0851064	total: 8m 4s	remaining: 1m 9s
+2200:	learn: 0.0845440	total: 8m 27s	remaining: 45.8s
+2300:	learn: 0.0840220	total: 8m 48s	remaining: 22.8s
+2399:	learn: 0.0834959	total: 9m 10s	remaining: 0us
+[단계 완료] CatBoostr S2 fold3 시드 777 저장: 학습+예측 9분 13초 (학습 9분 11초), 학습 1,104,047행, 가중치·모델 설정 확인 통과 | n0 625,703행·몫 0.630→0.689, n1 335,088행·몫 0.295→0.259, n2 141,079행·몫 0.074→0.052, n3 2,177행·몫 0.000→0.000
+[단계 완료] CatBoostr S2 fold3 세트 파일 저장: 시드 [11, 99, 777]
+[단계 완료] 4칸 학습 (학생r 12회, CatBoostr 12회, 결정성 확인 2회)
+===== [P17] 판정 v2 2026-11-09 05:59:24 =====
+후보: 0.5 × 학생r E4csF1G2dsr(1800라운드) + 0.5 × CatBoostr E4csF1G2cbr(2400회), 둘 다 가중치 × 0.8^n, 그 뒤 DG | 기준 P13+DG W = 로그 cv3p13 (1원 이내)
+s·t̄: fold2 -0.554%/년, 2.718년 (47곳), fold3 -1.019%/년, 3.619년 (106곳)
+
+=== 세트·fold별 W와 ΔW (후보 − 기준) ===
+세트  fold 기준 P13+DG W (원) P17+DG W (원)   ΔW (원) ΔW ÷ 기준 %
+S1 fold2      92,635,637   92,394,509 -241,129    -0.260
+S2 fold2      92,157,392   91,810,888 -346,504    -0.376
+S1 fold3     164,752,528  165,269,860 +517,332    +0.314
+S2 fold3     165,790,458  166,097,947 +307,489    +0.185
+  S1: -0.241 / +0.517 | 2 fold 평균 +0.138 백만 원
+  S2: -0.347 / +0.307 | 2 fold 평균 -0.020 백만 원
+  두 세트 평균: -0.294 / +0.412 | A +0.059 백만 원
+
+=== 판정 v2 (fold2·3, 시드 세트 S1·S2, 기준 P13+DG) ===
+A = +0.059 백만 원
+R = -0.034% (fold별 r: fold2 -0.318%, fold3 +0.250%)
+R_S1 = +0.027%, R_S2 = -0.095%
+R 80번째 백분위 = +0.098%, R 95번째 백분위 = +0.238%
+fold 가드 하한 (두 세트 평균 ΔW 부트스트랩 5번째 백분위, 백만 원): fold2 -0.629, fold3 -0.136 → 위반 없음
+[J1 채택] A ≤ −2M: False | R 95번째 < 0: False | R_S1·R_S2 < 0: False | 가드 위반 없음: True
+[J2 리더보드 후보] R 80번째 < 0: False | R_S1·R_S2 < 0: False | 가드 위반 없음: True
+[J3/J4] |A| < 2M: True
+판정 v2: 차이 없음(유지) → 최종 (CAP 적용): 차이 없음(유지). 운영 모델은 바꾸지 않음 ([P17-LB]를 따름)
+[P17-SUB]·[SUB-1106] (A는 로컬 기준 P13+DG) 판정 시점 남은 제출 9회 → A 기준 ≤ -0.3M | 가드 위반 없음 True, 기각 아님 True, A +0.059M → 생성 조건 불충족 → 제출 파일을 만들지 않음
+
+=== (참고) fold3 대상일 2025-01-01~2025-05-31 ΔW (151일) ===
+S1 -0.191, S2 -0.235, 두 세트 평균 -0.213 백만 원
+
+=== (참고) 시간대별 ΔW (백만 원) ===
+시간대(ts 시) fold2 S1 fold2 S2 fold3 S1 fold3 S2  4개 평균
+  밤(20~6)   +0.000   -0.000   -0.000   +0.000 +0.000
+ 아침(7~10)   +0.009   +0.032   +0.075   +0.022 +0.034
+한낮(11~15)   -0.246   -0.372   +0.373   +0.281 +0.009
+오후(16~19)   -0.004   -0.006   +0.070   +0.004 +0.016
+
+=== (참고) 단독 + DG의 P13 쪽 단독 대비 ΔW, 한낮 오차 상관, 분산 효과 (4칸) ===
+세트  fold 학생r − 학생m (M) CatBoostr − CatBoostm (M) 한낮 상관 학생r·CatBoostr 한낮 상관 학생m·CatBoostm(P13) 한낮 상관 학생r·학생m 한낮 상관 CatBoostr·CatBoostm 분산 효과 (M)
+S1 fold2        +0.065                    -0.388              0.9309                   0.9338        0.9974                    0.9930    +2.362
+S2 fold2        -0.331                    -0.372              0.9185                   0.9192        0.9977                    0.9923    +2.533
+S1 fold3        +0.229                    +0.380              0.9440                   0.9428        0.9974                    0.9931    +3.759
+S2 fold3        +0.505                    +0.616              0.9437                   0.9420        0.9974                    0.9917    +3.969
+단독+DG ΔW 4칸 평균: 학생r − 학생m +0.117M, CatBoostr − CatBoostm +0.059M
+한낮 오차 상관 평균: 학생r·CatBoostr 0.934, 학생m·CatBoostm(P13) 0.934, 학생r·학생m 0.997, CatBoostr·CatBoostm 0.993
+분산 효과 0.5 × (W_Sr + W_Cr) − W_P17 평균 +3.156M (P13 +3.127M)
+
+=== (참고) 연도 계수 표 (학생r S1 첫 시드, 학습 행) ===
+ fold      d_end  n   rows  coef  ratio  w_share  wr_share
+fold2 2023-05-31  0 335733 1.000  1.000 0.799454  0.832969
+fold2 2023-05-31  1 140534 0.800  0.800 0.199761  0.166508
+fold2 2023-05-31  2   2077 0.640  0.640 0.000785  0.000523
+fold3 2024-05-31  0 625703 1.000  1.000 0.629858  0.689132
+fold3 2024-05-31  1 335088 0.800  0.800 0.295489  0.258638
+fold3 2024-05-31  2 141079 0.640  0.640 0.074339  0.052054
+fold3 2024-05-31  3   2177 0.512  0.512 0.000314  0.000176
+n별 Σ w_r ÷ Σ w와 0.8^n의 최대 상대 오차(전체 26회): 2.2e-16
+
+=== (참고) 학습 시간 ===
+        finished_at     model set  fold  seed   rep  train_rows  fit_sec  t_sec power_start power_end
+2026-11-09 00:45:58       학생r  S1 fold2  2024 False      478344    249.6  265.3       전원 연결     전원 연결
+2026-11-09 00:50:27       학생r  S1 fold2  2024  True      478344    252.0  268.6       전원 연결     전원 연결
+2026-11-09 00:54:57       학생r  S1 fold2 31337 False      478344    253.7  269.5       전원 연결     전원 연결
+2026-11-09 03:24:16       학생r  S1 fold2  1234 False      478344    256.3  273.1       전원 연결     전원 연결
+2026-11-09 03:28:58 CatBoostr  S1 fold2  2024 False      478344    280.7  281.6       전원 연결     전원 연결
+2026-11-09 03:33:41 CatBoostr  S1 fold2  2024  True      478344    281.7  282.6       전원 연결     전원 연결
+2026-11-09 03:38:26 CatBoostr  S1 fold2 31337 False      478344    282.8  283.7       전원 연결     전원 연결
+2026-11-09 03:43:11 CatBoostr  S1 fold2  1234 False      478344    284.4  285.3       전원 연결     전원 연결
+2026-11-09 03:47:55       학생r  S2 fold2    11 False      478344    263.7  280.4       전원 연결     전원 연결
+2026-11-09 03:52:31       학생r  S2 fold2    99 False      478344    259.3  275.7       전원 연결     전원 연결
+2026-11-09 03:57:15       학생r  S2 fold2   777 False      478344    266.4  283.3       전원 연결     전원 연결
+2026-11-09 04:02:03 CatBoostr  S2 fold2    11 False      478344    286.9  287.8       전원 연결     전원 연결
+2026-11-09 04:06:51 CatBoostr  S2 fold2    99 False      478344    285.9  286.8       전원 연결     전원 연결
+2026-11-09 04:11:39 CatBoostr  S2 fold2   777 False      478344    287.5  288.4       전원 연결     전원 연결
+2026-11-09 04:20:25       학생r  S1 fold3  2024 False     1104047    489.5  520.4       전원 연결     전원 연결
+2026-11-09 04:29:05       학생r  S1 fold3 31337 False     1104047    488.4  519.6       전원 연결     전원 연결
+2026-11-09 04:37:46       학생r  S1 fold3  1234 False     1104047    489.5  520.2       전원 연결     전원 연결
+2026-11-09 04:46:59 CatBoostr  S1 fold3  2024 False     1104047    550.3  552.0       전원 연결     전원 연결
+2026-11-09 04:56:12 CatBoostr  S1 fold3 31337 False     1104047    550.1  551.8       전원 연결     전원 연결
+2026-11-09 05:05:19 CatBoostr  S1 fold3  1234 False     1104047    544.7  546.3       전원 연결     전원 연결
+2026-11-09 05:14:12       학생r  S2 fold3    11 False     1104047    499.2  528.6       전원 연결     전원 연결
+2026-11-09 05:22:57       학생r  S2 fold3    99 False     1104047    492.9  524.3       전원 연결     전원 연결
+2026-11-09 05:31:40       학생r  S2 fold3   777 False     1104047    492.4  522.1       전원 연결     전원 연결
+2026-11-09 05:40:48 CatBoostr  S2 fold3    11 False     1104047    544.8  546.5       전원 연결     전원 연결
+2026-11-09 05:50:01 CatBoostr  S2 fold3    99 False     1104047    549.9  551.6       전원 연결     전원 연결
+2026-11-09 05:59:15 CatBoostr  S2 fold3   777 False     1104047    551.7  553.4       전원 연결     전원 연결
+학습+예측 합(결정성 2회차 제외) 학생r 79분 42초, CatBoostr 83분 35초, 전체 합 172분 28초
+
+=== (참고) 결정성 확인 ===
+    model set  fold  seed  value_same  file_same
+      학생r  S1 fold2  2024        True       True
+      학생r  S1 fold2  2024        True       True
+CatBoostr  S1 fold2  2024        True       True
+
+보고: C:\Users\Administrator\Desktop\OBIC 경진대회\outputs/p17_report.txt
+(experiment_log 기록 안 함)
+[단계 완료] 판정 v2 보고
+exit 0

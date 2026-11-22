@@ -1,0 +1,50 @@
+[전체 받기] 달 65개, 받은 달 0개, 남은 달 65개, 걸어 둔 작업 0개 (2026-11-11 17:02:58)
+  202101 제출 bd04821a-c672-4c38-a70d-0e93338adfce (시도 1, 17:03:01)
+  202102 제출 08e4dfe0-9549-4da3-bfc1-0d93bbed3b80 (시도 1, 17:03:03)
+  202103 제출 a0943c5b-620d-478b-9bb8-da449a81196b (시도 1, 17:03:06)
+  202104 제출 14024a0b-d8a4-444f-b4c0-2d75669aa927 (시도 1, 17:03:08)
+  202105 제출 4bf84618-e325-45ab-a103-b83e0cc279fc (시도 1, 17:03:12)
+  202106 제출 03a0ff8f-98eb-43b0-b5d1-8c2d4ca17bbf (시도 1, 17:03:14)
+  202107 제출 d034f1f9-3465-4db6-8d42-4eb126b70e7b (시도 1, 17:03:18)
+  202108 제출 3b4645fa-6230-405e-a39f-4997570c1350 (시도 1, 17:03:20)
+  202101 rejected (17:03:20)
+  202101 실패: 400 Client Error: Bad Request for url: https://ads.atmosphere.copernicus.eu/api/retrieve/v1/jobs/bd04821a-c672-4c38-a70d-0e93338adfce/results
+The job has been rejected
+Maximum number queued requests for this dataset has been reached. Please configure your scripts to request data sequentially
+  202102 accepted (17:03:22)
+  202103 accepted (17:03:22)
+  202104 accepted (17:03:22)
+  202105 accepted (17:03:23)
+  202106 accepted (17:03:23)
+  202107 accepted (17:03:23)
+  202108 accepted (17:03:24)
+  202101 제출 e08ff582-0532-4f73-9402-c24faead28dc (시도 2, 17:04:28)
+  202102 rejected (17:04:28)
+  202102 실패: 400 Client Error: Bad Request for url: https://ads.atmosphere.copernicus.eu/api/retrieve/v1/jobs/08e4dfe0-9549-4da3-bfc1-0d93bbed3b80/results
+The job has been rejected
+Maximum number queued requests for this dataset has been reached. Please configure your scripts to request data sequentially
+  202103 rejected (17:04:30)
+  202103 실패: 400 Client Error: Bad Request for url: https://ads.atmosphere.copernicus.eu/api/retrieve/v1/jobs/a0943c5b-620d-478b-9bb8-da449a81196b/results
+The job has been rejected
+Maximum number queued requests for this dataset has been reached. Please configure your scripts to request data sequentially
+  202104 rejected (17:04:32)
+  202104 실패: 400 Client Error: Bad Request for url: https://ads.atmosphere.copernicus.eu/api/retrieve/v1/jobs/14024a0b-d8a4-444f-b4c0-2d75669aa927/results
+The job has been rejected
+Maximum number queued requests for this dataset has been reached. Please configure your scripts to request data sequentially
+  202105 rejected (17:04:33)
+  202105 실패: 400 Client Error: Bad Request for url: https://ads.atmosphere.copernicus.eu/api/retrieve/v1/jobs/4bf84618-e325-45ab-a103-b83e0cc279fc/results
+The job has been rejected
+Maximum number queued requests for this dataset has been reached. Please configure your scripts to request data sequentially
+  202106 rejected (17:04:34)
+  202106 실패: 400 Client Error: Bad Request for url: https://ads.atmosphere.copernicus.eu/api/retrieve/v1/jobs/03a0ff8f-98eb-43b0-b5d1-8c2d4ca17bbf/results
+The job has been rejected
+Maximum number queued requests for this dataset has been reached. Please configure your scripts to request data sequentially
+  202107 rejected (17:04:36)
+  202107 실패: 400 Client Error: Bad Request for url: https://ads.atmosphere.copernicus.eu/api/retrieve/v1/jobs/d034f1f9-3465-4db6-8d42-4eb126b70e7b/results
+The job has been rejected
+Maximum number queued requests for this dataset has been reached. Please configure your scripts to request data sequentially
+  202108 rejected (17:04:37)
+  202108 실패: 400 Client Error: Bad Request for url: https://ads.atmosphere.copernicus.eu/api/retrieve/v1/jobs/3b4645fa-6230-405e-a39f-4997570c1350/results
+The job has been rejected
+Maximum number queued requests for this dataset has been reached. Please configure your scripts to request data sequentially
+  202101 accepted (17:04:39)

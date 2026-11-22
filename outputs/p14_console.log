@@ -1,0 +1,855 @@
+
+===== cv3_p14 시작 2026-11-08 00:57:11 | 인자 {'run': True, 'report_only': False, 'log': False, 'no_other_training': True, 'resume': False, 'check_only': False} =====
+[단계 완료] 권역 표: 겹침 없음, 점 수 합 257, 시·도청 소재지 17곳 일치
+[단계 완료] 규칙 확인: 피처 163개(G2 해시), 학생 학습률 0.06 → 0.03·1800 → 3600라운드, CatBoost 학습률 0.06 → 0.03·2400 → 4800회, 비율 0.5·0.5
+[단계 완료] 버전: requirements.txt 20개 = 설치 버전 (catboost 1.2.10, numpy 2.5.3, pandas 3.0.6, lightgbm 4.7.0)
+0:	learn: 0.7096409	total: 136ms	remaining: 136ms
+1:	learn: 0.7007641	total: 137ms	remaining: 0us
+[단계 완료] P3 CatBoost 설정 확인 (기본값 포함, 저장 예측을 만든 설정)
+[단계 완료] 전원: 전원 연결
+  자체 테스트 실행 (src/selftest.py)
+[단계 완료] selftest: 일치 238/238
+[단계 완료] 기준 P13+DG W = 로그 cv3p13 4개 (1원 이내, 세트 파일 설정 같음), 4칸 평균 128.834M | 교사 OOF 저장본 4칸 확인 (cv3_p8.set_meta_ok)
+[단계 완료] 저장본: GFS manifest SHA256 일치
+[단계 완료] 학습 프레임 준비 0분 38초
+[단계 완료] E4 시드 42 fold1 재현: 57.140587M, 로그와 차이 +0.000원 (0분 23초)
+[단계 완료] G2 열 생성·결측 위치 확인 (학습·평가 프레임) 0분 40초, 피처 해시 = G2, 실측 열 없음
+[단계 완료] 누출 검사 통과: 입력 163개
+[A] 원천 종류별 피처 수 (피처 163개, 여러 종류인 피처는 종류마다 셈)
+  forecast_A          56
+  forecast_B         121
+  site_static          9
+  calendar             9
+  solar_calc          13 [규정 확인 필요]
+  train_stat           0
+  external_gfs        12
+  external_gefs        0
+  holiday              0
+  actual_energy        0 (금지)
+  observed_weather     0 (금지)
+  smp                  0 (금지)
+  종류 조합별:
+     84  forecast_B
+     35  forecast_A+forecast_B
+     20  forecast_A
+      7  external_gfs+solar_calc
+      5  external_gfs
+      4  site_static+calendar+solar_calc
+      3  calendar
+      3  site_static
+      1  forecast_A+forecast_B+site_static+calendar+solar_calc
+      1  forecast_B+site_static+calendar+solar_calc
+  [규정 확인 필요] solar_calc 사용 피처 13개: ['elev', 'azim', 'cosz', 'ghi_cs', 'ghi_cs_clr_a', 'ghi_cs_clr_b', 'gfs_kt', 'gfs_kt_sudo', 'gfs_kt_gangwon', 'gfs_kt_chungcheong', 'gfs_kt_honam', 'gfs_kt_yeongnam', 'gfs_kt_jeju']
+  정적 검사: 통과
+[B] 동적 검사: 학습 2,186,599행, 평가 2,216,280행 (예측값 쓰는 태양고도>0 1,112,516행)
+  외부 자료 열 12개: 같은 시각 같은 값 검사 통과
+  보고서 저장: outputs\p14_availability_report.csv (163행)
+  상태: OK 163, 실패 0, 경고만 0 / 163개
+[OK] 평가 구간 동적 검사 (G2 설정)
+[단계 완료] 평가 구간 동적 검사 통과 (G2 163열): 실패 없음, 경고 없음
+[단계 완료] G2 경로 확인: S1 fold2 시드 2024 G2 재학습 = cv3g2 저장본 (최대 차이 0.0e+00 kWh, 1분 28초)
+[단계 완료] 블록 확인 (S1 fold2): 경계 ['2022-04-22', '2022-10-07', '2023-03-02'], 학습 행 [119750, 120265, 118998, 119331] (평균 ±10% 이내, 날짜 연속)
+[단계 완료] 실측 확인: 13열, 최대 ts A 2023-06-01 00:00:00+09:00·B 2023-06-01 00:00:00+09:00 (< 2023-06-01 01:00:00+09:00), 중복 키 A 2·B 0 → 평균, 범위 밖 → NaN wa_wind_speed 14, wb_cloud 433, wb_uv_idx 380, wb_wind_speed 206, 2021-11 B 52,560행 NaN | 교사 프레임 실측 결측% wa_cloud 0.0, wa_temp 0.0, wa_humidity 0.0, wa_rain 0.0, wa_wind_speed 0.0, wb_cloud 1.94, wb_temp 1.94, wb_rel_hum 1.94, wb_uv_idx 1.94, wb_vis 1.94, wb_wind_speed 1.94, wb_dew_point 1.94, wb_precip_1h 1.94
+[단계 완료] 교사 누출 검사: 플래그 있으면 통과(실측 13열 제외, 163열은 평소대로), 플래그만 빼면 실패
+  교사 OOF S1 fold2: 저장본 사용 (설정 같음)
+[단계 완료] 학생mm 정답 교체: S1 fold2 학습 478,344행의 y ← 저장된 교사 OOF ŷ_T (교사 시드 2024, 다시 학습하지 않음)
+  학습 시작: 학생mm S1 fold2 시드 2024 | 01:02:42 | 전원 연결
+[단계 완료] 학생mm S1 fold2 시드 2024 저장: 학습+예측 9분 26초 (학습 8분 46초), 학습 478,344행, 모델 설정 확인 통과
+  학습 시작: 학생mm S1 fold2 시드 2024 (결정성 확인 2회차) | 01:12:09 | 전원 연결
+[단계 완료] 학생mm S1 fold2 시드 2024 (결정성 확인 2회차) 저장: 학습+예측 9분 31초 (학습 8분 51초), 학습 478,344행, 모델 설정 확인 통과
+[단계 완료] 결정성 확인: 학생mm S1 fold2 시드 2024 2회 학습 → 값 해시 ff3c66e32141864b… 같음, 파일 SHA256 FA9D6C38282FC9FF… 같음
+  학습 시작: 학생mm S1 fold2 시드 31337 | 01:21:42 | 전원 연결
+[단계 완료] 학생mm S1 fold2 시드 31337 저장: 학습+예측 9분 31초 (학습 8분 51초), 학습 478,344행, 모델 설정 확인 통과
+  학습 시작: 학생mm S1 fold2 시드 1234 | 01:31:14 | 전원 연결
+[단계 완료] 학생mm S1 fold2 시드 1234 저장: 학습+예측 9분 30초 (학습 8분 48초), 학습 478,344행, 모델 설정 확인 통과
+[단계 완료] 학생mm S1 fold2 세트 파일 저장: 시드 [2024, 31337, 1234]
+  학습 시작: CatBoostmm S1 fold2 시드 2024 | 01:40:44 | 전원 연결
+0:	learn: 0.2858865	total: 115ms	remaining: 9m 12s
+100:	learn: 0.1567765	total: 12.3s	remaining: 9m 34s
+200:	learn: 0.1467801	total: 24.5s	remaining: 9m 19s
+300:	learn: 0.1423381	total: 36.7s	remaining: 9m 8s
+400:	learn: 0.1393323	total: 49s	remaining: 8m 57s
+500:	learn: 0.1363978	total: 1m 1s	remaining: 8m 47s
+600:	learn: 0.1282197	total: 1m 14s	remaining: 8m 40s
+700:	learn: 0.1198819	total: 1m 27s	remaining: 8m 33s
+800:	learn: 0.1143297	total: 1m 41s	remaining: 8m 24s
+900:	learn: 0.1107184	total: 1m 53s	remaining: 8m 12s
+1000:	learn: 0.1076961	total: 2m 6s	remaining: 7m 59s
+1100:	learn: 0.1045691	total: 2m 18s	remaining: 7m 46s
+1200:	learn: 0.1019919	total: 2m 31s	remaining: 7m 33s
+1300:	learn: 0.0997827	total: 2m 43s	remaining: 7m 19s
+1400:	learn: 0.0976869	total: 2m 55s	remaining: 7m 5s
+1500:	learn: 0.0956459	total: 3m 7s	remaining: 6m 52s
+1600:	learn: 0.0939454	total: 3m 19s	remaining: 6m 39s
+1700:	learn: 0.0923656	total: 3m 32s	remaining: 6m 26s
+1800:	learn: 0.0910505	total: 3m 44s	remaining: 6m 13s
+1900:	learn: 0.0898440	total: 3m 56s	remaining: 6m
+2000:	learn: 0.0886215	total: 4m 9s	remaining: 5m 48s
+2100:	learn: 0.0875395	total: 4m 21s	remaining: 5m 36s
+2200:	learn: 0.0864488	total: 4m 34s	remaining: 5m 24s
+2300:	learn: 0.0855004	total: 4m 47s	remaining: 5m 11s
+2400:	learn: 0.0845246	total: 4m 59s	remaining: 4m 59s
+2500:	learn: 0.0835363	total: 5m 12s	remaining: 4m 47s
+2600:	learn: 0.0826669	total: 5m 25s	remaining: 4m 35s
+2700:	learn: 0.0818902	total: 5m 38s	remaining: 4m 23s
+2800:	learn: 0.0811312	total: 5m 51s	remaining: 4m 10s
+2900:	learn: 0.0804458	total: 6m 3s	remaining: 3m 58s
+3000:	learn: 0.0797094	total: 6m 16s	remaining: 3m 45s
+3100:	learn: 0.0790396	total: 6m 28s	remaining: 3m 32s
+3200:	learn: 0.0784279	total: 6m 40s	remaining: 3m 20s
+3300:	learn: 0.0778250	total: 6m 53s	remaining: 3m 7s
+3400:	learn: 0.0772600	total: 7m 5s	remaining: 2m 55s
+3500:	learn: 0.0766554	total: 7m 17s	remaining: 2m 42s
+3600:	learn: 0.0761245	total: 7m 30s	remaining: 2m 30s
+3700:	learn: 0.0756238	total: 7m 43s	remaining: 2m 17s
+3800:	learn: 0.0751038	total: 7m 55s	remaining: 2m 5s
+3900:	learn: 0.0746034	total: 8m 8s	remaining: 1m 52s
+4000:	learn: 0.0741623	total: 8m 21s	remaining: 1m 40s
+4100:	learn: 0.0736696	total: 8m 34s	remaining: 1m 27s
+4200:	learn: 0.0732048	total: 8m 46s	remaining: 1m 15s
+4300:	learn: 0.0727360	total: 8m 59s	remaining: 1m 2s
+4400:	learn: 0.0722863	total: 9m 12s	remaining: 50.1s
+4500:	learn: 0.0718511	total: 9m 24s	remaining: 37.5s
+4600:	learn: 0.0714275	total: 9m 37s	remaining: 25s
+4700:	learn: 0.0710025	total: 9m 49s	remaining: 12.4s
+4799:	learn: 0.0706214	total: 10m 3s	remaining: 0us
+[단계 완료] CatBoostmm S1 fold2 시드 2024 저장: 학습+예측 10분 05초 (학습 10분 04초), 학습 478,344행, 모델 설정 확인 통과
+  학습 시작: CatBoostmm S1 fold2 시드 2024 (결정성 확인 2회차) | 01:50:51 | 전원 연결
+0:	learn: 0.2858865	total: 140ms	remaining: 11m 10s
+100:	learn: 0.1567765	total: 13.7s	remaining: 10m 39s
+200:	learn: 0.1467801	total: 26.6s	remaining: 10m 9s
+300:	learn: 0.1423381	total: 39.7s	remaining: 9m 52s
+400:	learn: 0.1393323	total: 52.9s	remaining: 9m 40s
+500:	learn: 0.1363978	total: 1m 6s	remaining: 9m 29s
+600:	learn: 0.1282197	total: 1m 20s	remaining: 9m 23s
+700:	learn: 0.1198819	total: 1m 34s	remaining: 9m 14s
+800:	learn: 0.1143297	total: 1m 48s	remaining: 9m 2s
+900:	learn: 0.1107184	total: 2m 2s	remaining: 8m 48s
+1000:	learn: 0.1076961	total: 2m 15s	remaining: 8m 34s
+1100:	learn: 0.1045691	total: 2m 29s	remaining: 8m 20s
+1200:	learn: 0.1019919	total: 2m 42s	remaining: 8m 6s
+1300:	learn: 0.0997827	total: 2m 55s	remaining: 7m 52s
+1400:	learn: 0.0976869	total: 3m 9s	remaining: 7m 38s
+1500:	learn: 0.0956459	total: 3m 23s	remaining: 7m 26s
+1600:	learn: 0.0939454	total: 3m 36s	remaining: 7m 12s
+1700:	learn: 0.0923656	total: 3m 51s	remaining: 7m 1s
+1800:	learn: 0.0910505	total: 4m 5s	remaining: 6m 49s
+1900:	learn: 0.0898440	total: 4m 18s	remaining: 6m 33s
+2000:	learn: 0.0886215	total: 4m 30s	remaining: 6m 18s
+2100:	learn: 0.0875395	total: 4m 43s	remaining: 6m 4s
+2200:	learn: 0.0864488	total: 4m 57s	remaining: 5m 51s
+2300:	learn: 0.0855004	total: 5m 10s	remaining: 5m 37s
+2400:	learn: 0.0845246	total: 5m 24s	remaining: 5m 23s
+2500:	learn: 0.0835363	total: 5m 37s	remaining: 5m 9s
+2600:	learn: 0.0826669	total: 5m 49s	remaining: 4m 55s
+2700:	learn: 0.0818902	total: 6m 3s	remaining: 4m 42s
+2800:	learn: 0.0811312	total: 6m 17s	remaining: 4m 29s
+2900:	learn: 0.0804458	total: 6m 30s	remaining: 4m 15s
+3000:	learn: 0.0797094	total: 6m 43s	remaining: 4m 2s
+3100:	learn: 0.0790396	total: 6m 57s	remaining: 3m 48s
+3200:	learn: 0.0784279	total: 7m 10s	remaining: 3m 35s
+3300:	learn: 0.0778250	total: 7m 24s	remaining: 3m 21s
+3400:	learn: 0.0772600	total: 7m 37s	remaining: 3m 8s
+3500:	learn: 0.0766554	total: 7m 50s	remaining: 2m 54s
+3600:	learn: 0.0761245	total: 8m 4s	remaining: 2m 41s
+3700:	learn: 0.0756238	total: 8m 17s	remaining: 2m 27s
+3800:	learn: 0.0751038	total: 8m 31s	remaining: 2m 14s
+3900:	learn: 0.0746034	total: 8m 46s	remaining: 2m 1s
+4000:	learn: 0.0741623	total: 9m	remaining: 1m 47s
+4100:	learn: 0.0736696	total: 9m 16s	remaining: 1m 34s
+4200:	learn: 0.0732048	total: 9m 31s	remaining: 1m 21s
+4300:	learn: 0.0727360	total: 9m 47s	remaining: 1m 8s
+4400:	learn: 0.0722863	total: 10m 2s	remaining: 54.6s
+4500:	learn: 0.0718511	total: 10m 18s	remaining: 41.1s
+4600:	learn: 0.0714275	total: 10m 33s	remaining: 27.4s
+4700:	learn: 0.0710025	total: 10m 49s	remaining: 13.7s
+4799:	learn: 0.0706214	total: 11m 5s	remaining: 0us
+[단계 완료] CatBoostmm S1 fold2 시드 2024 (결정성 확인 2회차) 저장: 학습+예측 11분 07초 (학습 11분 06초), 학습 478,344행, 모델 설정 확인 통과
+[단계 완료] 결정성 확인: CatBoostmm S1 fold2 시드 2024 2회 학습 → 값 해시 d088be6619d0ee1c… 같음, 파일 SHA256 08C72374775A8DCF… 같음
+  학습 시작: CatBoostmm S1 fold2 시드 31337 | 02:01:59 | 전원 연결
+0:	learn: 0.2857871	total: 134ms	remaining: 10m 45s
+100:	learn: 0.1554258	total: 15.6s	remaining: 12m 7s
+200:	learn: 0.1454372	total: 31.5s	remaining: 12m 1s
+300:	learn: 0.1416802	total: 47.2s	remaining: 11m 45s
+400:	learn: 0.1389106	total: 1m 3s	remaining: 11m 36s
+500:	learn: 0.1358445	total: 1m 19s	remaining: 11m 24s
+600:	learn: 0.1275003	total: 1m 37s	remaining: 11m 22s
+700:	learn: 0.1196365	total: 1m 58s	remaining: 11m 33s
+800:	learn: 0.1151157	total: 2m 17s	remaining: 11m 24s
+900:	learn: 0.1108957	total: 2m 34s	remaining: 11m 7s
+1000:	learn: 0.1076976	total: 2m 51s	remaining: 10m 49s
+1100:	learn: 0.1049491	total: 3m 8s	remaining: 10m 32s
+1200:	learn: 0.1023640	total: 3m 24s	remaining: 10m 13s
+1300:	learn: 0.0999549	total: 3m 41s	remaining: 9m 55s
+1400:	learn: 0.0979602	total: 3m 57s	remaining: 9m 36s
+1500:	learn: 0.0961219	total: 4m 13s	remaining: 9m 16s
+1600:	learn: 0.0944701	total: 4m 28s	remaining: 8m 56s
+1700:	learn: 0.0928600	total: 4m 44s	remaining: 8m 38s
+1800:	learn: 0.0914414	total: 5m	remaining: 8m 20s
+1900:	learn: 0.0901125	total: 5m 16s	remaining: 8m 2s
+2000:	learn: 0.0888662	total: 5m 32s	remaining: 7m 45s
+2100:	learn: 0.0877015	total: 5m 49s	remaining: 7m 28s
+2200:	learn: 0.0865541	total: 6m 6s	remaining: 7m 12s
+2300:	learn: 0.0854988	total: 6m 23s	remaining: 6m 56s
+2400:	learn: 0.0844958	total: 6m 41s	remaining: 6m 40s
+2500:	learn: 0.0836507	total: 6m 59s	remaining: 6m 25s
+2600:	learn: 0.0828417	total: 7m 18s	remaining: 6m 10s
+2700:	learn: 0.0820025	total: 7m 36s	remaining: 5m 54s
+2800:	learn: 0.0812403	total: 7m 55s	remaining: 5m 39s
+2900:	learn: 0.0805279	total: 8m 14s	remaining: 5m 23s
+3000:	learn: 0.0797983	total: 8m 32s	remaining: 5m 7s
+3100:	learn: 0.0791014	total: 8m 51s	remaining: 4m 51s
+3200:	learn: 0.0783891	total: 9m 10s	remaining: 4m 34s
+3300:	learn: 0.0777072	total: 9m 29s	remaining: 4m 18s
+3400:	learn: 0.0771024	total: 9m 48s	remaining: 4m 1s
+3500:	learn: 0.0765311	total: 10m 6s	remaining: 3m 45s
+3600:	learn: 0.0760496	total: 10m 25s	remaining: 3m 28s
+3700:	learn: 0.0755287	total: 10m 44s	remaining: 3m 11s
+3800:	learn: 0.0750522	total: 11m 2s	remaining: 2m 54s
+3900:	learn: 0.0745390	total: 11m 21s	remaining: 2m 36s
+4000:	learn: 0.0740970	total: 11m 39s	remaining: 2m 19s
+4100:	learn: 0.0736412	total: 11m 58s	remaining: 2m 2s
+4200:	learn: 0.0732202	total: 12m 16s	remaining: 1m 45s
+4300:	learn: 0.0727968	total: 12m 35s	remaining: 1m 27s
+4400:	learn: 0.0724105	total: 12m 53s	remaining: 1m 10s
+4500:	learn: 0.0719699	total: 13m 11s	remaining: 52.6s
+4600:	learn: 0.0715444	total: 13m 30s	remaining: 35.1s
+4700:	learn: 0.0711502	total: 13m 49s	remaining: 17.5s
+4799:	learn: 0.0707788	total: 14m 7s	remaining: 0us
+[단계 완료] CatBoostmm S1 fold2 시드 31337 저장: 학습+예측 14분 10초 (학습 14분 08초), 학습 478,344행, 모델 설정 확인 통과
+  학습 시작: CatBoostmm S1 fold2 시드 1234 | 02:16:10 | 전원 연결
+0:	learn: 0.2860152	total: 120ms	remaining: 9m 37s
+100:	learn: 0.1551582	total: 18.1s	remaining: 14m
+200:	learn: 0.1464786	total: 35.7s	remaining: 13m 36s
+300:	learn: 0.1420789	total: 53.6s	remaining: 13m 20s
+400:	learn: 0.1394240	total: 1m 11s	remaining: 13m 2s
+500:	learn: 0.1362340	total: 1m 29s	remaining: 12m 45s
+600:	learn: 0.1281259	total: 1m 47s	remaining: 12m 33s
+700:	learn: 0.1200498	total: 2m 6s	remaining: 12m 20s
+800:	learn: 0.1150826	total: 2m 25s	remaining: 12m 4s
+900:	learn: 0.1113378	total: 2m 43s	remaining: 11m 47s
+1000:	learn: 0.1079591	total: 3m 1s	remaining: 11m 29s
+1100:	learn: 0.1051635	total: 3m 20s	remaining: 11m 12s
+1200:	learn: 0.1024340	total: 3m 38s	remaining: 10m 54s
+1300:	learn: 0.1002344	total: 3m 56s	remaining: 10m 37s
+1400:	learn: 0.0984480	total: 4m 15s	remaining: 10m 18s
+1500:	learn: 0.0965905	total: 4m 33s	remaining: 10m 1s
+1600:	learn: 0.0951545	total: 4m 51s	remaining: 9m 42s
+1700:	learn: 0.0937654	total: 5m 9s	remaining: 9m 24s
+1800:	learn: 0.0924456	total: 5m 27s	remaining: 9m 6s
+1900:	learn: 0.0911627	total: 5m 46s	remaining: 8m 48s
+2000:	learn: 0.0897793	total: 6m 4s	remaining: 8m 30s
+2100:	learn: 0.0884547	total: 6m 23s	remaining: 8m 12s
+2200:	learn: 0.0872788	total: 6m 41s	remaining: 7m 54s
+2300:	learn: 0.0862108	total: 7m	remaining: 7m 36s
+2400:	learn: 0.0851782	total: 7m 19s	remaining: 7m 18s
+2500:	learn: 0.0842093	total: 7m 37s	remaining: 7m
+2600:	learn: 0.0832608	total: 7m 56s	remaining: 6m 43s
+2700:	learn: 0.0824981	total: 8m 15s	remaining: 6m 24s
+2800:	learn: 0.0817275	total: 8m 33s	remaining: 6m 6s
+2900:	learn: 0.0809750	total: 8m 52s	remaining: 5m 48s
+3000:	learn: 0.0802378	total: 9m 11s	remaining: 5m 30s
+3100:	learn: 0.0795590	total: 9m 30s	remaining: 5m 12s
+3200:	learn: 0.0789286	total: 9m 48s	remaining: 4m 54s
+3300:	learn: 0.0782742	total: 10m 7s	remaining: 4m 35s
+3400:	learn: 0.0776631	total: 10m 26s	remaining: 4m 17s
+3500:	learn: 0.0770887	total: 10m 45s	remaining: 3m 59s
+3600:	learn: 0.0765269	total: 11m 3s	remaining: 3m 40s
+3700:	learn: 0.0759567	total: 11m 22s	remaining: 3m 22s
+3800:	learn: 0.0754203	total: 11m 40s	remaining: 3m 4s
+3900:	learn: 0.0748949	total: 11m 59s	remaining: 2m 45s
+4000:	learn: 0.0744209	total: 12m 17s	remaining: 2m 27s
+4100:	learn: 0.0739252	total: 12m 36s	remaining: 2m 8s
+4200:	learn: 0.0734585	total: 12m 54s	remaining: 1m 50s
+4300:	learn: 0.0730031	total: 13m 11s	remaining: 1m 31s
+4400:	learn: 0.0725937	total: 13m 27s	remaining: 1m 13s
+4500:	learn: 0.0721663	total: 13m 43s	remaining: 54.7s
+4600:	learn: 0.0717766	total: 14m 1s	remaining: 36.4s
+4700:	learn: 0.0713383	total: 14m 22s	remaining: 18.2s
+4799:	learn: 0.0709068	total: 14m 40s	remaining: 0us
+[단계 완료] CatBoostmm S1 fold2 시드 1234 저장: 학습+예측 14분 43초 (학습 14분 42초), 학습 478,344행, 모델 설정 확인 통과
+[단계 완료] CatBoostmm S1 fold2 세트 파일 저장: 시드 [2024, 31337, 1234]
+[단계 완료] 블록 확인 (S2 fold2): 경계 ['2022-04-22', '2022-10-07', '2023-03-02'], 학습 행 [119750, 120265, 118998, 119331] (평균 ±10% 이내, 날짜 연속)
+[단계 완료] 실측 확인: 13열, 최대 ts A 2023-06-01 00:00:00+09:00·B 2023-06-01 00:00:00+09:00 (< 2023-06-01 01:00:00+09:00), 중복 키 A 2·B 0 → 평균, 범위 밖 → NaN wa_wind_speed 14, wb_cloud 433, wb_uv_idx 380, wb_wind_speed 206, 2021-11 B 52,560행 NaN | 교사 프레임 실측 결측% wa_cloud 0.0, wa_temp 0.0, wa_humidity 0.0, wa_rain 0.0, wa_wind_speed 0.0, wb_cloud 1.94, wb_temp 1.94, wb_rel_hum 1.94, wb_uv_idx 1.94, wb_vis 1.94, wb_wind_speed 1.94, wb_dew_point 1.94, wb_precip_1h 1.94
+[단계 완료] 교사 누출 검사: 플래그 있으면 통과(실측 13열 제외, 163열은 평소대로), 플래그만 빼면 실패
+  교사 OOF S2 fold2: 저장본 사용 (설정 같음)
+[단계 완료] 학생mm 정답 교체: S2 fold2 학습 478,344행의 y ← 저장된 교사 OOF ŷ_T (교사 시드 11, 다시 학습하지 않음)
+  학습 시작: 학생mm S2 fold2 시드 11 | 02:30:57 | 전원 연결
+[단계 완료] 학생mm S2 fold2 시드 11 저장: 학습+예측 12분 37초 (학습 11분 24초), 학습 478,344행, 모델 설정 확인 통과
+  학습 시작: 학생mm S2 fold2 시드 99 | 02:43:35 | 전원 연결
+[단계 완료] 학생mm S2 fold2 시드 99 저장: 학습+예측 13분 39초 (학습 12분 19초), 학습 478,344행, 모델 설정 확인 통과
+  학습 시작: 학생mm S2 fold2 시드 777 | 02:57:14 | 전원 연결
+[단계 완료] 학생mm S2 fold2 시드 777 저장: 학습+예측 13분 53초 (학습 12분 33초), 학습 478,344행, 모델 설정 확인 통과
+[단계 완료] 학생mm S2 fold2 세트 파일 저장: 시드 [11, 99, 777]
+  학습 시작: CatBoostmm S2 fold2 시드 11 | 03:11:08 | 전원 연결
+0:	learn: 0.2866831	total: 113ms	remaining: 9m 2s
+100:	learn: 0.1564297	total: 17.5s	remaining: 13m 34s
+200:	learn: 0.1463795	total: 35.2s	remaining: 13m 25s
+300:	learn: 0.1421299	total: 53s	remaining: 13m 12s
+400:	learn: 0.1390956	total: 1m 10s	remaining: 12m 54s
+500:	learn: 0.1360676	total: 1m 28s	remaining: 12m 40s
+600:	learn: 0.1282198	total: 1m 47s	remaining: 12m 29s
+700:	learn: 0.1199619	total: 2m 6s	remaining: 12m 16s
+800:	learn: 0.1146506	total: 2m 24s	remaining: 12m 2s
+900:	learn: 0.1108748	total: 2m 42s	remaining: 11m 45s
+1000:	learn: 0.1077372	total: 3m 1s	remaining: 11m 28s
+1100:	learn: 0.1049806	total: 3m 19s	remaining: 11m 11s
+1200:	learn: 0.1024222	total: 3m 38s	remaining: 10m 53s
+1300:	learn: 0.1000130	total: 3m 56s	remaining: 10m 36s
+1400:	learn: 0.0978463	total: 4m 15s	remaining: 10m 18s
+1500:	learn: 0.0958656	total: 4m 33s	remaining: 10m 1s
+1600:	learn: 0.0943460	total: 4m 51s	remaining: 9m 43s
+1700:	learn: 0.0929382	total: 5m 10s	remaining: 9m 25s
+1800:	learn: 0.0915193	total: 5m 28s	remaining: 9m 7s
+1900:	learn: 0.0901972	total: 5m 46s	remaining: 8m 49s
+2000:	learn: 0.0889798	total: 6m 5s	remaining: 8m 31s
+2100:	learn: 0.0879026	total: 6m 24s	remaining: 8m 13s
+2200:	learn: 0.0868364	total: 6m 42s	remaining: 7m 55s
+2300:	learn: 0.0858466	total: 7m 1s	remaining: 7m 37s
+2400:	learn: 0.0848504	total: 7m 19s	remaining: 7m 19s
+2500:	learn: 0.0838518	total: 7m 38s	remaining: 7m 1s
+2600:	learn: 0.0829680	total: 7m 57s	remaining: 6m 43s
+2700:	learn: 0.0822215	total: 8m 15s	remaining: 6m 25s
+2800:	learn: 0.0814641	total: 8m 34s	remaining: 6m 7s
+2900:	learn: 0.0807862	total: 8m 52s	remaining: 5m 48s
+3000:	learn: 0.0800938	total: 9m 11s	remaining: 5m 30s
+3100:	learn: 0.0794530	total: 9m 30s	remaining: 5m 12s
+3200:	learn: 0.0788440	total: 9m 48s	remaining: 4m 54s
+3300:	learn: 0.0781963	total: 10m 7s	remaining: 4m 35s
+3400:	learn: 0.0775972	total: 10m 26s	remaining: 4m 17s
+3500:	learn: 0.0770286	total: 10m 44s	remaining: 3m 59s
+3600:	learn: 0.0764971	total: 11m 3s	remaining: 3m 40s
+3700:	learn: 0.0759742	total: 11m 22s	remaining: 3m 22s
+3800:	learn: 0.0754843	total: 11m 40s	remaining: 3m 4s
+3900:	learn: 0.0750271	total: 11m 59s	remaining: 2m 45s
+4000:	learn: 0.0745301	total: 12m 17s	remaining: 2m 27s
+4100:	learn: 0.0740794	total: 12m 36s	remaining: 2m 8s
+4200:	learn: 0.0736098	total: 12m 55s	remaining: 1m 50s
+4300:	learn: 0.0731978	total: 13m 13s	remaining: 1m 32s
+4400:	learn: 0.0727189	total: 13m 32s	remaining: 1m 13s
+4500:	learn: 0.0722819	total: 13m 51s	remaining: 55.2s
+4600:	learn: 0.0718443	total: 14m 9s	remaining: 36.8s
+4700:	learn: 0.0714667	total: 14m 28s	remaining: 18.3s
+4799:	learn: 0.0710728	total: 14m 46s	remaining: 0us
+[단계 완료] CatBoostmm S2 fold2 시드 11 저장: 학습+예측 14분 49초 (학습 14분 47초), 학습 478,344행, 모델 설정 확인 통과
+  학습 시작: CatBoostmm S2 fold2 시드 99 | 03:25:58 | 전원 연결
+0:	learn: 0.2869971	total: 103ms	remaining: 8m 13s
+100:	learn: 0.1563651	total: 12s	remaining: 9m 16s
+200:	learn: 0.1455515	total: 24.4s	remaining: 9m 18s
+300:	learn: 0.1414637	total: 36.9s	remaining: 9m 12s
+400:	learn: 0.1387691	total: 50.1s	remaining: 9m 9s
+500:	learn: 0.1359028	total: 1m 8s	remaining: 9m 44s
+600:	learn: 0.1282204	total: 1m 26s	remaining: 10m 6s
+700:	learn: 0.1201618	total: 1m 45s	remaining: 10m 19s
+800:	learn: 0.1153023	total: 2m 4s	remaining: 10m 22s
+900:	learn: 0.1116536	total: 2m 22s	remaining: 10m 17s
+1000:	learn: 0.1081660	total: 2m 41s	remaining: 10m 11s
+1100:	learn: 0.1052310	total: 2m 59s	remaining: 10m 3s
+1200:	learn: 0.1027239	total: 3m 18s	remaining: 9m 53s
+1300:	learn: 0.1003466	total: 3m 36s	remaining: 9m 42s
+1400:	learn: 0.0982254	total: 3m 54s	remaining: 9m 29s
+1500:	learn: 0.0962077	total: 4m 13s	remaining: 9m 16s
+1600:	learn: 0.0944997	total: 4m 31s	remaining: 9m 3s
+1700:	learn: 0.0929802	total: 4m 50s	remaining: 8m 48s
+1800:	learn: 0.0915632	total: 5m 9s	remaining: 8m 34s
+1900:	learn: 0.0901386	total: 5m 27s	remaining: 8m 19s
+2000:	learn: 0.0888497	total: 5m 42s	remaining: 7m 59s
+2100:	learn: 0.0876175	total: 5m 54s	remaining: 7m 35s
+2200:	learn: 0.0864678	total: 6m 6s	remaining: 7m 12s
+2300:	learn: 0.0855166	total: 6m 17s	remaining: 6m 50s
+2400:	learn: 0.0844427	total: 6m 30s	remaining: 6m 29s
+2500:	learn: 0.0835804	total: 6m 42s	remaining: 6m 9s
+2600:	learn: 0.0827279	total: 6m 53s	remaining: 5m 50s
+2700:	learn: 0.0819329	total: 7m 5s	remaining: 5m 30s
+2800:	learn: 0.0811825	total: 7m 17s	remaining: 5m 12s
+2900:	learn: 0.0804878	total: 7m 28s	remaining: 4m 53s
+3000:	learn: 0.0797908	total: 7m 40s	remaining: 4m 36s
+3100:	learn: 0.0791352	total: 7m 52s	remaining: 4m 18s
+3200:	learn: 0.0784448	total: 8m 3s	remaining: 4m 1s
+3300:	learn: 0.0778290	total: 8m 15s	remaining: 3m 45s
+3400:	learn: 0.0772382	total: 8m 27s	remaining: 3m 28s
+3500:	learn: 0.0766658	total: 8m 39s	remaining: 3m 12s
+3600:	learn: 0.0761206	total: 8m 50s	remaining: 2m 56s
+3700:	learn: 0.0756147	total: 9m 2s	remaining: 2m 41s
+3800:	learn: 0.0750626	total: 9m 14s	remaining: 2m 25s
+3900:	learn: 0.0745769	total: 9m 26s	remaining: 2m 10s
+4000:	learn: 0.0740993	total: 9m 39s	remaining: 1m 55s
+4100:	learn: 0.0736509	total: 9m 51s	remaining: 1m 40s
+4200:	learn: 0.0732456	total: 10m 3s	remaining: 1m 26s
+4300:	learn: 0.0728224	total: 10m 16s	remaining: 1m 11s
+4400:	learn: 0.0723859	total: 10m 30s	remaining: 57.1s
+4500:	learn: 0.0719426	total: 10m 42s	remaining: 42.7s
+4600:	learn: 0.0715350	total: 10m 55s	remaining: 28.4s
+4700:	learn: 0.0711287	total: 11m 8s	remaining: 14.1s
+4799:	learn: 0.0707187	total: 11m 20s	remaining: 0us
+[단계 완료] CatBoostmm S2 fold2 시드 99 저장: 학습+예측 11분 23초 (학습 11분 21초), 학습 478,344행, 모델 설정 확인 통과
+  학습 시작: CatBoostmm S2 fold2 시드 777 | 03:37:22 | 전원 연결
+0:	learn: 0.2867811	total: 104ms	remaining: 8m 20s
+100:	learn: 0.1557701	total: 12.5s	remaining: 9m 41s
+200:	learn: 0.1461797	total: 24.7s	remaining: 9m 26s
+300:	learn: 0.1423207	total: 37.1s	remaining: 9m 14s
+400:	learn: 0.1393004	total: 49.5s	remaining: 9m 2s
+500:	learn: 0.1363744	total: 1m 1s	remaining: 8m 51s
+600:	learn: 0.1281773	total: 1m 15s	remaining: 8m 46s
+700:	learn: 0.1202622	total: 1m 28s	remaining: 8m 37s
+800:	learn: 0.1146680	total: 1m 41s	remaining: 8m 26s
+900:	learn: 0.1105506	total: 1m 54s	remaining: 8m 14s
+1000:	learn: 0.1074245	total: 2m 6s	remaining: 8m
+1100:	learn: 0.1048246	total: 2m 18s	remaining: 7m 46s
+1200:	learn: 0.1021804	total: 2m 30s	remaining: 7m 32s
+1300:	learn: 0.1001119	total: 2m 42s	remaining: 7m 18s
+1400:	learn: 0.0981620	total: 2m 54s	remaining: 7m 4s
+1500:	learn: 0.0962191	total: 3m 6s	remaining: 6m 50s
+1600:	learn: 0.0946815	total: 3m 18s	remaining: 6m 36s
+1700:	learn: 0.0932190	total: 3m 30s	remaining: 6m 23s
+1800:	learn: 0.0917005	total: 3m 42s	remaining: 6m 10s
+1900:	learn: 0.0903554	total: 3m 55s	remaining: 5m 58s
+2000:	learn: 0.0890966	total: 4m 7s	remaining: 5m 45s
+2100:	learn: 0.0879413	total: 4m 19s	remaining: 5m 33s
+2200:	learn: 0.0869111	total: 4m 31s	remaining: 5m 20s
+2300:	learn: 0.0859087	total: 4m 44s	remaining: 5m 8s
+2400:	learn: 0.0849194	total: 4m 56s	remaining: 4m 56s
+2500:	learn: 0.0840935	total: 5m 9s	remaining: 4m 44s
+2600:	learn: 0.0832100	total: 5m 21s	remaining: 4m 32s
+2700:	learn: 0.0823722	total: 5m 34s	remaining: 4m 19s
+2800:	learn: 0.0815599	total: 5m 46s	remaining: 4m 7s
+2900:	learn: 0.0807859	total: 5m 59s	remaining: 3m 55s
+3000:	learn: 0.0800149	total: 6m 11s	remaining: 3m 42s
+3100:	learn: 0.0792884	total: 6m 23s	remaining: 3m 30s
+3200:	learn: 0.0786310	total: 6m 35s	remaining: 3m 17s
+3300:	learn: 0.0779962	total: 6m 47s	remaining: 3m 5s
+3400:	learn: 0.0774178	total: 6m 59s	remaining: 2m 52s
+3500:	learn: 0.0768215	total: 7m 12s	remaining: 2m 40s
+3600:	learn: 0.0762792	total: 7m 24s	remaining: 2m 28s
+3700:	learn: 0.0757157	total: 7m 36s	remaining: 2m 15s
+3800:	learn: 0.0752300	total: 7m 49s	remaining: 2m 3s
+3900:	learn: 0.0746814	total: 8m 2s	remaining: 1m 51s
+4000:	learn: 0.0741828	total: 8m 14s	remaining: 1m 38s
+4100:	learn: 0.0737399	total: 8m 27s	remaining: 1m 26s
+4200:	learn: 0.0732558	total: 8m 40s	remaining: 1m 14s
+4300:	learn: 0.0728124	total: 8m 53s	remaining: 1m 1s
+4400:	learn: 0.0723970	total: 9m 6s	remaining: 49.5s
+4500:	learn: 0.0720028	total: 9m 19s	remaining: 37.2s
+4600:	learn: 0.0715738	total: 9m 32s	remaining: 24.8s
+4700:	learn: 0.0711772	total: 9m 46s	remaining: 12.3s
+4799:	learn: 0.0708003	total: 9m 59s	remaining: 0us
+[단계 완료] CatBoostmm S2 fold2 시드 777 저장: 학습+예측 10분 01초 (학습 10분 00초), 학습 478,344행, 모델 설정 확인 통과
+[단계 완료] CatBoostmm S2 fold2 세트 파일 저장: 시드 [11, 99, 777]
+[단계 완료] 블록 확인 (S1 fold3): 경계 ['2022-11-22', '2023-07-17', '2024-01-28'], 학습 행 [276117, 276369, 276610, 274951] (평균 ±10% 이내, 날짜 연속)
+[단계 완료] 실측 확인: 13열, 최대 ts A 2024-06-01 00:00:00+09:00·B 2024-06-01 00:00:00+09:00 (< 2024-06-01 01:00:00+09:00), 중복 키 A 4·B 0 → 평균, 범위 밖 → NaN wa_wind_speed 14, wb_cloud 433, wb_uv_idx 380, wb_wind_speed 206, 2021-11 B 52,560행 NaN | 교사 프레임 실측 결측% wa_cloud 0.0, wa_temp 0.0, wa_humidity 0.0, wa_rain 0.0, wa_wind_speed 0.0, wb_cloud 0.84, wb_temp 0.84, wb_rel_hum 0.84, wb_uv_idx 0.84, wb_vis 0.84, wb_wind_speed 0.84, wb_dew_point 0.84, wb_precip_1h 0.84
+[단계 완료] 교사 누출 검사: 플래그 있으면 통과(실측 13열 제외, 163열은 평소대로), 플래그만 빼면 실패
+  교사 OOF S1 fold3: 저장본 사용 (설정 같음)
+[단계 완료] 학생mm 정답 교체: S1 fold3 학습 1,104,047행의 y ← 저장된 교사 OOF ŷ_T (교사 시드 2024, 다시 학습하지 않음)
+  학습 시작: 학생mm S1 fold3 시드 2024 | 03:47:28 | 전원 연결
+[단계 완료] 학생mm S1 fold3 시드 2024 저장: 학습+예측 19분 24초 (학습 17분 52초), 학습 1,104,047행, 모델 설정 확인 통과
+  학습 시작: 학생mm S1 fold3 시드 31337 | 04:06:54 | 전원 연결
+[단계 완료] 학생mm S1 fold3 시드 31337 저장: 학습+예측 21분 09초 (학습 19분 31초), 학습 1,104,047행, 모델 설정 확인 통과
+  학습 시작: 학생mm S1 fold3 시드 1234 | 04:28:04 | 전원 연결
+[단계 완료] 학생mm S1 fold3 시드 1234 저장: 학습+예측 20분 23초 (학습 18분 40초), 학습 1,104,047행, 모델 설정 확인 통과
+[단계 완료] 학생mm S1 fold3 세트 파일 저장: 시드 [2024, 31337, 1234]
+  학습 시작: CatBoostmm S1 fold3 시드 2024 | 04:48:29 | 전원 연결
+0:	learn: 0.2826788	total: 202ms	remaining: 16m 10s
+100:	learn: 0.1510127	total: 30.8s	remaining: 23m 54s
+200:	learn: 0.1430700	total: 1m	remaining: 23m 1s
+300:	learn: 0.1399572	total: 1m 30s	remaining: 22m 25s
+400:	learn: 0.1379639	total: 1m 59s	remaining: 21m 50s
+500:	learn: 0.1362129	total: 2m 29s	remaining: 21m 19s
+600:	learn: 0.1314738	total: 2m 59s	remaining: 20m 55s
+700:	learn: 0.1250691	total: 3m 30s	remaining: 20m 33s
+800:	learn: 0.1204319	total: 4m 2s	remaining: 20m 9s
+900:	learn: 0.1165384	total: 4m 34s	remaining: 19m 46s
+1000:	learn: 0.1135372	total: 5m 5s	remaining: 19m 18s
+1100:	learn: 0.1110314	total: 5m 36s	remaining: 18m 51s
+1200:	learn: 0.1087503	total: 6m 8s	remaining: 18m 23s
+1300:	learn: 0.1068089	total: 6m 39s	remaining: 17m 53s
+1400:	learn: 0.1050541	total: 7m 10s	remaining: 17m 25s
+1500:	learn: 0.1036658	total: 7m 41s	remaining: 16m 55s
+1600:	learn: 0.1023402	total: 8m 12s	remaining: 16m 24s
+1700:	learn: 0.1009247	total: 8m 43s	remaining: 15m 53s
+1800:	learn: 0.0996139	total: 9m 14s	remaining: 15m 23s
+1900:	learn: 0.0984629	total: 9m 45s	remaining: 14m 52s
+2000:	learn: 0.0973305	total: 10m 16s	remaining: 14m 22s
+2100:	learn: 0.0963125	total: 10m 47s	remaining: 13m 52s
+2200:	learn: 0.0953879	total: 11m 18s	remaining: 13m 20s
+2300:	learn: 0.0945247	total: 11m 48s	remaining: 12m 50s
+2400:	learn: 0.0937150	total: 12m 19s	remaining: 12m 18s
+2500:	learn: 0.0928960	total: 12m 51s	remaining: 11m 49s
+2600:	learn: 0.0921845	total: 13m 21s	remaining: 11m 17s
+2700:	learn: 0.0914769	total: 13m 52s	remaining: 10m 46s
+2800:	learn: 0.0908042	total: 14m 22s	remaining: 10m 15s
+2900:	learn: 0.0902041	total: 14m 52s	remaining: 9m 44s
+3000:	learn: 0.0896236	total: 15m 23s	remaining: 9m 13s
+3100:	learn: 0.0890556	total: 15m 53s	remaining: 8m 42s
+3200:	learn: 0.0885326	total: 16m 22s	remaining: 8m 10s
+3300:	learn: 0.0880559	total: 16m 52s	remaining: 7m 39s
+3400:	learn: 0.0875724	total: 17m 22s	remaining: 7m 8s
+3500:	learn: 0.0871286	total: 17m 52s	remaining: 6m 38s
+3600:	learn: 0.0867292	total: 18m 22s	remaining: 6m 7s
+3700:	learn: 0.0863692	total: 18m 51s	remaining: 5m 35s
+3800:	learn: 0.0860289	total: 19m 20s	remaining: 5m 4s
+3900:	learn: 0.0856982	total: 19m 48s	remaining: 4m 33s
+4000:	learn: 0.0853572	total: 20m 18s	remaining: 4m 3s
+4100:	learn: 0.0850510	total: 20m 48s	remaining: 3m 32s
+4200:	learn: 0.0847010	total: 21m 18s	remaining: 3m 2s
+4300:	learn: 0.0843582	total: 21m 44s	remaining: 2m 31s
+4400:	learn: 0.0839619	total: 22m 11s	remaining: 2m
+4500:	learn: 0.0836764	total: 22m 38s	remaining: 1m 30s
+4600:	learn: 0.0833563	total: 23m 6s	remaining: 60s
+4700:	learn: 0.0830380	total: 23m 35s	remaining: 29.8s
+4799:	learn: 0.0827889	total: 24m 1s	remaining: 0us
+[단계 완료] CatBoostmm S1 fold3 시드 2024 저장: 학습+예측 24분 04초 (학습 24분 02초), 학습 1,104,047행, 모델 설정 확인 통과
+  학습 시작: CatBoostmm S1 fold3 시드 31337 | 05:12:35 | 전원 연결
+0:	learn: 0.2817268	total: 230ms	remaining: 18m 25s
+100:	learn: 0.1503748	total: 26s	remaining: 20m 8s
+200:	learn: 0.1423887	total: 51.6s	remaining: 19m 40s
+300:	learn: 0.1395322	total: 1m 17s	remaining: 19m 20s
+400:	learn: 0.1376271	total: 1m 44s	remaining: 19m 5s
+500:	learn: 0.1361637	total: 2m 10s	remaining: 18m 40s
+600:	learn: 0.1317855	total: 2m 35s	remaining: 18m 9s
+700:	learn: 0.1255841	total: 3m 1s	remaining: 17m 38s
+800:	learn: 0.1209053	total: 3m 26s	remaining: 17m 13s
+900:	learn: 0.1172183	total: 3m 52s	remaining: 16m 48s
+1000:	learn: 0.1140479	total: 4m 19s	remaining: 16m 25s
+1100:	learn: 0.1114383	total: 4m 46s	remaining: 16m 2s
+1200:	learn: 0.1091284	total: 5m 13s	remaining: 15m 40s
+1300:	learn: 0.1071740	total: 5m 40s	remaining: 15m 15s
+1400:	learn: 0.1053582	total: 6m 6s	remaining: 14m 48s
+1500:	learn: 0.1038261	total: 6m 31s	remaining: 14m 20s
+1600:	learn: 0.1024004	total: 6m 57s	remaining: 13m 54s
+1700:	learn: 0.1011448	total: 7m 23s	remaining: 13m 28s
+1800:	learn: 0.0998882	total: 7m 50s	remaining: 13m 3s
+1900:	learn: 0.0986015	total: 8m 17s	remaining: 12m 38s
+2000:	learn: 0.0975618	total: 8m 42s	remaining: 12m 10s
+2100:	learn: 0.0965385	total: 9m 7s	remaining: 11m 43s
+2200:	learn: 0.0957327	total: 9m 32s	remaining: 11m 15s
+2300:	learn: 0.0948529	total: 9m 58s	remaining: 10m 50s
+2400:	learn: 0.0940552	total: 10m 25s	remaining: 10m 24s
+2500:	learn: 0.0933908	total: 10m 51s	remaining: 9m 58s
+2600:	learn: 0.0927047	total: 11m 17s	remaining: 9m 32s
+2700:	learn: 0.0920488	total: 11m 42s	remaining: 9m 5s
+2800:	learn: 0.0913109	total: 12m 6s	remaining: 8m 38s
+2900:	learn: 0.0906665	total: 12m 30s	remaining: 8m 11s
+3000:	learn: 0.0900790	total: 12m 55s	remaining: 7m 44s
+3100:	learn: 0.0894348	total: 13m 20s	remaining: 7m 18s
+3200:	learn: 0.0888670	total: 13m 46s	remaining: 6m 52s
+3300:	learn: 0.0883747	total: 14m 12s	remaining: 6m 26s
+3400:	learn: 0.0879469	total: 14m 37s	remaining: 6m
+3500:	learn: 0.0874601	total: 15m 1s	remaining: 5m 34s
+3600:	learn: 0.0869381	total: 15m 25s	remaining: 5m 8s
+3700:	learn: 0.0864793	total: 15m 50s	remaining: 4m 42s
+3800:	learn: 0.0860541	total: 16m 15s	remaining: 4m 16s
+3900:	learn: 0.0856996	total: 16m 39s	remaining: 3m 50s
+4000:	learn: 0.0853250	total: 17m 4s	remaining: 3m 24s
+4100:	learn: 0.0849564	total: 17m 29s	remaining: 2m 58s
+4200:	learn: 0.0845920	total: 17m 53s	remaining: 2m 33s
+4300:	learn: 0.0842704	total: 18m 17s	remaining: 2m 7s
+4400:	learn: 0.0839169	total: 18m 42s	remaining: 1m 41s
+4500:	learn: 0.0836360	total: 19m 6s	remaining: 1m 16s
+4600:	learn: 0.0834049	total: 19m 30s	remaining: 50.6s
+4700:	learn: 0.0831625	total: 19m 53s	remaining: 25.1s
+4799:	learn: 0.0828726	total: 20m 17s	remaining: 0us
+[단계 완료] CatBoostmm S1 fold3 시드 31337 저장: 학습+예측 20분 21초 (학습 20분 19초), 학습 1,104,047행, 모델 설정 확인 통과
+  학습 시작: CatBoostmm S1 fold3 시드 1234 | 05:32:57 | 전원 연결
+0:	learn: 0.2824676	total: 205ms	remaining: 16m 22s
+100:	learn: 0.1519142	total: 25.2s	remaining: 19m 30s
+200:	learn: 0.1432052	total: 49.5s	remaining: 18m 52s
+300:	learn: 0.1399365	total: 1m 13s	remaining: 18m 24s
+400:	learn: 0.1379684	total: 1m 38s	remaining: 18m 2s
+500:	learn: 0.1361894	total: 2m 3s	remaining: 17m 40s
+600:	learn: 0.1315704	total: 2m 29s	remaining: 17m 27s
+700:	learn: 0.1250955	total: 2m 57s	remaining: 17m 18s
+800:	learn: 0.1205691	total: 3m 26s	remaining: 17m 10s
+900:	learn: 0.1170282	total: 3m 55s	remaining: 16m 58s
+1000:	learn: 0.1139318	total: 4m 26s	remaining: 16m 49s
+1100:	learn: 0.1113208	total: 4m 56s	remaining: 16m 36s
+1200:	learn: 0.1090962	total: 5m 25s	remaining: 16m 14s
+1300:	learn: 0.1071952	total: 5m 52s	remaining: 15m 49s
+1400:	learn: 0.1055422	total: 6m 21s	remaining: 15m 26s
+1500:	learn: 0.1039261	total: 6m 51s	remaining: 15m 3s
+1600:	learn: 0.1025136	total: 7m 21s	remaining: 14m 42s
+1700:	learn: 0.1011466	total: 7m 52s	remaining: 14m 20s
+1800:	learn: 0.0998409	total: 8m 22s	remaining: 13m 56s
+1900:	learn: 0.0986445	total: 8m 53s	remaining: 13m 34s
+2000:	learn: 0.0975793	total: 9m 24s	remaining: 13m 8s
+2100:	learn: 0.0964772	total: 9m 55s	remaining: 12m 44s
+2200:	learn: 0.0954059	total: 10m 26s	remaining: 12m 19s
+2300:	learn: 0.0945148	total: 10m 56s	remaining: 11m 53s
+2400:	learn: 0.0936378	total: 11m 27s	remaining: 11m 26s
+2500:	learn: 0.0928349	total: 11m 58s	remaining: 11m
+2600:	learn: 0.0921608	total: 12m 28s	remaining: 10m 32s
+2700:	learn: 0.0914913	total: 12m 58s	remaining: 10m 5s
+2800:	learn: 0.0908638	total: 13m 29s	remaining: 9m 37s
+2900:	learn: 0.0902922	total: 13m 59s	remaining: 9m 9s
+3000:	learn: 0.0897519	total: 14m 29s	remaining: 8m 41s
+3100:	learn: 0.0891210	total: 14m 59s	remaining: 8m 12s
+3200:	learn: 0.0885945	total: 15m 30s	remaining: 7m 44s
+3300:	learn: 0.0881023	total: 16m	remaining: 7m 16s
+3400:	learn: 0.0876388	total: 16m 30s	remaining: 6m 47s
+3500:	learn: 0.0871417	total: 17m 1s	remaining: 6m 18s
+3600:	learn: 0.0867642	total: 17m 30s	remaining: 5m 49s
+3700:	learn: 0.0863588	total: 17m 59s	remaining: 5m 20s
+3800:	learn: 0.0859924	total: 18m 29s	remaining: 4m 51s
+3900:	learn: 0.0856612	total: 18m 58s	remaining: 4m 22s
+4000:	learn: 0.0853405	total: 19m 27s	remaining: 3m 53s
+4100:	learn: 0.0850127	total: 19m 57s	remaining: 3m 24s
+4200:	learn: 0.0846617	total: 20m 26s	remaining: 2m 54s
+4300:	learn: 0.0842932	total: 20m 56s	remaining: 2m 25s
+4400:	learn: 0.0839884	total: 21m 26s	remaining: 1m 56s
+4500:	learn: 0.0836586	total: 21m 56s	remaining: 1m 27s
+4600:	learn: 0.0833973	total: 22m 24s	remaining: 58.2s
+4700:	learn: 0.0831607	total: 22m 53s	remaining: 28.9s
+4799:	learn: 0.0829247	total: 23m 22s	remaining: 0us
+[단계 완료] CatBoostmm S1 fold3 시드 1234 저장: 학습+예측 23분 26초 (학습 23분 24초), 학습 1,104,047행, 모델 설정 확인 통과
+[단계 완료] CatBoostmm S1 fold3 세트 파일 저장: 시드 [2024, 31337, 1234]
+[단계 완료] 블록 확인 (S2 fold3): 경계 ['2022-11-22', '2023-07-17', '2024-01-28'], 학습 행 [276117, 276369, 276610, 274951] (평균 ±10% 이내, 날짜 연속)
+[단계 완료] 실측 확인: 13열, 최대 ts A 2024-06-01 00:00:00+09:00·B 2024-06-01 00:00:00+09:00 (< 2024-06-01 01:00:00+09:00), 중복 키 A 4·B 0 → 평균, 범위 밖 → NaN wa_wind_speed 14, wb_cloud 433, wb_uv_idx 380, wb_wind_speed 206, 2021-11 B 52,560행 NaN | 교사 프레임 실측 결측% wa_cloud 0.0, wa_temp 0.0, wa_humidity 0.0, wa_rain 0.0, wa_wind_speed 0.0, wb_cloud 0.84, wb_temp 0.84, wb_rel_hum 0.84, wb_uv_idx 0.84, wb_vis 0.84, wb_wind_speed 0.84, wb_dew_point 0.84, wb_precip_1h 0.84
+[단계 완료] 교사 누출 검사: 플래그 있으면 통과(실측 13열 제외, 163열은 평소대로), 플래그만 빼면 실패
+  교사 OOF S2 fold3: 저장본 사용 (설정 같음)
+[단계 완료] 학생mm 정답 교체: S2 fold3 학습 1,104,047행의 y ← 저장된 교사 OOF ŷ_T (교사 시드 11, 다시 학습하지 않음)
+  학습 시작: 학생mm S2 fold3 시드 11 | 05:56:28 | 전원 연결
+[단계 완료] 학생mm S2 fold3 시드 11 저장: 학습+예측 19분 10초 (학습 17분 57초), 학습 1,104,047행, 모델 설정 확인 통과
+  학습 시작: 학생mm S2 fold3 시드 99 | 06:15:39 | 전원 연결
+[단계 완료] 학생mm S2 fold3 시드 99 저장: 학습+예측 18분 55초 (학습 17분 26초), 학습 1,104,047행, 모델 설정 확인 통과
+  학습 시작: 학생mm S2 fold3 시드 777 | 06:34:36 | 전원 연결
+[단계 완료] 학생mm S2 fold3 시드 777 저장: 학습+예측 20분 20초 (학습 18분 53초), 학습 1,104,047행, 모델 설정 확인 통과
+[단계 완료] 학생mm S2 fold3 세트 파일 저장: 시드 [11, 99, 777]
+  학습 시작: CatBoostmm S2 fold3 시드 11 | 06:54:57 | 전원 연결
+0:	learn: 0.2820585	total: 223ms	remaining: 17m 47s
+100:	learn: 0.1511406	total: 28.8s	remaining: 22m 17s
+200:	learn: 0.1427220	total: 55.8s	remaining: 21m 17s
+300:	learn: 0.1398131	total: 1m 21s	remaining: 20m 18s
+400:	learn: 0.1378315	total: 1m 46s	remaining: 19m 25s
+500:	learn: 0.1361988	total: 2m 11s	remaining: 18m 48s
+600:	learn: 0.1315617	total: 2m 38s	remaining: 18m 25s
+700:	learn: 0.1252160	total: 3m 6s	remaining: 18m 8s
+800:	learn: 0.1203379	total: 3m 35s	remaining: 17m 55s
+900:	learn: 0.1168647	total: 4m 2s	remaining: 17m 30s
+1000:	learn: 0.1139748	total: 4m 28s	remaining: 17m
+1100:	learn: 0.1113097	total: 4m 55s	remaining: 16m 32s
+1200:	learn: 0.1091651	total: 5m 21s	remaining: 16m 4s
+1300:	learn: 0.1072966	total: 5m 48s	remaining: 15m 37s
+1400:	learn: 0.1058400	total: 6m 15s	remaining: 15m 12s
+1500:	learn: 0.1045083	total: 6m 43s	remaining: 14m 46s
+1600:	learn: 0.1031564	total: 7m 9s	remaining: 14m 17s
+1700:	learn: 0.1017040	total: 7m 34s	remaining: 13m 48s
+1800:	learn: 0.1004286	total: 7m 59s	remaining: 13m 18s
+1900:	learn: 0.0992142	total: 8m 25s	remaining: 12m 50s
+2000:	learn: 0.0979778	total: 8m 51s	remaining: 12m 23s
+2100:	learn: 0.0969028	total: 9m 17s	remaining: 11m 56s
+2200:	learn: 0.0959161	total: 9m 45s	remaining: 11m 31s
+2300:	learn: 0.0950596	total: 10m 12s	remaining: 11m 5s
+2400:	learn: 0.0941763	total: 10m 38s	remaining: 10m 38s
+2500:	learn: 0.0933608	total: 11m 3s	remaining: 10m 10s
+2600:	learn: 0.0925557	total: 11m 28s	remaining: 9m 42s
+2700:	learn: 0.0918594	total: 11m 54s	remaining: 9m 14s
+2800:	learn: 0.0911448	total: 12m 20s	remaining: 8m 48s
+2900:	learn: 0.0905223	total: 12m 46s	remaining: 8m 21s
+3000:	learn: 0.0899847	total: 13m 11s	remaining: 7m 54s
+3100:	learn: 0.0894242	total: 13m 36s	remaining: 7m 27s
+3200:	learn: 0.0888485	total: 14m 1s	remaining: 7m
+3300:	learn: 0.0882841	total: 14m 26s	remaining: 6m 33s
+3400:	learn: 0.0878302	total: 14m 51s	remaining: 6m 6s
+3500:	learn: 0.0873535	total: 15m 16s	remaining: 5m 40s
+3600:	learn: 0.0869280	total: 15m 42s	remaining: 5m 13s
+3700:	learn: 0.0865098	total: 16m 7s	remaining: 4m 47s
+3800:	learn: 0.0860942	total: 16m 31s	remaining: 4m 20s
+3900:	learn: 0.0856849	total: 16m 56s	remaining: 3m 54s
+4000:	learn: 0.0853258	total: 17m 21s	remaining: 3m 28s
+4100:	learn: 0.0849886	total: 17m 45s	remaining: 3m 1s
+4200:	learn: 0.0846603	total: 18m 10s	remaining: 2m 35s
+4300:	learn: 0.0843683	total: 18m 35s	remaining: 2m 9s
+4400:	learn: 0.0840450	total: 19m 1s	remaining: 1m 43s
+4500:	learn: 0.0837136	total: 19m 26s	remaining: 1m 17s
+4600:	learn: 0.0834192	total: 19m 50s	remaining: 51.5s
+4700:	learn: 0.0831331	total: 20m 14s	remaining: 25.6s
+4799:	learn: 0.0828616	total: 20m 37s	remaining: 0us
+[단계 완료] CatBoostmm S2 fold3 시드 11 저장: 학습+예측 20분 41초 (학습 20분 39초), 학습 1,104,047행, 모델 설정 확인 통과
+  학습 시작: CatBoostmm S2 fold3 시드 99 | 07:15:40 | 전원 연결
+0:	learn: 0.2836630	total: 188ms	remaining: 15m 1s
+100:	learn: 0.1514532	total: 24.7s	remaining: 19m 9s
+200:	learn: 0.1433252	total: 49.2s	remaining: 18m 45s
+300:	learn: 0.1403144	total: 1m 14s	remaining: 18m 28s
+400:	learn: 0.1381390	total: 1m 39s	remaining: 18m 9s
+500:	learn: 0.1365193	total: 2m 3s	remaining: 17m 43s
+600:	learn: 0.1316906	total: 2m 28s	remaining: 17m 17s
+700:	learn: 0.1249192	total: 2m 54s	remaining: 16m 59s
+800:	learn: 0.1202289	total: 3m 20s	remaining: 16m 41s
+900:	learn: 0.1165162	total: 3m 47s	remaining: 16m 22s
+1000:	learn: 0.1134715	total: 4m 13s	remaining: 16m 1s
+1100:	learn: 0.1109173	total: 4m 38s	remaining: 15m 35s
+1200:	learn: 0.1087340	total: 5m 3s	remaining: 15m 10s
+1300:	learn: 0.1066786	total: 5m 30s	remaining: 14m 48s
+1400:	learn: 0.1050094	total: 5m 56s	remaining: 14m 24s
+1500:	learn: 0.1035202	total: 6m 22s	remaining: 14m 1s
+1600:	learn: 0.1020271	total: 6m 50s	remaining: 13m 39s
+1700:	learn: 0.1005779	total: 7m 18s	remaining: 13m 18s
+1800:	learn: 0.0993618	total: 7m 47s	remaining: 12m 57s
+1900:	learn: 0.0982219	total: 8m 16s	remaining: 12m 36s
+2000:	learn: 0.0973263	total: 8m 43s	remaining: 12m 12s
+2100:	learn: 0.0964181	total: 9m 10s	remaining: 11m 47s
+2200:	learn: 0.0955534	total: 9m 38s	remaining: 11m 23s
+2300:	learn: 0.0946378	total: 10m 7s	remaining: 10m 59s
+2400:	learn: 0.0937728	total: 10m 37s	remaining: 10m 37s
+2500:	learn: 0.0930539	total: 11m 7s	remaining: 10m 14s
+2600:	learn: 0.0923434	total: 11m 37s	remaining: 9m 50s
+2700:	learn: 0.0915637	total: 12m 7s	remaining: 9m 25s
+2800:	learn: 0.0909471	total: 12m 36s	remaining: 8m 59s
+2900:	learn: 0.0903514	total: 13m 4s	remaining: 8m 33s
+3000:	learn: 0.0897869	total: 13m 33s	remaining: 8m 7s
+3100:	learn: 0.0891533	total: 14m 3s	remaining: 7m 42s
+3200:	learn: 0.0886058	total: 14m 34s	remaining: 7m 16s
+3300:	learn: 0.0880584	total: 15m 4s	remaining: 6m 50s
+3400:	learn: 0.0875701	total: 15m 34s	remaining: 6m 24s
+3500:	learn: 0.0870697	total: 16m 4s	remaining: 5m 57s
+3600:	learn: 0.0866545	total: 16m 34s	remaining: 5m 30s
+3700:	learn: 0.0862152	total: 17m 4s	remaining: 5m 4s
+3800:	learn: 0.0857854	total: 17m 33s	remaining: 4m 36s
+3900:	learn: 0.0854381	total: 18m 3s	remaining: 4m 9s
+4000:	learn: 0.0851402	total: 18m 32s	remaining: 3m 42s
+4100:	learn: 0.0847953	total: 19m 2s	remaining: 3m 14s
+4200:	learn: 0.0844882	total: 19m 31s	remaining: 2m 47s
+4300:	learn: 0.0841801	total: 20m	remaining: 2m 19s
+4400:	learn: 0.0839302	total: 20m 29s	remaining: 1m 51s
+4500:	learn: 0.0836466	total: 20m 58s	remaining: 1m 23s
+4600:	learn: 0.0833517	total: 21m 27s	remaining: 55.7s
+4700:	learn: 0.0830407	total: 21m 57s	remaining: 27.7s
+4799:	learn: 0.0827716	total: 22m 26s	remaining: 0us
+[단계 완료] CatBoostmm S2 fold3 시드 99 저장: 학습+예측 22분 29초 (학습 22분 27초), 학습 1,104,047행, 모델 설정 확인 통과
+  학습 시작: CatBoostmm S2 fold3 시드 777 | 07:38:10 | 전원 연결
+0:	learn: 0.2822841	total: 210ms	remaining: 16m 45s
+100:	learn: 0.1498008	total: 30.8s	remaining: 23m 51s
+200:	learn: 0.1423717	total: 1m	remaining: 23m 2s
+300:	learn: 0.1395321	total: 1m 29s	remaining: 22m 23s
+400:	learn: 0.1377050	total: 1m 59s	remaining: 21m 48s
+500:	learn: 0.1362020	total: 2m 28s	remaining: 21m 16s
+600:	learn: 0.1315855	total: 2m 59s	remaining: 20m 53s
+700:	learn: 0.1251983	total: 3m 30s	remaining: 20m 30s
+800:	learn: 0.1203431	total: 4m 2s	remaining: 20m 10s
+900:	learn: 0.1165471	total: 4m 34s	remaining: 19m 47s
+1000:	learn: 0.1137114	total: 5m 6s	remaining: 19m 22s
+1100:	learn: 0.1112332	total: 5m 37s	remaining: 18m 55s
+1200:	learn: 0.1090540	total: 6m 8s	remaining: 18m 24s
+1300:	learn: 0.1070247	total: 6m 37s	remaining: 17m 49s
+1400:	learn: 0.1052498	total: 7m 4s	remaining: 17m 10s
+1500:	learn: 0.1037451	total: 7m 30s	remaining: 16m 30s
+1600:	learn: 0.1023399	total: 7m 57s	remaining: 15m 54s
+1700:	learn: 0.1009287	total: 8m 25s	remaining: 15m 20s
+1800:	learn: 0.0996892	total: 8m 54s	remaining: 14m 50s
+1900:	learn: 0.0984559	total: 9m 22s	remaining: 14m 17s
+2000:	learn: 0.0973974	total: 9m 49s	remaining: 13m 44s
+2100:	learn: 0.0964073	total: 10m 14s	remaining: 13m 9s
+2200:	learn: 0.0954861	total: 10m 40s	remaining: 12m 36s
+2300:	learn: 0.0947554	total: 11m 6s	remaining: 12m 3s
+2400:	learn: 0.0939666	total: 11m 32s	remaining: 11m 32s
+2500:	learn: 0.0931291	total: 12m	remaining: 11m 2s
+2600:	learn: 0.0923265	total: 12m 26s	remaining: 10m 31s
+2700:	learn: 0.0915937	total: 12m 52s	remaining: 10m
+2800:	learn: 0.0908928	total: 13m 17s	remaining: 9m 29s
+2900:	learn: 0.0902533	total: 13m 43s	remaining: 8m 58s
+3000:	learn: 0.0896242	total: 14m 9s	remaining: 8m 28s
+3100:	learn: 0.0890158	total: 14m 35s	remaining: 7m 59s
+3200:	learn: 0.0884312	total: 15m 1s	remaining: 7m 30s
+3300:	learn: 0.0879176	total: 15m 26s	remaining: 7m
+3400:	learn: 0.0874816	total: 15m 50s	remaining: 6m 31s
+3500:	learn: 0.0870468	total: 16m 15s	remaining: 6m 1s
+3600:	learn: 0.0866667	total: 16m 40s	remaining: 5m 33s
+3700:	learn: 0.0862969	total: 17m 5s	remaining: 5m 4s
+3800:	learn: 0.0858965	total: 17m 31s	remaining: 4m 36s
+3900:	learn: 0.0854569	total: 17m 56s	remaining: 4m 8s
+4000:	learn: 0.0851029	total: 18m 20s	remaining: 3m 39s
+4100:	learn: 0.0847468	total: 18m 45s	remaining: 3m 11s
+4200:	learn: 0.0843676	total: 19m 9s	remaining: 2m 43s
+4300:	learn: 0.0840458	total: 19m 35s	remaining: 2m 16s
+4400:	learn: 0.0837661	total: 20m	remaining: 1m 48s
+4500:	learn: 0.0834405	total: 20m 26s	remaining: 1m 21s
+4600:	learn: 0.0830902	total: 20m 51s	remaining: 54.1s
+4700:	learn: 0.0828368	total: 21m 15s	remaining: 26.9s
+4799:	learn: 0.0826125	total: 21m 38s	remaining: 0us
+[단계 완료] CatBoostmm S2 fold3 시드 777 저장: 학습+예측 21분 42초 (학습 21분 40초), 학습 1,104,047행, 모델 설정 확인 통과
+[단계 완료] CatBoostmm S2 fold3 세트 파일 저장: 시드 [11, 99, 777]
+[단계 완료] 4칸 학습 (학생mm 12회, CatBoostmm 12회, 결정성 확인 2회)
+===== [P14] 판정 v2 2026-11-08 08:00:03 =====
+후보: 0.5 × 학생mm E4csF1G2dsmm(학습률 0.03, 3600라운드) + 0.5 × CatBoostmm E4csF1G2cbmm(학습률 0.03, 4800회), 그 뒤 DG | 기준 P13+DG W = 로그 cv3p13 (1원 이내)
+s·t̄: fold2 -0.554%/년, 2.718년 (47곳), fold3 -1.019%/년, 3.619년 (106곳)
+
+=== 세트·fold별 W와 ΔW (후보 − 기준) ===
+세트  fold 기준 P13+DG W (원) P14+DG W (원)   ΔW (원) ΔW ÷ 기준 %
+S1 fold2      92,635,637   92,478,989 -156,649    -0.169
+S2 fold2      92,157,392   92,032,871 -124,521    -0.135
+S1 fold3     164,752,528  165,027,108 +274,581    +0.167
+S2 fold3     165,790,458  165,333,891 -456,568    -0.275
+  S1: -0.157 / +0.275 | 2 fold 평균 +0.059 백만 원
+  S2: -0.125 / -0.457 | 2 fold 평균 -0.291 백만 원
+  두 세트 평균: -0.141 / -0.091 | A -0.116 백만 원
+
+=== 판정 v2 (fold2·3, 시드 세트 S1·S2, 기준 P13+DG) ===
+A = -0.116 백만 원
+R = -0.104% (fold별 r: fold2 -0.152%, fold3 -0.055%)
+R_S1 = -0.001%, R_S2 = -0.205%
+R 80번째 백분위 = +0.031%, R 95번째 백분위 = +0.144%
+fold 가드 하한 (두 세트 평균 ΔW 부트스트랩 5번째 백분위, 백만 원): fold2 -0.503, fold3 -0.584 → 위반 없음
+[J1 채택] A ≤ −2M: False | R 95번째 < 0: False | R_S1·R_S2 < 0: True | 가드 위반 없음: True
+[J2 리더보드 후보] R 80번째 < 0: False | R_S1·R_S2 < 0: True | 가드 위반 없음: True
+[J3/J4] |A| < 2M: True
+판정 v2: 차이 없음(유지) → 최종 (CAP 적용): 차이 없음(유지). 운영 모델은 바꾸지 않음 ([P14-LB]를 따름)
+[P14-SUB]·[SUB-1106] (A는 로컬 기준 P13+DG) 판정 시점 남은 제출 10회 → A 기준 ≤ -0.3M | 가드 위반 없음 True, 기각 아님 True, A -0.116M → 생성 조건 불충족 → 제출 파일을 만들지 않음
+
+=== (참고) fold3 대상일 2025-01-01~2025-05-31 ΔW (151일) ===
+S1 +0.192, S2 -0.388, 두 세트 평균 -0.098 백만 원
+
+=== (참고) 시간대별 ΔW (백만 원) ===
+시간대(ts 시) fold2 S1 fold2 S2 fold3 S1 fold3 S2  4개 평균
+  밤(20~6)   +0.001   +0.001   -0.002   -0.000 -0.000
+ 아침(7~10)   -0.046   +0.025   +0.108   +0.080 +0.042
+한낮(11~15)   -0.128   -0.164   +0.189   -0.497 -0.150
+오후(16~19)   +0.016   +0.014   -0.020   -0.039 -0.007
+
+=== (참고) 단독 + DG의 P13 쪽 단독 대비 ΔW, 한낮 오차 상관, 분산 효과 (4칸) ===
+세트  fold 학생mm − 학생m (M) CatBoostmm − CatBoostm (M) 한낮 상관 학생mm·CatBoostmm 한낮 상관 학생m·CatBoostm(P13) 한낮 상관 학생mm·학생m 한낮 상관 CatBoostmm·CatBoostm 분산 효과 (M)
+S1 fold2         -0.115                     -0.232                0.9316                   0.9338         0.9980                     0.9926    +2.265
+S2 fold2         +0.052                     -0.581                0.9242                   0.9192         0.9977                     0.9917    +2.398
+S1 fold3         -0.222                     +0.475                0.9437                   0.9428         0.9980                     0.9929    +3.824
+S2 fold3         +0.318                     -1.570                0.9476                   0.9420         0.9982                     0.9929    +3.546
+단독+DG ΔW 4칸 평균: 학생mm − 학생m +0.008M, CatBoostmm − CatBoostm -0.477M
+한낮 오차 상관 평균: 학생mm·CatBoostmm 0.937, 학생m·CatBoostm(P13) 0.934, 학생mm·학생m 0.998, CatBoostmm·CatBoostm 0.993
+분산 효과 0.5 × (W_Smm + W_Cmm) − W_P14 평균 +3.008M (P13 +3.127M)
+
+=== (참고) 학습 시간 ===
+        finished_at      model set  fold  seed   rep  train_rows  fit_sec  t_sec power_start power_end
+2026-11-08 01:12:09       학생mm  S1 fold2  2024 False      478344    527.0  567.0       전원 연결     전원 연결
+2026-11-08 01:21:41       학생mm  S1 fold2  2024  True      478344    531.3  571.9       전원 연결     전원 연결
+2026-11-08 01:31:13       학생mm  S1 fold2 31337 False      478344    531.6  571.3       전원 연결     전원 연결
+2026-11-08 01:40:44       학생mm  S1 fold2  1234 False      478344    528.4  570.2       전원 연결     전원 연결
+2026-11-08 01:50:50 CatBoostmm  S1 fold2  2024 False      478344    604.5  605.6       전원 연결     전원 연결
+2026-11-08 02:01:59 CatBoostmm  S1 fold2  2024  True      478344    666.6  667.9       전원 연결     전원 연결
+2026-11-08 02:16:10 CatBoostmm  S1 fold2 31337 False      478344    848.8  850.3       전원 연결     전원 연결
+2026-11-08 02:30:54 CatBoostmm  S1 fold2  1234 False      478344    882.1  883.6       전원 연결     전원 연결
+2026-11-08 02:43:34       학생mm  S2 fold2    11 False      478344    684.3  757.1       전원 연결     전원 연결
+2026-11-08 02:57:14       학생mm  S2 fold2    99 False      478344    739.3  819.0       전원 연결     전원 연결
+2026-11-08 03:11:08       학생mm  S2 fold2   777 False      478344    753.5  833.3       전원 연결     전원 연결
+2026-11-08 03:25:58 CatBoostmm  S2 fold2    11 False      478344    887.9  889.3       전원 연결     전원 연결
+2026-11-08 03:37:21 CatBoostmm  S2 fold2    99 False      478344    681.9  683.1       전원 연결     전원 연결
+2026-11-08 03:47:23 CatBoostmm  S2 fold2   777 False      478344    600.4  601.5       전원 연결     전원 연결
+2026-11-08 04:06:53       학생mm  S1 fold3  2024 False     1104047   1072.9 1165.0       전원 연결     전원 연결
+2026-11-08 04:28:03       학생mm  S1 fold3 31337 False     1104047   1172.0 1269.2       전원 연결     전원 연결
+2026-11-08 04:48:28       학생mm  S1 fold3  1234 False     1104047   1120.0 1223.8       전원 연결     전원 연결
+2026-11-08 05:12:34 CatBoostmm  S1 fold3  2024 False     1104047   1443.0 1445.0       전원 연결     전원 연결
+2026-11-08 05:32:56 CatBoostmm  S1 fold3 31337 False     1104047   1219.6 1221.5       전원 연결     전원 연결
+2026-11-08 05:56:23 CatBoostmm  S1 fold3  1234 False     1104047   1404.1 1406.3       전원 연결     전원 연결
+2026-11-08 06:15:39       학생mm  S2 fold3    11 False     1104047   1077.7 1150.6       전원 연결     전원 연결
+2026-11-08 06:34:35       학생mm  S2 fold3    99 False     1104047   1046.3 1135.8       전원 연결     전원 연결
+2026-11-08 06:54:56       학생mm  S2 fold3   777 False     1104047   1134.0 1220.3       전원 연결     전원 연결
+2026-11-08 07:15:39 CatBoostmm  S2 fold3    11 False     1104047   1239.7 1241.5       전원 연결     전원 연결
+2026-11-08 07:38:10 CatBoostmm  S2 fold3    99 False     1104047   1347.8 1350.0       전원 연결     전원 연결
+2026-11-08 07:59:53 CatBoostmm  S2 fold3   777 False     1104047   1300.4 1302.4       전원 연결     전원 연결
+학습+예측 합(결정성 2회차 제외) 학생mm 188분 02초, CatBoostmm 208분 00초, 전체 합 416분 42초
+
+=== (참고) 결정성 확인 ===
+     model set  fold  seed  value_same  file_same
+      학생mm  S1 fold2  2024        True       True
+CatBoostmm  S1 fold2  2024        True       True
+
+보고: C:\Users\Administrator\Desktop\OBIC 경진대회\outputs/p14_report.txt
+(experiment_log 기록 안 함)
+[단계 완료] 판정 v2 보고
+P14_EXIT=0 2026-11-08 08:00:03

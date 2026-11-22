@@ -1,0 +1,290 @@
+{
+ "conn": {
+  "request": {
+   "variable": [
+    "surface_solar_radiation_downwards"
+   ],
+   "date": [
+    "2023-01-15/2023-01-15"
+   ],
+   "time": [
+    "12:00"
+   ],
+   "leadtime_hour": [
+    "32",
+    "33"
+   ],
+   "type": [
+    "forecast"
+   ],
+   "data_format": "grib",
+   "area": [
+    39,
+    125,
+    33,
+    130
+   ]
+  },
+  "request_id": "84ef9c2b-5bd6-46c0-a76e-e63131a5bfd4",
+  "created_utc": "2026-11-11T07:55:37Z",
+  "started_utc": "2026-11-11T07:56:51Z",
+  "finished_utc": "2026-11-11T07:57:17Z",
+  "wait_s": 118.6,
+  "bytes": 996,
+  "sha256": "683A258991D32399E432780BDB694D2CAB51F1C5838590E4A5A85CF2C5DB79E8",
+  "request_sha256": "0ba11f639c51b041a0fa07d44e45298c6c4f9d15fa7524fa23d558f59456a1a1",
+  "header": {
+   "n_msg": 2,
+   "edition": [
+    1
+   ],
+   "pid": [
+    169
+   ],
+   "run": [
+    "2023-01-15T12:00:00"
+   ],
+   "steps": [
+    32,
+    33
+   ],
+   "tri": [
+    0
+   ],
+   "grids": 1,
+   "ni_nj": [
+    13,
+    15
+   ],
+   "lat": [
+    38.8,
+    33.2
+   ],
+   "lon": [
+    125.2,
+    130.0
+   ],
+   "di_dj": [
+    0.4,
+    0.4
+   ],
+   "box_points": 195,
+   "box_shape": [
+    15,
+    13
+   ],
+   "nbits": [
+    16
+   ],
+   "unit_val": [
+    256.0
+   ],
+   "finite": true
+  },
+  "header_mismatch": {}
+ },
+ "decode": {
+  "request": {
+   "variable": [
+    "surface_solar_radiation_downwards",
+    "surface_solar_radiation_downward_clear_sky",
+    "total_cloud_cover"
+   ],
+   "date": [
+    "2023-01-15/2023-01-15"
+   ],
+   "time": [
+    "12:00"
+   ],
+   "leadtime_hour": [
+    "27",
+    "28",
+    "29",
+    "30",
+    "31",
+    "32",
+    "33",
+    "34",
+    "35",
+    "36",
+    "37",
+    "38",
+    "39",
+    "40",
+    "41",
+    "42",
+    "43",
+    "44",
+    "45",
+    "46",
+    "47",
+    "48",
+    "49",
+    "50",
+    "51"
+   ],
+   "type": [
+    "forecast"
+   ],
+   "data_format": "grib",
+   "area": [
+    39,
+    125,
+    33,
+    130
+   ]
+  },
+  "request_id": "a20fa1f3-887f-4730-b0f0-2d8a9a1cc886",
+  "created_utc": "2026-11-11T07:58:09Z",
+  "started_utc": "2026-11-11T07:58:25Z",
+  "finished_utc": "2026-11-11T07:58:36Z",
+  "wait_s": 39.4,
+  "bytes": 37350,
+  "sha256": "45E1128AB341364CAF85DB5A865AD390A99E66AC1833E8363CD1D1BC62EBB5E8",
+  "request_sha256": "844ca2855ac814c65b4bfa88942eadc16ad28b7217981bc3c76350636923d9d0",
+  "header": {
+   "n_msg": 75,
+   "edition": [
+    1
+   ],
+   "pid": [
+    164,
+    169,
+    228129
+   ],
+   "run": [
+    "2023-01-15T12:00:00"
+   ],
+   "steps": [
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51
+   ],
+   "tri": [
+    0
+   ],
+   "grids": 1,
+   "ni_nj": [
+    13,
+    15
+   ],
+   "lat": [
+    38.8,
+    33.2
+   ],
+   "lon": [
+    125.2,
+    130.0
+   ],
+   "di_dj": [
+    0.4,
+    0.4
+   ],
+   "box_points": 195,
+   "box_shape": [
+    15,
+    13
+   ],
+   "nbits": [
+    16
+   ],
+   "unit_val": [
+    3.8147e-06,
+    1.52588e-05,
+    3.05176e-05,
+    64.0,
+    128.0,
+    256.0,
+    512.0
+   ],
+   "finite": true
+  },
+  "checks": {
+   "a_header": {
+    "msgs_75": true,
+    "each_once": true,
+    "run": true,
+    "one_grid": true,
+    "inside_area": true,
+    "edition1": true
+   },
+   "b_accum": {
+    "ssrd": {
+     "min_hourly_diff_wm2": -0.3161111111111111,
+     "n_neg_below_-0.5": 0,
+     "n_total": 4680,
+     "night_hours": 13,
+     "night_box_mean_max_wm2": 0.11827635327635341,
+     "night_point_abs_max_wm2": 0.3238888888888889,
+     "store_unit_wm2": 0.14222222222222222
+    },
+    "ssrdc": {
+     "min_hourly_diff_wm2": -0.2763888888888889,
+     "n_neg_below_-0.5": 0,
+     "n_total": 4680,
+     "night_hours": 13,
+     "night_box_mean_max_wm2": 0.11084472934472937,
+     "night_point_abs_max_wm2": 0.2925,
+     "store_unit_wm2": 0.035555555555555556
+    }
+   },
+   "c_clear_ge_all": {
+    "day_hours": 7,
+    "box_points": 195,
+    "share_ssrd_gt_ssrdc_plus1": 0.020512820512820513,
+    "max_excess_wm2": 32.75888888888892,
+    "box_mean_ssrd_le_ssrdc_all_hours": true,
+    "box_mean_ssrdc_over_formula": [
+     1.027,
+     1.046,
+     1.057,
+     1.059,
+     1.053,
+     1.039,
+     1.015
+    ]
+   },
+   "d_range": {
+    "ssrd_hourly_min_max": [
+     -0.3161111111111111,
+     596.3858333333334
+    ],
+    "ssrdc_hourly_min_max": [
+     -0.2763888888888889,
+     628.0466666666666
+    ],
+    "ssrd_acc_min": 2889994.0,
+    "ssrdc_acc_min": 11296203.0,
+    "tcc_min_max": [
+     0.0,
+     1.000003159046173
+    ],
+    "tcc_in_0_1": false
+   },
+   "e_same_as_conn": true
+  },
+  "passed": false
+ }
+}
